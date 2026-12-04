@@ -1,75 +1,78 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import GlobeMap from './components/GlobeMap'
-import TelemetryHud from './components/TelemetryHud'
-import AlertCard from './components/AlertCard'
-import GaugeCard from './components/GaugeCard'
-import AircraftDetails from './components/AircraftDetails'
-import { DEMO_AIRCRAFT, deriveAlert, fetchAircraft, nearestAircraft } from './lib/aircraft'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import GlobeMap from './shared/map/GlobeMap'
+import { MapContext, ViewportContext } from './shared/map/mapContext'
+import {
+  HudSlotContext,
+  LayerIdContext,
+  SelectionContext,
+  StatusContext,
+} from './shared/layers/layerContext'
+import LayerToggle from './shared/layers/LayerToggle'
+import LayerErrorBoundary from './shared/layers/LayerErrorBoundary'
+import { LAYERS } from './shared/layers/registry'
 import './App.css'
 
-function formatUtc(date) {
-  return `${date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`
+const STORAGE_KEY = 'earth-pulse:layers'
+
+function loadActiveLayers() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    if (Array.isArray(saved)) return LAYERS.filter((layer) => saved.includes(layer.id)).map((layer) => layer.id)
+  } catch {
+    // ignore unreadable saved state
+  }
+  return LAYERS.filter((layer) => layer.defaultOn).map((layer) => layer.id)
 }
 
+function formatUtc(time) {
+  return `${new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`
+}
+
+const sameStatus = (a, b) => a?.state === b?.state && a?.updatedAt === b?.updatedAt && a?.message === b?.message
+
 function App() {
-  const requestController = useRef(null)
-  const globeRef = useRef(null)
-  const [aircraft, setAircraft] = useState(DEMO_AIRCRAFT)
-  const [selectedId, setSelectedId] = useState(DEMO_AIRCRAFT[0].icao24)
-  const [status, setStatus] = useState('demo')
-  const [lastUpdated, setLastUpdated] = useState(new Date())
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [map, setMap] = useState(null)
+  const [viewport, setViewport] = useState(null)
+  const [activeIds, setActiveIds] = useState(loadActiveLayers)
+  const [selection, setSelection] = useState(null)
+  const [statuses, setStatuses] = useState({})
+  const [hudSlot, setHudSlot] = useState(null)
 
-  const refreshAircraft = useCallback(async (bounds, center = bounds.getCenter()) => {
-    requestController.current?.abort()
-    const controller = new AbortController()
-    requestController.current = controller
-    setIsLoading(true)
-    setError('')
-    try {
-      const liveAircraft = await fetchAircraft(bounds, controller.signal)
-      setAircraft(liveAircraft)
-      setSelectedId((current) =>
-        liveAircraft.some((item) => item.icao24 === current)
-          ? current
-          : nearestAircraft(liveAircraft, [center.lng, center.lat])?.icao24,
-      )
-      setStatus('live')
-      setLastUpdated(new Date())
-    } catch (requestError) {
-      if (requestError.name !== 'AbortError') {
-        setStatus('demo')
-        setError('Live feed unavailable, showing demo traffic')
-      }
-    } finally {
-      if (requestController.current === controller) setIsLoading(false)
-    }
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(activeIds))
+  }, [activeIds])
+
+  const setStatus = useCallback((layerId, status) => {
+    setStatuses((previous) => {
+      if (sameStatus(previous[layerId], status)) return previous
+      const next = { ...previous }
+      if (status) next[layerId] = status
+      else delete next[layerId]
+      return next
+    })
   }, [])
 
-  useEffect(() => () => requestController.current?.abort(), [])
+  const toggleLayer = (layerId) => {
+    const turningOff = activeIds.includes(layerId)
+    setActiveIds((current) =>
+      current.includes(layerId)
+        ? current.filter((id) => id !== layerId)
+        : LAYERS.filter((layer) => layer.id === layerId || current.includes(layer.id)).map((layer) => layer.id),
+    )
+    if (turningOff) setSelection((current) => (current?.layer === layerId ? null : current))
+  }
 
-  const selectedAircraft = useMemo(
-    () => aircraft.find((item) => item.icao24 === selectedId) ?? null,
-    [aircraft, selectedId],
-  )
+  const activeLayers = LAYERS.filter((layer) => activeIds.includes(layer.id))
+  const selectionValue = useMemo(() => ({ selection, setSelection }), [selection])
 
-  const alert = useMemo(() => deriveAlert(aircraft, selectedAircraft), [aircraft, selectedAircraft])
-
-  const showOnGlobe = useCallback((target) => {
-    setSelectedId(target.icao24)
-    globeRef.current?.flyTo(target)
-  }, [])
+  const activeStatuses = activeIds.map((id) => statuses[id]).filter(Boolean)
+  const notices = activeStatuses.map((status) => status.message).filter(Boolean)
+  const updatedTimes = activeStatuses.map((status) => status.updatedAt).filter(Boolean)
+  const lastUpdated = updatedTimes.length ? Math.max(...updatedTimes) : null
 
   return (
     <main className="app-shell">
-      <GlobeMap
-        ref={globeRef}
-        aircraft={aircraft}
-        selected={selectedAircraft}
-        onSelect={setSelectedId}
-        onBoundsChange={refreshAircraft}
-      />
+      <GlobeMap onReady={setMap} onViewportChange={setViewport} />
 
       <header className="topbar">
         <div className="brand">
@@ -78,24 +81,51 @@ function App() {
             <ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" />
             <circle cx="16" cy="16" r="2.5" className="brand-core" />
           </svg>
-          <h1>Earth Pulse <span>Live air traffic</span></h1>
+          <h1>Earth Pulse</h1>
         </div>
+        <LayerToggle layers={LAYERS} active={activeIds} statuses={statuses} onToggle={toggleLayer} />
         <div className="feed-status">
-          {error && <span className="feed-warning" role="status">{error}</span>}
-          <span className={`feed-pill ${status === 'live' ? 'is-live' : ''}`}>
-            <span className="status-dot" />
-            {isLoading ? 'Refreshing' : status === 'live' ? 'Live' : 'Demo'}
-            <span className="feed-time">{formatUtc(lastUpdated)}</span>
-          </span>
+          {notices.map((notice) => (
+            <span key={notice} className="feed-warning" role="status">{notice}</span>
+          ))}
+          {lastUpdated && (
+            <span className="feed-pill">
+              Updated <span className="feed-time">{formatUtc(lastUpdated)}</span>
+            </span>
+          )}
         </div>
       </header>
 
-      <TelemetryHud aircraft={selectedAircraft} />
+      <div className="hud" ref={setHudSlot} aria-live="polite" />
 
-      <aside className="side-panel" aria-label="Flight status">
-        <AlertCard alert={alert} count={aircraft.length} onShow={showOnGlobe} />
-        <GaugeCard aircraft={aircraft} />
-        <AircraftDetails aircraft={selectedAircraft} />
+      <aside className="side-panel" aria-label="Layer details">
+        {activeLayers.length === 0 && (
+          <article className="card">
+            <h2 className="card-title">No layers on</h2>
+            <p className="card-note">Turn on Air, Water or Land at the top to see live data on the globe.</p>
+          </article>
+        )}
+        {map && (
+          <MapContext.Provider value={map}>
+            <ViewportContext.Provider value={viewport}>
+              <SelectionContext.Provider value={selectionValue}>
+                <StatusContext.Provider value={setStatus}>
+                  <HudSlotContext.Provider value={hudSlot}>
+                    {activeLayers.map((layer) => (
+                      <LayerIdContext.Provider key={layer.id} value={layer.id}>
+                        <section className="layer-section" aria-label={`${layer.label} layer`}>
+                          <LayerErrorBoundary label={layer.label}>
+                            <layer.Component />
+                          </LayerErrorBoundary>
+                        </section>
+                      </LayerIdContext.Provider>
+                    ))}
+                  </HudSlotContext.Provider>
+                </StatusContext.Provider>
+              </SelectionContext.Provider>
+            </ViewportContext.Provider>
+          </MapContext.Provider>
+        )}
       </aside>
     </main>
   )

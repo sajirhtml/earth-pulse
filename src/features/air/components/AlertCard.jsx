@@ -1,4 +1,4 @@
-import { PLANE_PATH } from '../lib/aircraft'
+import { PLANE_PATH } from '../aircraft'
 
 function AlertIcon() {
   return (

@@ -32,34 +32,49 @@ There is no backend yet. In dev, Vite proxies `/api/aircraft` to OpenSky (`vite.
 
 ```
 src/
-├── App.jsx                     # page layout + all app state (aircraft list, selection, feed status)
-├── App.css                     # design tokens (:root) and all styles
-├── lib/aircraft.js             # Air data: OpenSky parsing, fetch, formatters, alert rules, geo math
-└── components/
-    ├── GlobeMap.jsx            # the MapLibre globe: tiles, aircraft layers, selection label, heading line
-    ├── TelemetryHud.jsx        # bottom-left: big lat/lon, speed/alt/heading chips, altitude legend
-    ├── AlertCard.jsx           # right column: status alert (critical / watch / nominal) + "Show on globe"
-    ├── GaugeCard.jsx           # right column: ring gauge, % of aircraft in view that are airborne
-    └── AircraftDetails.jsx     # right column: selected aircraft data grid
+├── App.jsx                         # the shell: top bar + layer toggle, globe, HUD slot, side panel
+├── App.css                         # design tokens (:root), shell styles and shared classes
+├── shared/                         # team code: change it through a PR all three review
+│   ├── map/
+│   │   ├── GlobeMap.jsx            # the base globe (imagery, atmosphere, camera). Draws no data.
+│   │   ├── mapContext.js           # useMap(), useViewport(), flyTo()
+│   │   ├── mapHooks.js             # useGeoJsonSource, useMapLayer, useMapClick, useMapImage, sdfIcon
+│   │   └── MapLabel.jsx            # pill pinned to a point on the globe
+│   └── layers/
+│       ├── registry.js             # the list of modules (Air, Water, Land)
+│       ├── layerContext.js         # useSelection(), useReportStatus()
+│       ├── Hud.jsx                 # put content in the bottom-left readout
+│       ├── LayerToggle.jsx         # the Air / Water / Land buttons
+│       └── LayerErrorBoundary.jsx  # a crashing layer shows an error card instead of a blank page
+└── features/                       # one folder per member; only you edit yours
+    ├── air/                        # Member 1: working, use it as the reference
+    │   ├── layer.js                # id, label, icon, defaultOn, Component
+    │   ├── AirLayer.jsx            # state + fetching + side-panel cards
+    │   ├── AircraftMap.jsx         # what Air draws on the globe
+    │   ├── aircraft.js             # OpenSky parsing, formatters, alert rules, geo math
+    │   ├── air.css
+    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud
+    ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
+    └── land/                       # Member 3: empty starter (layer.js + LandLayer.jsx)
 ```
 
-### How data flows
+### How the shell works
 
-1. `GlobeMap` fires `onBoundsChange(bounds, center)` 350ms after the map stops moving.
-2. `App.refreshAircraft` calls `fetchAircraft(bounds)` (`lib/aircraft.js`). It aborts the previous request, clamps bounds to ±90/±180 (a zoomed-out globe can report wider), and parses OpenSky state vectors with `toAircraft`.
-3. If the selected aircraft is gone from the new list, the one nearest the map centre is selected instead.
-4. `App` passes `aircraft` and `selected` to `GlobeMap` and the panels. `deriveAlert()` picks the alert-card message.
-5. `GlobeMap` exposes `flyTo(aircraft)` through a ref, which the alert card's button uses.
+- `App.jsx` keeps the shared state: which layers are on (saved in `localStorage`), the one selected item across all layers (`{ layer, id }`), each layer's feed status, the map and the viewport.
+- For each layer that's switched on, it renders `<layer.Component />` inside that layer's own section of the side panel. **Whatever your component returns appears in the side panel.**
+- Turning a layer off unmounts its component. Everything it added with the map hooks is removed automatically, and if it owned the selection, the selection is cleared.
+- `GlobeMap` hands the map over only after it has loaded, so layers can add sources straight away. It reports `{ bounds, center }` 350ms after each move, which layers read with `useViewport()`.
+- Each toggle button shows a status dot from `useReportStatus` (teal live, amber demo, pulsing while loading, red error). A `message` shows as a notice in the top bar.
 
-### Inside GlobeMap
+### The Air layer, as the example
 
-- The map is created once in a `useEffect`. Data changes go through `source.setData()`, so the map is never recreated.
-- Aircraft are a GeoJSON source drawn as a **symbol layer**. The plane icon is an SDF image, so `icon-color` can tint it by altitude band and `icon-rotate` turns it to its heading. A circle layer draws the halo under the selected plane.
-- The selected plane gets an HTML `maplibregl.Marker` label (callsign + altitude) and a dashed `track` line projected about 10 minutes ahead (`projectedTrack`).
-- On screens wider than 900px, `map.setPadding({ right: panel width })` keeps the globe centred in the space left of the side panel.
-- On load the camera flies in from a wide view to Dhaka (`INITIAL_CENTER`, `INITIAL_ZOOM = 2.7`). This is skipped under `prefers-reduced-motion`.
+1. `AirLayer` refetches from OpenSky whenever `useViewport()` changes. The effect's cleanup aborts the old request.
+2. On failure it keeps the last aircraft (4 demo aircraft at first) and reports `state: 'demo'` with a message.
+3. It auto-selects when nothing is selected, or when its own selection left the view (the aircraft nearest the map centre). It never takes the selection from another layer.
+4. `AircraftMap` draws with the map hooks: the SDF plane icon tinted by altitude band and rotated by heading, a halo for the selected plane, a dashed line about 10 minutes ahead (`projectedTrack`), and a `MapLabel` with callsign and altitude.
+5. While it owns the selection, it fills the HUD (`<Hud><TelemetryHud/></Hud>`).
 
-### Alert rules (`deriveAlert`)
+### Alert rules (`deriveAlert` in `features/air/aircraft.js`)
 
 These run in priority order:
 1. Any aircraft in view squawking 7500 / 7600 / 7700 → **Critical** (red)
@@ -85,19 +100,32 @@ Altitude band colours (in `ALTITUDE_BANDS`): low `#d9a35f`, mid `#6fc2c9`, high 
 
 Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class (14px radius), small tags use `.chip` (6px radius), numbers use `--mono` with `tabular-nums`. Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
 
-Layout: the globe fills the screen. The top bar, HUD (bottom-left) and side panel (right, 372px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath.
+Layout: the globe fills the screen. The top bar (brand, layer toggle, notices), HUD (bottom-left) and side panel (right, 372px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath.
 
-## Adding the Water or Land module
+## Adding your module (Water or Land)
 
-There is no layer registry or Air/Water/Land toggle yet. That shared shell is planned in `README.md` ("Layer registry") and is team work. Until it exists, keep your module self-contained like this:
+Your folder already exists and is registered, so the toggle button works. All your work goes in `src/features/<your module>/`; you shouldn't need to edit `App.jsx` or anything in `shared/`.
 
-1. **Data:** create `src/lib/<module>.js` (e.g. `ships.js`) with your fetch, parsing and formatters, following `lib/aircraft.js`. For a live API, add a proxy entry in `vite.config.js` under `/api/<module>/...`.
-2. **Map drawing:** in `GlobeMap.jsx`, add your own GeoJSON source and layers in the `load` handler with ids prefixed by your module (`ships`, `ships-halo`), and a `setData` effect for your data. Keep your additions in one clearly commented block so merges stay clean. For coloured, rotated icons, copy the `planeImage()` SDF approach. For a location dot with an accuracy circle, use a `circle` layer.
-3. **Panels:** add your own components in `src/components/` (e.g. `ShipDetails.jsx`). Build them from `.card`, `.chip` and `.data-grid` so they match.
-4. **State:** add your state next to the aircraft state in `App.jsx`, with your own selection id. Don't reuse `selectedId`.
-5. Run `npm run lint` and `npm run build` before you push.
+1. **Open your starter:** `features/water/WaterLayer.jsx` or `features/land/LandLayer.jsx`. It's mounted while your toggle is on, and what it returns shows in the side panel.
+2. **Data:** put fetching and parsing in a plain JS file in your folder (like `air/aircraft.js`). Refetch on `useViewport()` changes if your data depends on the visible area; Land can use `navigator.geolocation.watchPosition` instead. For an external API, add a proxy under `/api/<module>/...` in `vite.config.js`. Never put API keys in client code.
+3. **Draw on the globe** with the hooks, in this order. Prefix every id with your module name (`water-ships`, `land-traffic`):
 
-Because of steps 2 and 4, everyone still touches `GlobeMap.jsx` and `App.jsx`. The layer registry is what removes that, so build it before the Water and Land work gets big.
+   ```jsx
+   useMapImage('water-ship', () => sdfIcon(SHIP_PATH))   // only for icons
+   useGeoJsonSource('water-ships', shipsGeoJson)          // updates whenever shipsGeoJson changes
+   useMapLayer({ id: 'water-ships', type: 'symbol', source: 'water-ships', layout: { 'icon-image': 'water-ship', 'icon-rotate': ['get', 'course'] }, paint: { 'icon-color': ['get', 'color'] } })
+   useMapClick('water-ships', (feature) => select(feature.properties.mmsi))
+   ```
+
+   Pass `useMapLayer` a constant defined outside your component; it reads the spec once. For a location dot with an accuracy ring, use `type: 'circle'` layers. For a traffic tile overlay, call `map.addSource`/`map.addLayer` yourself inside a `useEffect` with the map from `useMap()`, and remove them in its cleanup.
+4. **Selection:** `const { selectedId, select, isFree } = useSelection()`. Show your details and `<MapLabel>` only for your own `selectedId`.
+5. **HUD:** while you own the selection, wrap your readout in `<Hud>`. Reuse the `.hud-coord` / `.hud-chip` classes for the same look.
+6. **Status:** call `useReportStatus({ state: 'live', updatedAt, message })` so your toggle shows a dot.
+7. **Panels:** build them from the shared classes in `App.css`: `.card`, `.card-title`, `.card-note`, `.chip`, `.data-grid`, `.dot-tag`, `.details-title`, `.details-subtitle`, `.ghost-button`. Put your own styles in a CSS file in your folder (like `air/air.css`).
+8. **Flip `defaultOn` to `true`** in your `layer.js` when your module is ready to show on load.
+9. Run `npm run lint` and `npm run build` before you push.
+
+If your layer throws, only your section shows an error card ("The Water layer stopped working"); the rest of the app keeps running.
 
 ## History
 
@@ -110,11 +138,17 @@ Because of steps 2 and 4, everyone still touches `GlobeMap.jsx` and `App.jsx`. T
   - Demo aircraft now use ICAO-style callsigns, and QTR638 descends fast so the "Watch" alert can be demoed without live data.
   - Doc tech stack line updated from Leaflet to MapLibre.
   - Checked in headless Chrome at desktop (1440px) and phone (390px) widths, with live OpenSky data and with the feed blocked.
+- **Layer toggle and plug-in modules:**
+  - Added the Air / Water / Land toggle in the top bar. Choices are saved in `localStorage`, and each button shows a status dot.
+  - Split the app into `shared/` (globe, map hooks, selection, status, HUD slot, error boundary) and `features/<module>/`.
+  - Air moved into `features/air/` as the first module. Water and Land are registered starters with empty-state cards.
+  - Map hooks add and remove sources, layers, icons and click handlers automatically when a layer is turned on or off.
+  - Shared CSS classes were renamed to be module-neutral (`.dot-tag`, `.details-title`, `.details-subtitle`, `.card-note`, `.globe-label-key`). Air-only styles moved to `features/air/air.css`.
 
 ## Known gaps
 
 - No backend, auth, database or Socket.IO yet (all planned in `README.md`).
-- No layer registry / Air-Water-Land toggle yet.
+- Water and Land modules are empty starters.
 - The production bundle is ~1.3 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - OpenSky anonymous access is rate-limited. The zoomed-out globe asks for the whole visible hemisphere (~9,000 aircraft) per refresh.

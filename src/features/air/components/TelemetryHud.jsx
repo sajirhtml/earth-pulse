@@ -1,4 +1,4 @@
-import { ALTITUDE_BANDS, formatCoord } from '../lib/aircraft'
+import { ALTITUDE_BANDS, formatCoord } from '../aircraft'
 
 function Coord({ label, value, axis }) {
   const { number, hemisphere } = formatCoord(value, axis)
@@ -18,7 +18,7 @@ export default function TelemetryHud({ aircraft }) {
   const heading = aircraft?.heading == null ? '—' : `${Math.round(aircraft.heading)}°`
 
   return (
-    <section className="hud" aria-label="Selected aircraft position">
+    <section className="hud-readout" aria-label="Selected aircraft position">
       <Coord label="Lat" value={aircraft?.latitude} axis="lat" />
       <Coord label="Lon" value={aircraft?.longitude} axis="lng" />
       <div className="hud-chips">

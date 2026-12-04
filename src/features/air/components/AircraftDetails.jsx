@@ -1,11 +1,11 @@
-import { altitudeBand, formatVerticalRate } from '../lib/aircraft'
+import { altitudeBand, formatVerticalRate } from '../aircraft'
 
 export default function AircraftDetails({ aircraft }) {
   if (!aircraft) {
     return (
       <article className="card details-card">
         <h2 className="card-title">Selected aircraft</h2>
-        <p className="details-empty">Select an aircraft on the globe to see its telemetry.</p>
+        <p className="card-note">Select an aircraft on the globe to see its telemetry.</p>
       </article>
     )
   }
@@ -19,10 +19,10 @@ export default function AircraftDetails({ aircraft }) {
     <article className="card details-card">
       <header className="details-header">
         <div>
-          <h2 className="details-callsign">{aircraft.callsign}</h2>
-          <p className="details-origin">{aircraft.originCountry}</p>
+          <h2 className="details-title">{aircraft.callsign}</h2>
+          <p className="details-subtitle">{aircraft.originCountry}</p>
         </div>
-        <span className="band-tag" style={{ '--band-color': band.color }}>{band.name}</span>
+        <span className="dot-tag" style={{ '--dot-color': band.color }}>{band.name}</span>
       </header>
       <dl className="data-grid">
         <div><dt>ICAO address</dt><dd>{aircraft.icao24}</dd></div>

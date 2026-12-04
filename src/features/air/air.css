@@ -1,0 +1,53 @@
+/* Air layer styles. Shared pieces (.card, .chip, .data-grid, .dot-tag, HUD) live in App.css. */
+
+/* Alert card */
+.alert-card { --level-color: var(--accent); }
+.alert-card.is-warning { --level-color: var(--warning); }
+.alert-card.is-critical { --level-color: var(--critical); border-color: rgba(226, 104, 92, .35); }
+.alert-card.is-info { --level-color: var(--muted); }
+.chip-level { color: var(--level-color); border-color: color-mix(in srgb, var(--level-color) 45%, transparent); background: color-mix(in srgb, var(--level-color) 10%, transparent); }
+
+.alert-body { display: grid; grid-template-columns: 1fr 64px; gap: 12px; align-items: center; margin-top: 16px; }
+.alert-title { font-size: 17px; font-weight: 500; line-height: 1.35; letter-spacing: -.01em; text-wrap: pretty; }
+.alert-hint {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--level-color);
+  border-radius: 0 6px 6px 0;
+  background: rgba(255, 255, 255, .04);
+  color: #b6c3c4;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.alert-plane {
+  width: 64px;
+  height: 64px;
+  fill: #c9d6d7;
+  transform: rotate(var(--plane-heading));
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55));
+  transition: transform .5s ease;
+}
+
+/* Airborne gauge card */
+.gauge-body { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
+.gauge { width: 132px; height: 132px; flex: none; }
+.gauge-ticks line { stroke: var(--line-strong); stroke-width: 1; }
+.gauge-track { fill: none; stroke: rgba(160, 205, 210, .1); stroke-width: 6; stroke-linecap: round; }
+.gauge-value { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
+.gauge-marker { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.gauge-number { fill: var(--accent); font: 400 30px var(--mono); }
+.gauge-unit { font-size: 14px; }
+.gauge-stats { display: flex; gap: 18px; }
+.gauge-stats div { padding-left: 8px; border-left: 2px solid var(--line-strong); }
+.gauge-stats div:first-child { border-color: var(--accent); }
+.gauge-stats dd { font: 500 18px var(--mono); font-variant-numeric: tabular-nums; }
+.gauge-stats dt { margin-top: 2px; color: var(--muted); font-size: 12px; order: 2; }
+.gauge-stats div { display: flex; flex-direction: column-reverse; }
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-plane { transition: none; }
+}
+
+@media (max-width: 520px) {
+  .gauge-body { gap: 12px; }
+}

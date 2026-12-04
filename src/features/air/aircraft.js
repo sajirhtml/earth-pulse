@@ -1,6 +1,3 @@
-export const INITIAL_CENTER = [90.4125, 23.8103] // [lng, lat], Dhaka
-export const INITIAL_ZOOM = 2.7
-
 export const DEMO_AIRCRAFT = [
   {
     icao24: 'A1B2C3',
