@@ -1,0 +1,36 @@
+import { ALTITUDE_BANDS, formatCoord } from '../lib/aircraft'
+
+function Coord({ label, value, axis }) {
+  const { number, hemisphere } = formatCoord(value, axis)
+  return (
+    <div className="hud-coord">
+      <span className="hud-coord-label">{label}</span>
+      <span className="hud-coord-value">
+        {number} <span className="hud-coord-hemi">{hemisphere}</span>
+      </span>
+    </div>
+  )
+}
+
+export default function TelemetryHud({ aircraft }) {
+  const speed = aircraft?.speed == null ? '—' : Math.round(aircraft.speed * 3.6).toLocaleString()
+  const altitude = aircraft?.altitude == null ? '—' : Math.round(aircraft.altitude).toLocaleString()
+  const heading = aircraft?.heading == null ? '—' : `${Math.round(aircraft.heading)}°`
+
+  return (
+    <section className="hud" aria-label="Selected aircraft position">
+      <Coord label="Lat" value={aircraft?.latitude} axis="lat" />
+      <Coord label="Lon" value={aircraft?.longitude} axis="lng" />
+      <div className="hud-chips">
+        <div className="hud-chip"><strong>{speed}</strong><span>km/h</span></div>
+        <div className="hud-chip"><strong>{altitude}</strong><span>m alt.</span></div>
+        <div className="hud-chip"><strong>{heading}</strong><span>heading</span></div>
+      </div>
+      <ul className="hud-legend" aria-label="Altitude colors">
+        {ALTITUDE_BANDS.map((band) => (
+          <li key={band.id}><i style={{ background: band.color }} />{band.label}</li>
+        ))}
+      </ul>
+    </section>
+  )
+}

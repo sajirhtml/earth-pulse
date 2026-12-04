@@ -1,68 +1,293 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap');
 
 :root {
-  --ink: #e8edf5;
-  --muted: #8d99ad;
-  --panel: #111a2a;
-  --panel-raised: #172338;
-  --border: rgba(159, 177, 205, .14);
-  --accent: #56e0bc;
-  --blue: #38bdf8;
+  --bg: #0b1112;
+  --panel: rgba(22, 32, 34, .72);
+  --panel-solid: #162022;
+  --line: rgba(160, 205, 210, .14);
+  --line-strong: rgba(160, 205, 210, .26);
+  --ink: #e4eded;
+  --muted: #7c8c8e;
+  --accent: #6fc2c9;
+  --accent-soft: rgba(111, 194, 201, .12);
+  --warning: #d9a35f;
+  --critical: #e2685c;
+  --sans: Geist, system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+  --panel-width: 372px;
+  --gutter: 20px;
 }
 
 * { box-sizing: border-box; }
 
 body {
-  background: #080f1c;
+  background: var(--bg);
   color: var(--ink);
-  font-family: Manrope, sans-serif;
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
 }
 
-button, input { font: inherit; }
+button { font: inherit; }
+h1, h2, p, dl, dd, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
 
-.app-shell { min-height: 100vh; background: radial-gradient(circle at 75% -20%, #1c344b 0, transparent 38%), #080f1c; }
-.topbar { height: 82px; padding: 0 4vw; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
-.brand { display: flex; align-items: center; gap: 12px; }
-.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; color: var(--accent); border: 1px solid rgba(86, 224, 188, .5); border-radius: 50%; font-size: 25px; }
-.eyebrow { margin: 0; color: var(--muted); font: 500 10px/1.2 'DM Mono', monospace; letter-spacing: .16em; }
-h1, h2, p { margin: 0; }
-.topbar h1 { margin-top: 5px; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
-.feed-status { display: flex; align-items: center; gap: 9px; color: var(--accent); font: 500 12px 'DM Mono', monospace; }
-.status-dot, .live-badge span { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: #f59e0b; }
-.status-dot.is-live, .live-badge span { background: var(--accent); box-shadow: 0 0 0 4px rgba(86, 224, 188, .12); }
-.updated-time { color: var(--muted); margin-left: 10px; }
-.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; padding: 26px 4vw 40px; max-width: 1500px; margin: auto; }
-.map-panel, .detail-panel { background: rgba(17, 26, 42, .88); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 18px 60px rgba(0, 0, 0, .2); }
-.map-heading { display: flex; justify-content: space-between; align-items: end; padding: 22px 24px 18px; }
-.map-heading h2, .panel-title h2 { font-size: 21px; margin-top: 7px; letter-spacing: -.04em; }
-.map-meta { display: flex; align-items: center; gap: 14px; color: var(--muted); font: 12px 'DM Mono', monospace; }
-.refresh-pill { padding: 6px 9px; color: var(--accent); border: 1px solid rgba(86, 224, 188, .24); border-radius: 4px; background: rgba(86, 224, 188, .06); }
-.map-frame { position: relative; height: min(68vh, 690px); min-height: 470px; }
-.traffic-map { height: 100%; width: 100%; background: #d7e4ea; }
-.leaflet-container { font-family: Manrope, sans-serif; }
-.leaflet-control-zoom { display: none; }
-.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #122037; color: var(--ink); }
-.leaflet-popup-content { font-size: 12px; line-height: 1.7; }
-.leaflet-popup-content strong { color: var(--accent); }
-.aircraft-icon-wrapper { background: transparent; border: 0; }
-.aircraft-icon { display: grid; place-items: center; width: 36px; height: 36px; color: var(--aircraft-color); transform: rotate(var(--aircraft-heading)); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .5)); transition: transform .2s ease; }
-.aircraft-icon svg { width: 25px; height: 25px; fill: currentColor; }
-.aircraft-icon.is-selected { color: #fff; filter: drop-shadow(0 0 7px var(--aircraft-color)); }
-.map-legend { position: absolute; z-index: 500; left: 16px; bottom: 17px; display: flex; gap: 13px; align-items: center; padding: 10px 12px; color: #d7dfeb; background: rgba(8, 15, 28, .9); border: 1px solid var(--border); border-radius: 6px; font: 11px 'DM Mono', monospace; }
-.legend-title { color: var(--muted); text-transform: uppercase; }
-.map-legend span:not(.legend-title) { display: flex; align-items: center; gap: 5px; }
-.legend-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-.legend-dot.low { background: #f59e0b; }.legend-dot.mid { background: #38bdf8; }.legend-dot.high { background: #a78bfa; }
-.map-notice { position: absolute; z-index: 500; right: 16px; top: 16px; padding: 9px 12px; color: #fcd34d; background: rgba(55, 39, 11, .95); border: 1px solid rgba(245, 158, 11, .35); border-radius: 5px; font-size: 11px; }
-.detail-panel { padding: 23px 22px; }
-.panel-title { display: flex; align-items: start; justify-content: space-between; padding-bottom: 22px; border-bottom: 1px solid var(--border); }
-.live-badge { display: flex; align-items: center; gap: 7px; color: var(--accent); font: 500 10px 'DM Mono', monospace; letter-spacing: .12em; }
-.aircraft-summary { display: flex; align-items: center; gap: 14px; padding: 24px 0; }
-.large-plane { display: grid; place-items: center; width: 52px; height: 52px; color: var(--accent); background: rgba(86, 224, 188, .1); border-radius: 9px; font-size: 27px; transform: rotate(var(--plane-rotation)); }
-.aircraft-summary strong, .aircraft-summary span { display: block; }.aircraft-summary strong { font-size: 14px; }.aircraft-summary span { margin-top: 4px; color: var(--muted); font-size: 12px; }
-.data-grid { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid var(--border); border-left: 1px solid var(--border); }
-.data-grid div { padding: 13px 11px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }.data-grid dt { color: var(--muted); font: 10px 'DM Mono', monospace; text-transform: uppercase; }.data-grid dd { margin: 5px 0 0; color: var(--ink); font: 500 13px 'DM Mono', monospace; }
-.selection-help { margin-top: 22px; padding: 12px; color: var(--muted); background: rgba(255,255,255,.03); border-radius: 5px; font-size: 11px; line-height: 1.6; }.empty-selection { padding: 40px 0; color: var(--muted); font-size: 13px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-@media (max-width: 900px) { .workspace { grid-template-columns: 1fr; }.detail-panel { min-height: 290px; }.map-frame { min-height: 430px; } }
-@media (max-width: 600px) { .topbar { height: auto; padding: 18px 20px; align-items: start; gap: 15px; flex-direction: column; }.workspace { padding: 16px 12px 28px; }.map-heading { padding: 17px 15px; align-items: start; gap: 12px; flex-direction: column; }.map-meta { width: 100%; justify-content: space-between; font-size: 10px; }.map-frame { min-height: 390px; }.map-legend { left: 10px; right: 10px; justify-content: space-between; gap: 5px; padding: 9px 8px; font-size: 9px; }.updated-time { display: none; } }
+/* Shell: the globe fills the screen, everything else floats over it */
+.app-shell {
+  position: relative;
+  height: 100vh;
+  min-height: 620px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 30% 55%, #142224 0, var(--bg) 62%);
+}
+
+.globe {
+  position: absolute;
+  inset: 0;
+}
+
+/* Top bar */
+.topbar {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px var(--gutter);
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(11, 17, 18, .85), transparent);
+}
+.topbar > * { pointer-events: auto; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark { width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 1.3; }
+.brand-mark .brand-core { fill: var(--accent); stroke: none; }
+.brand h1 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.brand h1 span { margin-left: 8px; color: var(--muted); font-weight: 400; }
+
+.feed-status { display: flex; align-items: center; gap: 10px; }
+.feed-pill, .feed-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  font: 500 12px var(--mono);
+}
+.feed-pill { color: var(--ink); }
+.feed-time { color: var(--muted); }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warning); }
+.feed-pill.is-live .status-dot { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.feed-warning { color: var(--warning); border-color: rgba(217, 163, 95, .3); font-family: var(--sans); }
+
+/* Label pinned to the selected aircraft on the globe */
+.globe-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(11, 17, 18, .82);
+  backdrop-filter: blur(10px);
+  white-space: nowrap;
+  pointer-events: none;
+  font: 500 13px var(--mono);
+}
+.globe-label-callsign { padding-left: 8px; border-left: 2px solid var(--accent); color: var(--muted); }
+.globe-label-value { color: var(--ink); }
+
+/* HUD: bottom-left readout of the selected aircraft */
+.hud {
+  position: absolute;
+  z-index: 1;
+  left: clamp(var(--gutter), 4vw, 64px);
+  bottom: 52px;
+  padding: 28px 36px 8px 28px;
+  margin: 0 0 0 -28px;
+  border-radius: 40px;
+  background: radial-gradient(ellipse at 35% 55%, rgba(11, 17, 18, .78) 0, rgba(11, 17, 18, .5) 45%, transparent 72%);
+  pointer-events: none;
+}
+.hud-coord { display: grid; grid-template-columns: 34px auto; align-items: baseline; }
+.hud-coord-label { color: var(--muted); font-size: 12px; }
+.hud-coord-value {
+  font: 400 clamp(28px, 3.4vw, 42px)/1.12 var(--mono);
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, .8);
+}
+.hud-coord-hemi { color: var(--ink); margin-left: .15em; }
+.hud-chips { display: flex; gap: 8px; margin-top: 18px; }
+.hud-chip {
+  min-width: 104px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(30, 48, 52, .78);
+  backdrop-filter: blur(14px);
+  text-align: center;
+}
+.hud-chip strong { display: block; font: 500 20px var(--mono); font-variant-numeric: tabular-nums; }
+.hud-chip span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.hud-legend { display: flex; gap: 14px; margin-top: 14px; color: var(--muted); font-size: 11px; }
+.hud-legend li { display: flex; align-items: center; gap: 6px; }
+.hud-legend i { width: 7px; height: 7px; border-radius: 50%; }
+
+/* Right column */
+.side-panel {
+  position: absolute;
+  z-index: 2;
+  top: 70px;
+  right: var(--gutter);
+  bottom: var(--gutter);
+  width: var(--panel-width);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.card {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+}
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.card-title svg { width: 17px; height: 17px; color: var(--ink); }
+
+/* Alert card */
+.chip-row { display: flex; gap: 6px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 12px;
+}
+.chip svg { width: 13px; height: 13px; }
+.alert-card { --level-color: var(--accent); }
+.alert-card.is-warning { --level-color: var(--warning); }
+.alert-card.is-critical { --level-color: var(--critical); border-color: rgba(226, 104, 92, .35); }
+.alert-card.is-info { --level-color: var(--muted); }
+.chip-level { color: var(--level-color); border-color: color-mix(in srgb, var(--level-color) 45%, transparent); background: color-mix(in srgb, var(--level-color) 10%, transparent); }
+
+.alert-body { display: grid; grid-template-columns: 1fr 64px; gap: 12px; align-items: center; margin-top: 16px; }
+.alert-title { font-size: 17px; font-weight: 500; line-height: 1.35; letter-spacing: -.01em; text-wrap: pretty; }
+.alert-hint {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--level-color);
+  border-radius: 0 6px 6px 0;
+  background: rgba(255, 255, 255, .04);
+  color: #b6c3c4;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.alert-plane {
+  width: 64px;
+  height: 64px;
+  fill: #c9d6d7;
+  transform: rotate(var(--plane-heading));
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55));
+  transition: transform .5s ease;
+}
+.ghost-button {
+  margin-top: 14px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ghost-button:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Gauge card */
+.gauge-body { display: flex; align-items: center; gap: 18px; margin-top: 10px; }
+.gauge { width: 132px; height: 132px; flex: none; }
+.gauge-ticks line { stroke: var(--line-strong); stroke-width: 1; }
+.gauge-track { fill: none; stroke: rgba(160, 205, 210, .1); stroke-width: 6; stroke-linecap: round; }
+.gauge-value { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
+.gauge-marker { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.gauge-number { fill: var(--accent); font: 400 30px var(--mono); }
+.gauge-unit { font-size: 14px; }
+.gauge-stats { display: flex; gap: 18px; }
+.gauge-stats div { padding-left: 8px; border-left: 2px solid var(--line-strong); }
+.gauge-stats div:first-child { border-color: var(--accent); }
+.gauge-stats dd { font: 500 18px var(--mono); font-variant-numeric: tabular-nums; }
+.gauge-stats dt { margin-top: 2px; color: var(--muted); font-size: 12px; order: 2; }
+.gauge-stats div { display: flex; flex-direction: column-reverse; }
+
+/* Details card */
+.details-header { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.details-callsign { font: 500 18px var(--mono); }
+.details-origin { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.band-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.band-tag::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--band-color); }
+.data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 16px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--line); }
+.data-grid div { padding: 10px 12px; background: var(--panel-solid); }
+.data-grid dt { color: var(--muted); font-size: 12px; }
+.data-grid dd { margin-top: 4px; font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
+.details-empty { margin-top: 10px; color: var(--muted); font-size: 13px; }
+
+/* MapLibre chrome */
+.maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(11, 17, 18, .7) !important; color: var(--muted); }
+.maplibregl-ctrl-attrib a { color: var(--muted); }
+.maplibregl-ctrl-attrib-button { filter: invert(1) opacity(.6); }
+.maplibregl-ctrl-bottom-right { right: auto; left: 0; }
+.maplibregl-ctrl-bottom-left { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-plane { transition: none; }
+}
+
+/* Tablet and phone: globe on top, panels stacked below */
+@media (max-width: 900px) {
+  .app-shell { height: auto; min-height: 100vh; overflow: visible; display: flex; flex-direction: column; }
+  .globe { position: relative; inset: auto; height: 62vh; min-height: 380px; flex: none; }
+  .hud { top: max(62vh, 380px); bottom: auto; transform: translateY(calc(-100% - 48px)); left: 16px; padding: 16px 20px 6px 16px; }
+  .hud-coord-value { font-size: 24px; }
+  .hud-chip { min-width: 0; padding: 7px 10px; }
+  .hud-chip strong { font-size: 15px; }
+  .hud-legend { display: none; }
+  .side-panel { position: static; width: auto; padding: 12px; overflow: visible; }
+  .maplibregl-ctrl-bottom-right { left: auto; right: 0; }
+}
+
+@media (max-width: 520px) {
+  .brand h1 span { display: none; }
+  .feed-warning { display: none; }
+  .hud-coord { grid-template-columns: 28px auto; }
+  .hud-chips { gap: 6px; }
+  .gauge-body { gap: 12px; }
+}

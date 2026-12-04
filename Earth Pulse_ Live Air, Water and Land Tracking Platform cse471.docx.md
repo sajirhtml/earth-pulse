@@ -23,7 +23,7 @@
 
 * **Styling:** Tailwind CSS with DaisyUI (responsive, mobile-friendly)
 
-* **Mapping:** Leaflet (OpenStreetMap tiles) for the interactive map
+* **Mapping:** MapLibre GL JS (globe projection) with Esri imagery tiles for the interactive map
 
 * **Database:** PostgreSQL
 
