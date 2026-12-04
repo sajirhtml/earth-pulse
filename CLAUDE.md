@@ -89,7 +89,7 @@ The look is modelled on the Dribbble shot "Geospatial Intelligence Dashboard / M
 | Token | Value | Use |
 |---|---|---|
 | `--bg` | `#0b1112` | page background |
-| `--panel` | `rgba(22,32,34,.72)` + `backdrop-filter: blur(14px)` | cards, chips |
+| `--glass-fill` / `--glass-sheen` / `--glass-rim` / `--glass-blur` / `--glass-shadow` | liquid glass recipe (see below) | every card, button and pill |
 | `--line` / `--line-strong` | teal hairlines at 14% / 26% | borders, dividers |
 | `--accent` | `#6fc2c9` | primary teal |
 | `--warning` | `#d9a35f` | amber, "Watch" |
@@ -98,9 +98,13 @@ The look is modelled on the Dribbble shot "Geospatial Intelligence Dashboard / M
 
 Altitude band colours (in `ALTITUDE_BANDS`): low `#d9a35f`, mid `#6fc2c9`, high `#cfe3e4`.
 
-Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class (14px radius), small tags use `.chip` (6px radius), numbers use `--mono` with `tabular-nums`. Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
+**Liquid glass.** Every card, button and floating pill shares one recipe in `App.css`: a thin tinted fill over `backdrop-filter: blur(22px) saturate(170%)`, a diagonal sheen, a light-catching rim drawn by `::before` (a gradient border cut out with a mask), and a soft drop shadow. `.card`, `.ghost-button`, `.layer-toggle`, `.feed-pill`, `.hud-chip` and `.globe-label` get it automatically; add the `.glass` class to anything new that floats over the globe. Don't put your own `::before` on those classes, and don't give `.globe-label` a position (MapLibre needs it absolute). Inside a card, `.chip`, `.dot-tag`, `.data-grid` tiles and `.alert-hint` use a lighter tint with a top highlight and no blur of their own. With `prefers-reduced-transparency` the glass falls back to solid `--panel-solid`.
 
-Layout: the globe fills the screen. The top bar (brand, layer toggle, notices), HUD (bottom-left) and side panel (right, 372px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath.
+Spacing: cards use `--card-pad` (22px, 18px on phones) and `--radius-card` (20px), with 16px between cards. Inner tiles use `--radius-tile` (12px) and chips `--radius-chip` (8px). Buttons and toggles are capsules (999px radius) at least 36px tall.
+
+Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
+
+Layout: the globe fills the screen. The top bar (brand on the left, layer toggle centred, notices on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath; below 520px the brand and toggle stack, both centred.
 
 ## Adding your module (Water or Land)
 
@@ -144,6 +148,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
   - Air moved into `features/air/` as the first module. Water and Land are registered starters with empty-state cards.
   - Map hooks add and remove sources, layers, icons and click handlers automatically when a layer is turned on or off.
   - Shared CSS classes were renamed to be module-neutral (`.dot-tag`, `.details-title`, `.details-subtitle`, `.card-note`, `.globe-label-key`). Air-only styles moved to `features/air/air.css`.
+
+- **Liquid glass restyle:** every card, button and pill now uses the shared glass recipe (see "Design system"), with more padding and spacing throughout. The data grid became separate glass tiles. `.chip-level` became `.chip.chip-level`, because `air.css` loads before `App.css` and the level colour was being overridden by `.chip`. The layer toggle moved to the top centre (the top bar is a three-column grid).
 
 ## Known gaps
 
