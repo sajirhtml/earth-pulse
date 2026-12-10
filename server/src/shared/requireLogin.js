@@ -25,3 +25,9 @@ export async function requireLogin(req, res, next) {
   req.user = user
   next()
 }
+
+// Goes after requireLogin:  router.get('/users', requireLogin, requireAdmin, listUsers)
+export function requireAdmin(req, res, next) {
+  if (req.user.role !== 'ADMIN') return res.status(403).json({ error: 'Admins only' })
+  next()
+}
