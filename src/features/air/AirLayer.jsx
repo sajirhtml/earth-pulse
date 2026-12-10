@@ -14,8 +14,12 @@ import WatchlistCard from './components/WatchlistCard'
 import WatchDialog from './components/WatchDialog'
 import FlightReplay from './components/FlightReplay'
 import TrafficCard from './components/TrafficCard'
+import NotificationsCard from './components/NotificationsCard'
+import NotificationPopup from './components/NotificationPopup'
 import useFollow from './useFollow'
+import useNotifications from './useNotifications'
 import useWatchlist from './useWatchlist'
+import { popupFor } from './notifications'
 import { addMissing, entryTitle } from './watchlist'
 import { DEMO_AIRCRAFT, deriveAlert, fetchAircraft, nearestAircraft, queryCovers, viewQuery } from './aircraft'
 import './air.css'
@@ -43,6 +47,8 @@ export default function AirLayer() {
   const { followed, follow, stopFollowing } = useFollow(map, selectedId, select)
   const isFollowing = followed != null
   const watchlist = useWatchlist()
+  const notifications = useNotifications()
+  const popup = popupFor(notifications.list, notifications.at)
   // The aircraft being saved or edited in the pop-up: { entry } or { aircraft }, else null.
   const [editing, setEditing] = useState(null)
   // The saved aircraft whose history is open. Found by id, so deleting it or logging out closes it.
@@ -174,6 +180,17 @@ export default function AirLayer() {
     follow(target)
   }
 
+  // Pressing a notification: it's been seen, and if the aircraft is still broadcasting, go to it.
+  const whereIs = (notification) => shown.find((item) => item.icao24 === notification.icao24)
+  const openNotification = (notification) => {
+    notifications.markRead([notification.id])
+    const target = whereIs(notification)
+    if (!target) return
+    setReplayId(null)
+    showOnGlobe(target)
+    if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo({ top: 0 })
+  }
+
   // Saving is only offered when logged in.
   const savedEntry = (icao24) => watchlist.entries.find((entry) => entry.icao24 === icao24)
   const openWatch = watchlist.loggedIn
@@ -218,6 +235,14 @@ export default function AirLayer() {
         </Hud>
       )}
       {followed && <FollowBanner callsign={followed.aircraft.callsign} onStop={stopFollowing} />}
+      {popup && (
+        <NotificationPopup
+          notification={popup}
+          lower={isFollowing}
+          onShow={whereIs(popup) ? () => openNotification(popup) : undefined}
+          onDismiss={() => notifications.markRead([popup.id])}
+        />
+      )}
       <FlightSearch aircraft={aircraft} onPick={followFromSearch}>
         {replaying ? (
           <FlightReplay key={replaying.id} entry={replaying} onClose={() => setReplayId(null)} />
@@ -242,6 +267,9 @@ export default function AirLayer() {
                 saved={watchlist.watchedIds.has(selected?.icao24)}
                 onWatch={openWatch}
               />
+            )}
+            {notifications.loggedIn && (
+              <NotificationsCard notifications={notifications} onOpen={openNotification} />
             )}
             <WatchlistCard
               watchlist={watchlist}

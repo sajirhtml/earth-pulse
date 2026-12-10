@@ -41,6 +41,8 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/features/air/recorder.js` | Once a minute, saves where watched aircraft are, for replaying later. |
 | `src/features/air/sampler.js` | Every five minutes, counts the planes flying in each saved area, for the charts. |
 | `src/features/air/regionsController.js` | A user's saved areas: list, add, delete, and their traffic counts. |
+| `src/features/air/notifier.js` | Notices when a watched aircraft becomes active and saves a notification. |
+| `src/features/air/notificationsController.js` | A user's notifications: list them and mark them read. |
 | `src/features/air/watchlistController.js` | A user's saved aircraft: list, add, edit, delete, and where they are now. |
 
 **Website** (`src/shared/auth/`)

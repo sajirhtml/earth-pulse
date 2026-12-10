@@ -40,6 +40,8 @@ model AirWatchlist {
   tags         String   @default("") @db.VarChar(200) // joined with commas
   createdAt    DateTime @default(now())
 
+  notifications AirNotification[]
+
   @@unique([userId, icao24]) // each person saves an aircraft once
 }
 
@@ -88,5 +90,18 @@ model AirTrafficSample {
   high     Int // over 9 km
 
   @@index([regionId, at])
+  @@index([at]) // for deleting old rows
+}
+
+// Air: "your aircraft is active". Deleted with the watchlist entry, and after a week.
+model AirNotification {
+  id       Int          @id @default(autoincrement())
+  watchId  Int
+  watch    AirWatchlist @relation(fields: [watchId], references: [id], onDelete: Cascade)
+  at       DateTime
+  onGround Boolean      @default(false) // where it was when it appeared
+  read     Boolean      @default(false)
+
+  @@index([watchId])
   @@index([at]) // for deleting old rows
 }

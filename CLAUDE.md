@@ -85,9 +85,10 @@ src/
     │   ├── history.js              # recorded positions -> flights to replay
     │   ├── traffic.js              # traffic counts -> chart bars
     │   ├── useRegions.js, regionsApi.js, api.js
+    │   ├── useNotifications.js, notifications.js, notificationsApi.js
     │   ├── search.js, trail.js, countries.js
     │   ├── air.css
-    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchDialog, FlightReplay, TrafficCard, TrafficChart
+    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchDialog, FlightReplay, TrafficCard, TrafficChart, NotificationsCard, NotificationPopup
     ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
     └── land/                       # Member 3: empty starter (layer.js + LandLayer.jsx)
 ```
@@ -134,6 +135,14 @@ src/
 - A user saves up to 5 areas (table `AirRegion`): "Track this area" takes the circle around the view, rounded the same way as live requests. Routes under `/api/air/regions`, all behind `requireLogin`.
 - `server/src/features/air/sampler.js` counts the planes in the air in each area every 5 minutes, split into the three altitude bands, into `AirTrafficSample` (kept 7 days). It runs inside the recorder's once-a-minute round. A failed request stores nothing, so the chart shows a gap.
 - On the client, `traffic.js` averages the counts into hourly bars (24 hours) or 6-hour bars (7 days), and `TrafficChart` draws them as stacked bars in SVG, no chart library.
+- After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
+
+### Notifications
+
+- "Active" means an aircraft starts broadcasting after at least 20 minutes of silence, in the air or on the ground. `server/src/features/air/notifier.js` checks this during the recorder's once-a-minute round, without extra requests to the feeds.
+- It keeps what it last heard in memory, and silence only counts while it was checking. So after the server starts, or after 5 minutes without a successful check, nothing can become active for 20 minutes.
+- Table `AirNotification`, one row per watcher, tied to the watchlist entry (deleted with it, or after 7 days). Routes: `GET /api/air/notifications` and `POST /api/air/notifications/read`, behind `requireLogin`.
+- On the client, `useNotifications` polls every 30 s. `NotificationPopup` shows an unread one from the last 10 minutes over the globe, and `NotificationsCard` lists them all. There's no shared notification center yet; this lives in the Air panel.
 - After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### Alert rules (`deriveAlert` in `features/air/aircraft.js`)
@@ -237,10 +246,11 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Air traffic charts (Air, Module 3):** users save areas, and a chart shows how many planes were flying there over time, by altitude. Added the `AirRegion` and `AirTrafficSample` tables. See "Air traffic charts" above.
 
+- **Watchlist notifications (Air, Module 3):** a pop-up and a list when a watched aircraft becomes active. Added the `AirNotification` table. See "Notifications" above.
+
 ## Known gaps
 
-- History and traffic counts are only recorded while the server runs. The free Render server sleeps after 15 minutes without visitors, so online they have gaps.
-- "Watched aircraft is active" notifications are not built yet.
+- History, traffic counts and notifications only work while the server runs. The free Render server sleeps after 15 minutes without visitors, so online there are gaps.
 
 - Partial search only covers the area on screen, and a registration typed without its hyphen is only found there too.
 
