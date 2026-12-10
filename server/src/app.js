@@ -1,5 +1,6 @@
 // Builds the Express app and connects each group of routes to its URL.
 // index.js starts it; the tests start their own copy.
+import { fileURLToPath } from 'node:url'
 import cookieParser from 'cookie-parser'
 import express from 'express'
 import airRoutes from './features/air/routes.js'
@@ -19,6 +20,15 @@ app.use('/api/admin', adminRoutes)
 app.use('/api/air', airRoutes)
 app.use('/api/water', waterRoutes)
 app.use('/api/land', landRoutes)
+app.use('/api', (req, res) => res.status(404).json({ error: 'No such API address' }))
+
+// When deployed, this server also serves the built React app (the dist/ folder).
+const dist = fileURLToPath(new URL('../../dist', import.meta.url))
+app.use(express.static(dist))
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next()
+  res.sendFile('index.html', { root: dist }) // any other address opens the app
+})
 
 // Anything that throws ends up here, so the browser always gets a JSON error.
 // eslint-disable-next-line no-unused-vars -- Express needs all four arguments
