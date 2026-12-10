@@ -1,0 +1,38 @@
+// Shared by the tests: start the app on a spare port and send requests to it.
+import { once } from 'node:events'
+import { app } from '../src/app.js'
+import { prisma } from '../src/db.js'
+
+const removeTestUsers = () => prisma.user.deleteMany({ where: { email: { endsWith: '@test.local' } } })
+
+export async function startServer() {
+  await removeTestUsers() // left over if an earlier run was stopped halfway
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return {
+    url: `http://127.0.0.1:${server.address().port}`,
+    async close() {
+      server.closeAllConnections()
+      server.close()
+      await removeTestUsers()
+      await prisma.$disconnect()
+    },
+  }
+}
+
+// Sends one request. Returns the status, the JSON body (or null) and the login cookie, if any.
+export async function request(url, method, path, body, cookie) {
+  const headers = {}
+  if (body) headers['content-type'] = 'application/json'
+  if (cookie) headers.cookie = cookie
+  const response = await fetch(url + path, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  const text = await response.text()
+  let json = null
+  try {
+    json = JSON.parse(text)
+  } catch {
+    // not a JSON reply
+  }
+  const setCookie = response.headers.getSetCookie().find((value) => value.startsWith('token='))
+  return { status: response.status, body: json, cookie: setCookie?.split(';')[0] }
+}
