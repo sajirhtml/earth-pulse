@@ -4,7 +4,9 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { prefersReducedMotion } from './mapContext'
 
 const INITIAL_CENTER = [90.4125, 23.8103] // [lng, lat], Dhaka
-const INITIAL_ZOOM = 2.7
+const INITIAL_ZOOM = 6.2
+// The fly-in lands with Bangladesh filling the view: [[west, south], [east, north]].
+const BANGLADESH_BOUNDS = [[88.0, 20.6], [92.7, 26.65]]
 
 const ESRI_IMAGERY = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
 const ESRI_REFERENCE = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
@@ -124,10 +126,14 @@ export default function GlobeMap({ onReady, onViewportChange }) {
       }
 
       callbacks.current.onReady(map)
+
+      // Fit Bangladesh to whatever space is left beside the side panel.
+      const landing = map.cameraForBounds(BANGLADESH_BOUNDS, { padding: 40 }) ?? { center: INITIAL_CENTER, zoom: INITIAL_ZOOM }
       if (reduced) {
+        map.jumpTo(landing)
         reportViewport()
       } else {
-        map.flyTo({ center: INITIAL_CENTER, zoom: INITIAL_ZOOM, duration: 3200, curve: 1.2, essential: false })
+        map.flyTo({ ...landing, bearing: 0, pitch: 0, duration: 4200, curve: 1.3, essential: false })
       }
     })
 

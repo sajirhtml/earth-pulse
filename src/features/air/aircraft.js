@@ -2,7 +2,7 @@ export const DEMO_AIRCRAFT = [
   {
     icao24: 'A1B2C3',
     callsign: 'BBC412',
-    originCountry: 'Bangladesh',
+    description: 'Boeing 737-800',
     longitude: 90.4125,
     latitude: 23.8103,
     altitude: 10900,
@@ -16,7 +16,7 @@ export const DEMO_AIRCRAFT = [
   {
     icao24: 'C4D5E6',
     callsign: 'UAE186',
-    originCountry: 'United Arab Emirates',
+    description: 'Boeing 777-300ER',
     longitude: 88.3639,
     latitude: 22.5726,
     altitude: 7200,
@@ -30,7 +30,7 @@ export const DEMO_AIRCRAFT = [
   {
     icao24: 'F7A8B9',
     callsign: 'QTR638',
-    originCountry: 'Qatar',
+    description: 'Boeing 787-8',
     longitude: 91.7832,
     latitude: 24.8949,
     altitude: 2100,
@@ -44,7 +44,7 @@ export const DEMO_AIRCRAFT = [
   {
     icao24: 'D0E1F2',
     callsign: 'THA322',
-    originCountry: 'Thailand',
+    description: 'Airbus A350-900',
     longitude: 92.9376,
     latitude: 19.076,
     altitude: 11800,
@@ -73,7 +73,7 @@ export function formatAltitude(altitude) {
   return altitude == null ? '—' : `${Math.round(altitude).toLocaleString()} m`
 }
 
-export function formatSpeed(speed) {
+function formatSpeed(speed) {
   return speed == null ? '—' : `${Math.round(speed * 3.6).toLocaleString()} km/h`
 }
 
@@ -90,51 +90,58 @@ export function formatCoord(value, axis) {
   return { number: `${Math.abs(value).toFixed(2)}°`, hemisphere }
 }
 
-// OpenSky state vector order:
-// 0 icao24, 1 callsign, 2 origin_country, 3 time_position, 4 last_contact,
-// 5 longitude, 6 latitude, 7 baro_altitude, 8 on_ground, 9 velocity,
-// 10 true_track, 11 vertical_rate, 12 sensors, 13 geo_altitude, 14 squawk
-export function toAircraft(state) {
-  const [
-    icao24,
-    rawCallsign,
-    originCountry,
-    ,
-    lastContact,
-    longitude,
-    latitude,
-    baroAltitude,
-    onGround,
-    velocity,
-    heading,
-    verticalRate,
-    ,
-    geoAltitude,
-    squawk,
-  ] = state
+// Unit conversions from the ADS-B feeds (feet, knots, feet per minute) to SI.
+const FEET = 0.3048
+const KNOTS = 1852 / 3600
+const FEET_PER_MINUTE = FEET / 60
+const NAUTICAL_MILE = 1852
 
+const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+
+// "BOEING 737 MAX 8" -> "Boeing 737 Max 8". Words with digits ("A320", "737-800") stay as they are.
+function titleCase(text) {
+  return text.replace(/[A-Za-z]+/g, (word, offset, whole) =>
+    /\d/.test(whole[offset - 1] ?? '') || /\d/.test(whole[offset + word.length] ?? '')
+      ? word
+      : word[0].toUpperCase() + word.slice(1).toLowerCase(),
+  )
+}
+
+// One aircraft from a readsb-style feed (adsb.fi, adsb.lol). Field reference:
+// https://github.com/wiedehopf/readsb/blob/dev/README-json.md
+function toAircraft(raw) {
+  const longitude = finite(raw.lon)
+  const latitude = finite(raw.lat)
   if (longitude == null || latitude == null) return null
 
+  const onGround = raw.alt_baro === 'ground'
+  const altitudeFeet = finite(raw.alt_geom) ?? finite(raw.alt_baro)
+  const climbFeetPerMinute = finite(raw.geom_rate) ?? finite(raw.baro_rate)
+  const speedKnots = finite(raw.gs)
+  const secondsAgo = finite(raw.seen_pos) ?? finite(raw.seen)
+  const type = raw.desc ? titleCase(raw.desc) : raw.t
+
   return {
-    icao24: icao24?.toUpperCase() ?? 'UNKNOWN',
-    callsign: rawCallsign?.trim() || 'Unknown callsign',
-    originCountry: originCountry || 'Unknown origin',
+    icao24: raw.hex?.replace(/^~/, '').toUpperCase() || 'UNKNOWN',
+    callsign: raw.flight?.trim() || raw.r || 'Unknown callsign',
+    description: [type, raw.r].filter(Boolean).join(' · ') || 'Unknown aircraft type',
     longitude,
     latitude,
-    altitude: geoAltitude ?? baroAltitude,
-    speed: velocity,
-    heading: heading ?? 0,
-    verticalRate,
-    squawk: squawk || '—',
-    onGround: Boolean(onGround),
-    lastContact: lastContact ? new Date(lastContact * 1000) : null,
+    altitude: altitudeFeet == null ? null : altitudeFeet * FEET,
+    speed: speedKnots == null ? null : speedKnots * KNOTS,
+    heading: finite(raw.track) ?? finite(raw.true_heading) ?? 0,
+    verticalRate: climbFeetPerMinute == null ? null : climbFeetPerMinute * FEET_PER_MINUTE,
+    squawk: raw.squawk || '—',
+    onGround,
+    lastContact: secondsAgo == null ? null : new Date(Date.now() - secondsAgo * 1000),
   }
 }
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+const wrapLng = (lng) => ((((lng + 180) % 360) + 360) % 360) - 180
 
 // A zoomed-out globe can report bounds past ±180° longitude.
-export function clampBounds(bounds) {
+function clampBounds(bounds) {
   const west = bounds.getWest()
   const east = bounds.getEast()
   const wrapsWorld = east - west >= 360
@@ -146,18 +153,71 @@ export function clampBounds(bounds) {
   }
 }
 
-export async function fetchAircraft(bounds, signal) {
-  const { south, west, north, east } = clampBounds(bounds)
-  const params = new URLSearchParams({
-    lamin: south.toFixed(3),
-    lomin: west.toFixed(3),
-    lamax: north.toFixed(3),
-    lomax: east.toFixed(3),
-  })
-  const response = await fetch(`/api/aircraft?${params}`, { signal })
-  if (!response.ok) throw new Error(`Aircraft feed returned ${response.status}`)
-  const payload = await response.json()
-  return (payload.states ?? []).map(toAircraft).filter(Boolean)
+// Great-circle distance in metres.
+function distanceMeters([lng1, lat1], [lng2, lat2]) {
+  const toRad = Math.PI / 180
+  const dLat = (lat2 - lat1) * toRad
+  const dLng = (lng2 - lng1) * toRad
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLng / 2) ** 2
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)))
+}
+
+// Both feeds answer "aircraft within N nautical miles of a point", up to 250 nm.
+const MAX_RADIUS_NM = 250
+
+// The circle to ask for: centred on the view and reaching its farthest corner, capped at
+// 250 nm. When zoomed far out this covers only the middle of the globe, not the whole view.
+export function viewQuery({ bounds, center }) {
+  const lng = wrapLng(center.lng)
+  const lat = clamp(center.lat, -90, 90)
+  const { south, north, west, east } = clampBounds(bounds)
+  const corners = [[west, north], [east, north], [west, south], [east, south]]
+  const reach = Math.max(...corners.map((corner) => distanceMeters([lng, lat], corner)))
+  return {
+    lat: Number(lat.toFixed(3)),
+    lon: Number(lng.toFixed(3)),
+    radiusNm: clamp(Math.ceil(reach / NAUTICAL_MILE), 1, MAX_RADIUS_NM),
+  }
+}
+
+// True when circle `outer` contains circle `inner`, so its answer already covers that view.
+export function queryCovers(outer, inner) {
+  const gap = distanceMeters([outer.lon, outer.lat], [inner.lon, inner.lat]) / NAUTICAL_MILE
+  return gap + inner.radiusNm <= outer.radiusNm
+}
+
+// Tried in order; the first that answers wins. Neither needs a key. Both are proxied by Vite
+// (vite.config.js) because neither sends CORS headers.
+const FEEDS = [
+  {
+    name: 'adsb.fi',
+    timeoutMs: 8000,
+    url: ({ lat, lon, radiusNm }) => `/api/aircraft/adsbfi/lat/${lat}/lon/${lon}/dist/${radiusNm}`,
+  },
+  {
+    name: 'adsb.lol',
+    timeoutMs: 20000,
+    url: ({ lat, lon, radiusNm }) => `/api/aircraft/adsblol/point/${lat}/${lon}/${radiusNm}`,
+  },
+]
+
+export async function fetchAircraft(query, signal) {
+  let lastError = new Error('No aircraft feed configured')
+  for (const feed of FEEDS) {
+    try {
+      const response = await fetch(feed.url(query), {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(feed.timeoutMs)]),
+      })
+      if (!response.ok) throw new Error(`${feed.name} returned ${response.status}`)
+      const payload = await response.json()
+      const list = payload.aircraft ?? payload.ac ?? []
+      return { aircraft: list.map(toAircraft).filter(Boolean), source: feed.name }
+    } catch (error) {
+      if (signal.aborted) throw error
+      lastError = error
+    }
+  }
+  throw lastError
 }
 
 // Closest aircraft to a point, by squared degree distance (good enough for picking).
@@ -238,7 +298,7 @@ export function deriveAlert(aircraft, selected) {
 }
 
 // Great-circle destination from a start point, bearing (deg) and distance (m).
-export function destinationPoint([lng, lat], bearing, distance) {
+function destinationPoint([lng, lat], bearing, distance) {
   const R = 6371000
   const δ = distance / R
   const θ = (bearing * Math.PI) / 180

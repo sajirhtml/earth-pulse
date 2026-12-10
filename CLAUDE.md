@@ -19,7 +19,7 @@ npm run lint
 npm run build
 ```
 
-There is no backend yet. In dev, Vite proxies `/api/aircraft` to OpenSky (`vite.config.js`). If OpenSky fails or rate-limits, the app falls back to 4 demo aircraft and shows "Live feed unavailable" in the top bar. A deployed build has no proxy, so it always shows demo traffic until a server route exists.
+There is no backend yet. In dev, Vite proxies `/api/aircraft/adsbfi` to adsb.fi and `/api/aircraft/adsblol` to adsb.lol (`vite.config.js`). Both are free ADS-B feeds that need no key; the app tries adsb.fi first and falls back to adsb.lol. If both fail, it keeps the last aircraft (4 demo aircraft at first) and shows "Live air feed unavailable" in the top bar. A deployed build has no proxy, so it always shows demo traffic until a server route exists.
 
 ## Stack
 
@@ -51,7 +51,7 @@ src/
     │   ├── layer.js                # id, label, icon, defaultOn, Component
     │   ├── AirLayer.jsx            # state + fetching + side-panel cards
     │   ├── AircraftMap.jsx         # what Air draws on the globe
-    │   ├── aircraft.js             # OpenSky parsing, formatters, alert rules, geo math
+    │   ├── aircraft.js             # ADS-B feed parsing + fetching, formatters, alert rules, geo math
     │   ├── air.css
     │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud
     ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
@@ -68,7 +68,7 @@ src/
 
 ### The Air layer, as the example
 
-1. `AirLayer` refetches from OpenSky whenever `useViewport()` changes. The effect's cleanup aborts the old request.
+1. `AirLayer` fetches the circle around the view centre (`viewQuery`, capped at 250 nm, the feeds' limit) whenever `useViewport()` changes, then refreshes every 15 s while the tab is visible. A view the last answer already covers (`queryCovers`) reuses it until it is 15 s old. Requests are at least 2 s apart, and the effect's cleanup cancels the pending or running request.
 2. On failure it keeps the last aircraft (4 demo aircraft at first) and reports `state: 'demo'` with a message.
 3. It auto-selects when nothing is selected, or when its own selection left the view (the aircraft nearest the map centre). It never takes the selection from another layer.
 4. `AircraftMap` draws with the map hooks: the SDF plane icon tinted by altitude band and rotated by heading, a halo for the selected plane, a dashed line about 10 minutes ahead (`projectedTrack`), and a `MapLabel` with callsign and altitude.
@@ -89,7 +89,7 @@ The look is modelled on the Dribbble shot "Geospatial Intelligence Dashboard / M
 | Token | Value | Use |
 |---|---|---|
 | `--bg` | `#0b1112` | page background |
-| `--panel` | `rgba(22,32,34,.72)` + `backdrop-filter: blur(14px)` | cards, chips |
+| `--glass-fill` / `--glass-sheen` / `--glass-rim` / `--glass-blur` / `--glass-shadow` | liquid glass recipe (see below) | every card, button and pill |
 | `--line` / `--line-strong` | teal hairlines at 14% / 26% | borders, dividers |
 | `--accent` | `#6fc2c9` | primary teal |
 | `--warning` | `#d9a35f` | amber, "Watch" |
@@ -98,9 +98,13 @@ The look is modelled on the Dribbble shot "Geospatial Intelligence Dashboard / M
 
 Altitude band colours (in `ALTITUDE_BANDS`): low `#d9a35f`, mid `#6fc2c9`, high `#cfe3e4`.
 
-Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class (14px radius), small tags use `.chip` (6px radius), numbers use `--mono` with `tabular-nums`. Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
+**Liquid glass.** Every card, button and floating pill shares one recipe in `App.css`: a thin tinted fill over `backdrop-filter: blur(22px) saturate(170%)`, a diagonal sheen, a light-catching rim drawn by `::before` (a gradient border cut out with a mask), and a soft drop shadow. `.card`, `.ghost-button`, `.layer-toggle`, `.feed-pill`, `.hud-chip` and `.globe-label` get it automatically; add the `.glass` class to anything new that floats over the globe. Don't put your own `::before` on those classes, and don't give `.globe-label` a position (MapLibre needs it absolute). Inside a card, `.chip`, `.dot-tag`, `.data-grid` tiles and `.alert-hint` use a lighter tint with a top highlight and no blur of their own. With `prefers-reduced-transparency` the glass falls back to solid `--panel-solid`.
 
-Layout: the globe fills the screen. The top bar (brand, layer toggle, notices), HUD (bottom-left) and side panel (right, 372px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath.
+Spacing: cards use `--card-pad` (22px, 18px on phones) and `--radius-card` (20px), with 16px between cards. Inner tiles use `--radius-tile` (12px) and chips `--radius-chip` (8px). Buttons and toggles are capsules (999px radius) at least 36px tall.
+
+Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
+
+Layout: the globe fills the screen. The top bar (brand on the left, layer toggle centred, notices on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath; below 520px the brand and toggle stack, both centred.
 
 ## Adding your module (Water or Land)
 
@@ -145,13 +149,21 @@ If your layer throws, only your section shows an error card ("The Water layer st
   - Map hooks add and remove sources, layers, icons and click handlers automatically when a layer is turned on or off.
   - Shared CSS classes were renamed to be module-neutral (`.dot-tag`, `.details-title`, `.details-subtitle`, `.card-note`, `.globe-label-key`). Air-only styles moved to `features/air/air.css`.
 
+- **Switched the air feed from OpenSky to adsb.fi / adsb.lol:**
+  - OpenSky's anonymous quota (about 400 credits a day per IP, 4 per hemisphere-sized request) ran out after ~100 map moves and locked the IP out for ~24 h (HTTP 429).
+  - `toAircraft` now parses readsb JSON (feet, knots, ft/min converted to SI). These feeds have no origin country, so the details card shows aircraft type and registration (`description`) instead, plus which feed the data came from.
+  - Fetching is throttled as described in "The Air layer, as the example". Checked in headless Chrome with live data and with the feeds blocked.
+
+- **Liquid glass restyle:** every card, button and pill now uses the shared glass recipe (see "Design system"), with more padding and spacing throughout. The data grid became separate glass tiles. `.chip-level` became `.chip.chip-level`, because `air.css` loads before `App.css` and the level colour was being overridden by `.chip`. The layer toggle moved to the top centre (the top bar is a three-column grid).
+
 ## Known gaps
 
 - No backend, auth, database or Socket.IO yet (all planned in `README.md`).
 - Water and Land modules are empty starters.
 - The production bundle is ~1.3 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
-- OpenSky anonymous access is rate-limited. The zoomed-out globe asks for the whole visible hemisphere (~9,000 aircraft) per refresh.
+- The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
+- adsb.fi allows about 1 request a second and is for non-commercial use. adsb.lol is slower (5–25 s for a 250 nm circle).
 
 ## Git rules for this repo
 

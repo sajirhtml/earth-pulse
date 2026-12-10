@@ -2,7 +2,6 @@
 
 :root {
   --bg: #0b1112;
-  --panel: rgba(22, 32, 34, .72);
   --panel-solid: #162022;
   --line: rgba(160, 205, 210, .14);
   --line-strong: rgba(160, 205, 210, .26);
@@ -14,8 +13,31 @@
   --critical: #e2685c;
   --sans: Geist, system-ui, sans-serif;
   --mono: 'Geist Mono', ui-monospace, monospace;
-  --panel-width: 372px;
-  --gutter: 20px;
+  --panel-width: 384px;
+  --gutter: 24px;
+
+  /* Liquid glass: a thin tinted layer that blurs, saturates and lifts what's behind it,
+     a bright rim that catches light from the top left, and a soft shadow underneath.
+     Apply it with the .glass class or the mixin rules below; don't hand-roll new panels. */
+  --glass-blur: blur(22px) saturate(170%) brightness(1.06);
+  --glass-fill: rgba(22, 36, 39, .38);
+  --glass-fill-strong: rgba(26, 42, 46, .58);
+  --glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, .11) 0%, rgba(255, 255, 255, .03) 34%, rgba(255, 255, 255, 0) 58%, rgba(111, 194, 201, .06) 100%);
+  --glass-rim: linear-gradient(155deg, rgba(232, 250, 251, .62) 0%, rgba(232, 250, 251, .14) 26%, rgba(232, 250, 251, .02) 52%, rgba(111, 194, 201, .16) 78%, rgba(111, 194, 201, .34) 100%);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    inset 0 -1px 0 rgba(0, 0, 0, .18),
+    0 22px 44px -18px rgba(0, 0, 0, .6),
+    0 3px 10px rgba(0, 0, 0, .22);
+  --glass-shadow-small:
+    inset 0 1px 0 rgba(255, 255, 255, .16),
+    inset 0 -1px 0 rgba(0, 0, 0, .16),
+    0 8px 18px -8px rgba(0, 0, 0, .55);
+
+  --radius-card: 20px;
+  --radius-tile: 12px;
+  --radius-chip: 8px;
+  --card-pad: 22px;
 }
 
 * { box-sizing: border-box; }
@@ -31,7 +53,48 @@ button { font: inherit; }
 h1, h2, p, dl, dd, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Liquid glass recipe, shared by every card, button and pill below.
+   ::before draws the light-catching rim (a gradient border cut out with a mask). */
+.glass,
+.card,
+.layer-toggle,
+.feed-pill,
+.feed-warning,
+.globe-label,
+.hud-chip,
+.ghost-button {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(200, 235, 238, .08);
+  background: var(--glass-sheen), var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow-small);
+}
+/* MapLabel is a MapLibre marker, which must stay position: absolute */
+.globe-label { position: absolute; }
+.glass::before,
+.card::before,
+.layer-toggle::before,
+.feed-pill::before,
+.feed-warning::before,
+.globe-label::before,
+.hud-chip::before,
+.ghost-button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--glass-rim);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
 
 /* Shell: the globe fills the screen, everything else floats over it */
 .app-shell {
@@ -47,22 +110,24 @@ ul { padding: 0; list-style: none; }
   inset: 0;
 }
 
-/* Top bar */
+/* Top bar: brand on the left, layer toggle in the centre, feed status on the right.
+   The two outer columns share the leftover width equally, so the toggle stays centred. */
 .topbar {
   position: absolute;
   z-index: 2;
   top: 0;
   left: 0;
   right: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 24px;
-  padding: 18px var(--gutter);
+  gap: 20px;
+  padding: 20px var(--gutter);
   pointer-events: none;
   background: linear-gradient(to bottom, rgba(11, 17, 18, .85), transparent);
 }
 .topbar > * { pointer-events: auto; }
-.brand { display: flex; align-items: center; gap: 10px; }
+.brand { display: flex; align-items: center; gap: 10px; justify-self: start; }
 .brand-mark { width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 1.3; }
 .brand-mark .brand-core { fill: var(--accent); stroke: none; }
 .brand h1 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
@@ -71,29 +136,37 @@ ul { padding: 0; list-style: none; }
 /* Layer toggle: one button per module in src/shared/layers/registry.js */
 .layer-toggle {
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--panel);
-  backdrop-filter: blur(14px);
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
 }
 .layer-button {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 12px 6px 10px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 16px 8px 13px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 999px;
   background: transparent;
   color: var(--muted);
   font-size: 13px;
   cursor: pointer;
+  transition: color .15s, background-color .15s, box-shadow .15s;
 }
 .layer-button svg { width: 15px; height: 15px; fill: currentColor; }
-.layer-button:hover { color: var(--ink); }
-.layer-button[aria-pressed='true'] { color: var(--ink); border-color: var(--line-strong); background: var(--accent-soft); }
+.layer-button:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
+/* The pressed button is a raised droplet of brighter glass inside the toggle */
+.layer-button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: rgba(220, 245, 247, .16);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 55%, rgba(111, 194, 201, .1)),
+    rgba(111, 194, 201, .1);
+  box-shadow: var(--glass-shadow-small);
+}
 .layer-button[aria-pressed='true'] svg { color: var(--accent); }
+.layer-button:active { transform: scale(.97); }
 .layer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .layer-dot.is-live { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .layer-dot.is-demo { background: var(--warning); }
@@ -101,32 +174,32 @@ ul { padding: 0; list-style: none; }
 .layer-dot.is-loading { background: var(--accent); animation: layer-pulse 1s ease-in-out infinite alternate; }
 @keyframes layer-pulse { to { opacity: .25; } }
 
-.feed-status { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.feed-status { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; justify-self: end; min-width: 0; }
 .feed-pill, .feed-warning {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 11px;
-  border: 1px solid var(--line);
+  min-height: 36px;
+  padding: 8px 16px;
   border-radius: 999px;
-  background: var(--panel);
-  backdrop-filter: blur(14px);
   font: 500 12px var(--mono);
 }
 .feed-pill { color: var(--muted); font-family: var(--sans); }
 .feed-time { color: var(--ink); font-family: var(--mono); }
-.feed-warning { color: var(--warning); border-color: rgba(217, 163, 95, .3); font-family: var(--sans); }
+.feed-warning {
+  color: var(--warning);
+  background: linear-gradient(160deg, rgba(217, 163, 95, .16), rgba(217, 163, 95, .04) 60%), var(--glass-fill);
+  font-family: var(--sans);
+}
 
 /* MapLabel: pill pinned to a point on the globe */
 .globe-label {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 12px 6px 10px;
-  border: 1px solid var(--line-strong);
+  padding: 8px 16px 8px 12px;
   border-radius: 999px;
-  background: rgba(11, 17, 18, .82);
-  backdrop-filter: blur(10px);
+  background: var(--glass-sheen), var(--glass-fill-strong);
   white-space: nowrap;
   pointer-events: none;
   font: 500 13px var(--mono);
@@ -155,19 +228,17 @@ ul { padding: 0; list-style: none; }
   text-shadow: 0 2px 18px rgba(0, 0, 0, .8);
 }
 .hud-coord-hemi { color: var(--ink); margin-left: .15em; }
-.hud-chips { display: flex; gap: 8px; margin-top: 18px; }
+.hud-chips { display: flex; gap: 10px; margin-top: 20px; }
 .hud-chip {
-  min-width: 104px;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgba(30, 48, 52, .78);
-  backdrop-filter: blur(14px);
+  min-width: 112px;
+  padding: 14px 18px 12px;
+  border-radius: 16px;
+  box-shadow: var(--glass-shadow);
   text-align: center;
 }
 .hud-chip strong { display: block; font: 500 20px var(--mono); font-variant-numeric: tabular-nums; }
-.hud-chip span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
-.hud-legend { display: flex; gap: 14px; margin-top: 14px; color: var(--muted); font-size: 11px; }
+.hud-chip span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.hud-legend { display: flex; gap: 16px; margin-top: 16px; color: var(--muted); font-size: 11px; }
 .hud-legend li { display: flex; align-items: center; gap: 6px; }
 .hud-legend i { width: 7px; height: 7px; border-radius: 50%; }
 
@@ -177,82 +248,111 @@ ul { padding: 0; list-style: none; }
 .side-panel {
   position: absolute;
   z-index: 2;
-  top: 70px;
+  top: 84px;
   right: var(--gutter);
   bottom: var(--gutter);
-  width: var(--panel-width);
+  width: calc(var(--panel-width) + 24px);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+  /* Room for the cards' shadows and rims, which overflow would otherwise clip */
+  margin-right: -12px;
+  padding: 2px 12px 24px 12px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
 
-.layer-section { display: flex; flex-direction: column; gap: 12px; }
+.layer-section { display: flex; flex-direction: column; gap: 16px; }
 
 .card {
-  padding: 18px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--panel);
-  backdrop-filter: blur(14px);
+  flex: none;
+  padding: var(--card-pad);
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-shadow);
 }
 .card-title {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.4;
 }
 .card-title svg { width: 17px; height: 17px; color: var(--ink); }
 
 /* Chips */
-.chip-row { display: flex; gap: 6px; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Small glass tags inside a card: lighter tint, top highlight, no blur of their own */
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid rgba(210, 240, 243, .14);
+  border-radius: var(--radius-chip);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
   color: var(--ink);
   font-size: 12px;
 }
 .chip svg { width: 13px; height: 13px; }
 .ghost-button {
-  margin-top: 14px;
-  padding: 7px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  margin-top: 20px;
+  padding: 9px 20px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .03) 55%, rgba(111, 194, 201, .08)),
+    rgba(111, 194, 201, .08);
   color: var(--ink);
   font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: color .15s, background-color .15s, box-shadow .15s, transform .1s;
 }
-.ghost-button:hover { border-color: var(--accent); color: var(--accent); }
+.ghost-button:hover {
+  color: #fff;
+  background-color: rgba(111, 194, 201, .18);
+  box-shadow: var(--glass-shadow-small), 0 0 0 4px rgba(111, 194, 201, .08);
+}
+.ghost-button:active { transform: scale(.97); }
 
 /* Details card: title, subtitle, dot tag and data grid (reuse these in any layer) */
-.details-header { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.details-header { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
 .details-title { font: 500 18px var(--mono); }
-.details-subtitle { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.details-subtitle { margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .dot-tag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid rgba(210, 240, 243, .14);
+  border-radius: var(--radius-chip);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
   font-size: 12px;
   white-space: nowrap;
 }
 .dot-tag::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--dot-color, var(--accent)); }
-.data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin-top: 16px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--line); }
-.data-grid div { padding: 10px 12px; background: var(--panel-solid); }
+.data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 20px; }
+/* Each reading sits in its own recessed glass tile */
+.data-grid div {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(210, 240, 243, .08);
+  border-radius: var(--radius-tile);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), inset 0 -8px 16px -12px rgba(0, 0, 0, .4);
+}
 .data-grid dt { color: var(--muted); font-size: 12px; }
-.data-grid dd { margin-top: 4px; font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
-.card-note { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.layer-error { border-color: rgba(226, 104, 92, .35); }
+.data-grid dd { margin-top: 6px; overflow-wrap: anywhere; font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
+.card-title + .card-note { margin-top: 10px; }
+.card-note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.layer-error { background: linear-gradient(160deg, rgba(226, 104, 92, .16), rgba(226, 104, 92, .03) 60%), var(--glass-fill); }
 
 /* MapLibre chrome */
 .maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(11, 17, 18, .7) !important; color: var(--muted); }
@@ -264,6 +364,17 @@ ul { padding: 0; list-style: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .layer-dot.is-loading { animation: none; }
+  .layer-button, .ghost-button { transition: none; }
+  .layer-button:active, .ghost-button:active { transform: none; }
+}
+
+/* People who ask for less transparency get the same shapes on solid panels */
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .card, .layer-toggle, .feed-pill, .feed-warning, .globe-label, .hud-chip, .ghost-button {
+    background-color: var(--panel-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* Tablet and phone: globe on top, panels stacked below */
@@ -272,18 +383,23 @@ ul { padding: 0; list-style: none; }
   .globe { position: relative; inset: auto; height: 62vh; min-height: 380px; flex: none; }
   .hud { top: max(62vh, 380px); bottom: auto; transform: translateY(calc(-100% - 48px)); left: 16px; padding: 16px 20px 6px 16px; }
   .hud-coord-value { font-size: 24px; }
-  .hud-chip { min-width: 0; padding: 7px 10px; }
+  .hud-chip { min-width: 0; padding: 10px 12px 8px; border-radius: 12px; }
   .hud-chip strong { font-size: 15px; }
   .hud-legend { display: none; }
-  .side-panel { position: static; width: auto; padding: 12px; overflow: visible; }
-  .topbar { flex-wrap: wrap; row-gap: 10px; }
+  .side-panel { position: static; width: auto; margin: 0; padding: 20px 16px 32px; overflow: visible; }
+  .topbar { row-gap: 12px; }
   .feed-status { display: none; }
   .maplibregl-ctrl-bottom-right { left: auto; right: 0; }
 }
 
 @media (max-width: 520px) {
-  .topbar { gap: 12px; padding: 14px 12px; }
-  .layer-button { padding: 6px 9px 6px 8px; }
+  :root { --card-pad: 18px; --radius-card: 18px; }
+  /* Too narrow for three columns: brand above, toggle centred below it */
+  .topbar { grid-template-columns: 1fr; justify-items: center; gap: 12px; padding: 14px 12px; }
+  .brand { justify-self: center; }
+  .layer-toggle { padding: 4px; gap: 2px; }
+  .layer-button { min-height: 34px; padding: 7px 12px 7px 10px; }
+  .side-panel { padding: 16px 12px 28px; }
   .hud-coord { grid-template-columns: 28px auto; }
   .hud-chips { gap: 6px; }
 }
