@@ -1,3 +1,13 @@
+# Earth Pulse
+
+Live Air, Water and Land tracking platform (CSE471). React + MapLibre on the front, Express + Prisma + MySQL behind it.
+
+- Run it and understand the code: [docs/live-edit-guide.md](docs/live-edit-guide.md)
+- Put it online: [docs/deploy.md](docs/deploy.md)
+- Add your module (layout, routes, tables): [CLAUDE.md](CLAUDE.md)
+
+## Team plan
+
 1. Development plan
 
 Phase 0: Team contract (first, ~1 day, all three members)
@@ -16,7 +26,7 @@ Frontend: Leaflet layer with rotated icons (heading), colored by altitude band, 
 
 Phase 2: Search and follow (Module 2)
 
-Search by callsign or ICAO24 comes straight from live data. Registration is not in most live feeds, so you’ll need a static aircraft database (e.g. OpenSky’s aircraft CSV) loaded into Postgres.
+Search by callsign or ICAO24 comes straight from live data. Registration is not in most live feeds, so you’ll need a static aircraft database (e.g. OpenSky’s aircraft CSV) loaded into MySQL.
 Follow mode: the map centers on the aircraft and keeps an in-memory trail, with a detail panel for vertical rate, country and last update.
 
 Phase 3: Watchlist CRUD (Module 3, feature 1)
@@ -34,35 +44,21 @@ Loading and error states, mobile layout, and seed data and a demo script for the
 
 2. Local project folder
 
-One monorepo, with feature folders so each member mostly touches their own:
+One repository, with feature folders so each member mostly touches their own:
 
+```
 earth-pulse/
-├── client/
-│   └── src/
-│       ├── app/                 # routing, providers (shared)
-│       ├── shared/
-│       │   ├── map/             # MapShell, layer registry, toggle (shared)
-│       │   ├── components/      # navbar, notification center (shared)
-│       │   └── lib/             # api client, socket client
-│       └── features/
-│           ├── air/             # YOURS
-│           │   ├── layer.ts     # registers the Air layer
-│           │   ├── components/  # AircraftMarker, DetailPanel, Watchlist, Charts
-│           │   ├── hooks/       # useAircraft, useFollow
-│           │   └── api.ts
-│           ├── water/
-│           └── land/
-├── server/
+├── src/                     # the React app
+│   ├── shared/              # map, layers, login (shared)
+│   └── features/            # air/, water/, land/ (one per member)
+├── server/                  # the Express API
 │   ├── prisma/schema.prisma
 │   └── src/
-│       ├── app.ts, socket.ts
-│       ├── shared/              # auth, middleware, notifications
-│       └── features/
-│           ├── air/             # routes, controller, poller, history job
-│           ├── water/
-│           └── land/
-├── .env.example
-└── README.md
+│       ├── shared/          # login, roles
+│       └── features/        # air/, water/, land/
+└── docs/
+```
+
 3. Making collaboration painless
 Layer registry. The shared map shell exposes something like registerLayer({ id, label, Layer, SidePanel }). Your air/layer.ts registers itself, so you never edit the Water or Land code and they never edit yours.
 Prisma schema is the main conflict hotspot. Everyone edits one schema.prisma. Prefix models (Air…, Water…, Land…), make small PRs that change the schema, merge them quickly, and have teammates pull before creating migrations. Never edit an already-merged migration.

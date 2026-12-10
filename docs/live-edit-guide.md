@@ -1,0 +1,170 @@
+# Making a live change
+
+For the exam: how the app fits together, and one change worth practising until you can do it without looking.
+
+## Start everything
+
+1. Open **XAMPP Control Panel** and press **Start** next to MySQL.
+2. Terminal 1:
+   ```sh
+   cd server
+   npm run dev
+   ```
+   Wait for `Earth Pulse server on http://localhost:3000`.
+3. Terminal 2, in the project folder:
+   ```sh
+   npm run dev
+   ```
+4. Open <http://localhost:5173>.
+
+To see the database, press **Admin** next to MySQL in XAMPP and open `earth_pulse`.
+
+**First time on a new computer:** run `npm install` in the project folder and in `server/`, copy `server/.env.example` to `server/.env` and fill it in, then in `server/` run `npx prisma migrate dev` and `npx prisma db seed`.
+
+## What each file does
+
+**Server** (`server/`)
+
+| File | What it does |
+|---|---|
+| `prisma/schema.prisma` | Describes the database tables. |
+| `prisma/migrations/` | The SQL that Prisma wrote for each change to the tables. |
+| `prisma/seed.js` | Creates the admin account from `.env`. |
+| `src/index.js` | Starts the server. |
+| `src/app.js` | Connects each group of URLs to its routes file. |
+| `src/db.js` | The connection to the database. |
+| `src/shared/authRoutes.js` | Says which function runs for each login URL. |
+| `src/shared/authController.js` | The functions themselves: sign up, log in, log out. |
+| `src/shared/requireLogin.js` | Turns away anyone who isn't logged in, or isn't an admin. |
+| `src/shared/adminRoutes.js` | The admin's list of users. |
+| `src/features/air/controller.js` | Fetches live aircraft and remembers each answer for 15 seconds. |
+
+**Website** (`src/shared/auth/`)
+
+| File | What it does |
+|---|---|
+| `AuthForm.jsx` | The pop-up form for logging in and signing up. |
+| `AuthButton.jsx` | "Log in" in the top bar, or your name and "Log out". |
+| `AuthProvider.jsx` | Remembers who is logged in. |
+| `authContext.js` | `useAuth()`, so any component can ask who is logged in. |
+| `authApi.js` | Sends the requests to the server. |
+
+## What happens when someone signs up
+
+1. `AuthForm.jsx` collects every input in the form.
+2. `authApi.js` sends them to `POST /api/auth/signup`.
+3. `authRoutes.js` sees that URL and calls `signup`.
+4. `authController.js` checks the input, hashes the password and calls `prisma.user.create`.
+5. Prisma turns that into an SQL `INSERT` and MySQL saves the row.
+6. The server sends back the user and a login cookie, and the top bar shows the name.
+
+Almost every feature follows this path: **form → request → route → controller → Prisma → database**.
+
+## Practice change: add a phone number to sign-up
+
+Four steps: table, migration, server, form.
+
+### 1. Add the column
+
+In `server/prisma/schema.prisma`, add one line inside `model User`:
+
+```prisma
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String // a hash made with bcryptjs, never the password itself
+  phone     String?
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+}
+```
+
+The `?` means it may be empty, so the accounts that already exist are still valid.
+
+### 2. Update the database
+
+In terminal 1, press **Ctrl+C** to stop the server, then:
+
+```sh
+npx prisma migrate dev --name add_phone
+npm run dev
+```
+
+The `phone` column now shows in phpMyAdmin.
+
+### 3. Save it on the server
+
+In `server/src/shared/authController.js`, inside `signup`, change two places.
+
+Read it from the request:
+
+```js
+  const { name, email, password, phone } = req.body ?? {}
+```
+
+Save it, by adding one line to `data`:
+
+```js
+      data: {
+        name: name.trim(),
+        email: cleanEmail(email),
+        password: await bcrypt.hash(password, 10),
+        phone: phone || null,
+      },
+```
+
+### 4. Add it to the form
+
+In `src/shared/auth/AuthForm.jsx`, paste this just above the Email `<label>`:
+
+```jsx
+          {isSignup && (
+            <label>
+              Phone
+              <input name="phone" type="tel" />
+            </label>
+          )}
+```
+
+The `name="phone"` has to match what the server reads. Sign up with a number, then look in phpMyAdmin: it's there.
+
+### If you're also asked to show it
+
+1. In `authController.js`, add `phone` to `publicUser`:
+   ```js
+   const publicUser = ({ id, name, email, role, phone }) => ({ id, name, email, role, phone })
+   ```
+2. In `requireLogin.js`, add it to `select`, so it's still there after a page reload:
+   ```js
+       select: { id: true, name: true, email: true, role: true, phone: true },
+   ```
+3. In `AuthButton.jsx`, show it:
+   ```jsx
+   <span className="feed-pill auth-name">{user.name} {user.phone}</span>
+   ```
+
+## When something goes wrong
+
+| You see | Do this |
+|---|---|
+| `Can't reach database server at localhost:3306` | Start MySQL in XAMPP. |
+| `EPERM: operation not permitted` during `migrate dev` | The server is still running. Press Ctrl+C, then run it again. |
+| `Unknown argument 'phone'` | The migration didn't run, or the server wasn't restarted. Redo step 2. |
+| `EADDRINUSE` (port 3000 in use) | Another copy of the server is running. Close the other terminal. |
+
+## Questions you may be asked
+
+**Why is the password hashed?** So that someone who reads the database still doesn't know anyone's password. At login, `bcrypt.compare` hashes what you typed and compares it with the stored hash.
+
+**How does the server know who I am?** At login it puts your user id in a token, signs it with `JWT_SECRET` and sends it as a cookie. The browser sends the cookie with every request. If anyone changes the token, the signature no longer matches and it's rejected.
+
+**Can a page script steal the cookie?** No. It's `httpOnly`, so JavaScript on the page can't read it.
+
+**What does Prisma do?** It lets us write `prisma.user.findUnique(...)` in JavaScript and turns it into SQL.
+
+**What is a migration?** A saved SQL file for one change to the tables. Running the same files in order gives every computer, and the online database, the same tables.
+
+**How is an admin page protected?** Two checks run before it: `requireLogin` (who are you?) and `requireAdmin` (is your role `ADMIN`?). Not logged in gets 401; logged in but not an admin gets 403.
+
+**Why does the server fetch the aircraft instead of the browser?** The aircraft feeds don't allow requests from web pages, and one server can share an answer between all visitors.
