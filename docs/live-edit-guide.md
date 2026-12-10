@@ -38,6 +38,7 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/shared/requireLogin.js` | Turns away anyone who isn't logged in, or isn't an admin. |
 | `src/shared/adminRoutes.js` | The admin's list of users. |
 | `src/features/air/controller.js` | Fetches live aircraft (an area, one aircraft, or a search) and remembers each answer for a few seconds. |
+| `src/features/air/watchlistController.js` | A user's saved aircraft: list, add, edit, delete, and where they are now. |
 
 **Website** (`src/shared/auth/`)
 

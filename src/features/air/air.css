@@ -117,6 +117,77 @@
 .ghost-button.follow-button { width: 100%; background: var(--accent); color: #06292c; font-weight: 600; }
 .ghost-button.follow-button:hover { background: #86d0d6; color: #06292c; }
 
+/* Watchlist */
+.ghost-button.watch-button { width: 100%; margin-top: 10px; }
+
+.watch-list { display: grid; gap: 8px; margin-top: 16px; }
+.watch-entry {
+  padding: 12px 14px;
+  border: 1px solid rgba(210, 240, 243, .08);
+  border-radius: var(--radius-tile);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+}
+.watch-show {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.watch-show:disabled { cursor: default; }
+.watch-show:not(:disabled):hover strong { color: var(--accent); }
+.watch-show strong { overflow-wrap: anywhere; font: 500 14px var(--sans); }
+.watch-show small { color: var(--muted); font: 11px var(--mono); }
+.watch-notes { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
+.watch-footer { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
+.watch-footer .chip-row { flex: 1; min-width: 0; gap: 6px; }
+.watch-action {
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+.watch-action:hover { background: var(--accent-soft); }
+.watch-error { color: var(--critical); font-size: 13px; }
+
+/* Save / edit pop-up, styled like the log in form */
+.watch-dialog {
+  width: min(380px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--ink);
+}
+.watch-dialog::backdrop { background: rgba(6, 10, 11, .6); }
+.watch-dialog .card { background: var(--glass-sheen), var(--glass-fill-strong); }
+.watch-form { display: grid; gap: 14px; margin-top: 18px; }
+.watch-form label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.watch-form input,
+.watch-form textarea {
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tile);
+  background: rgba(0, 0, 0, .25);
+  color: var(--ink);
+  font: 14px var(--sans);
+}
+.watch-form textarea { resize: vertical; }
+.watch-form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.watch-form-actions .ghost-button { margin-top: 4px; }
+.watch-form-actions .ghost-button:disabled { opacity: .6; cursor: wait; }
+
 /* "Following BBC412" over the globe, centred in the space left of the side panel */
 .follow-banner.glass {
   position: absolute;

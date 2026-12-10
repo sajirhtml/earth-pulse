@@ -12,7 +12,7 @@ function formatUtc(date) {
   return date ? `${date.toLocaleTimeString('en-GB', { timeZone: 'UTC' })} UTC` : '—'
 }
 
-export default function FollowCard({ followed, onStop }) {
+export default function FollowCard({ followed, onStop, saved, onWatch }) {
   const { aircraft, signal } = followed
 
   return (
@@ -35,6 +35,11 @@ export default function FollowCard({ followed, onStop }) {
         <div><dt>ICAO address</dt><dd>{aircraft.icao24}</dd></div>
       </dl>
       <button type="button" className="ghost-button follow-button" onClick={onStop}>Stop following</button>
+      {onWatch && (
+        <button type="button" className="ghost-button watch-button" onClick={() => onWatch(aircraft)}>
+          {saved ? 'Edit watchlist entry' : 'Save to watchlist'}
+        </button>
+      )}
       <p className="card-note" role="status">{NOTES[signal]}</p>
     </article>
   )

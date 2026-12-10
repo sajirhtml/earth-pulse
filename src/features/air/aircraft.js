@@ -210,6 +210,11 @@ export function searchWorldwide(text, signal) {
   return fetchFromServer(`/api/air/search?q=${encodeURIComponent(text)}`, signal)
 }
 
+/** Where the logged-in user's saved aircraft are now. Ones not broadcasting are left out. */
+export function fetchWatchedAircraft(signal) {
+  return fetchFromServer('/api/air/watchlist/live', signal)
+}
+
 /** Where one aircraft is now. The list is empty if it has stopped broadcasting. */
 export function fetchOneAircraft(icao24, signal) {
   return fetchFromServer(`/api/air/aircraft/${encodeURIComponent(icao24)}`, signal)

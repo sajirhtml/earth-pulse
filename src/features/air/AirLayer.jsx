@@ -10,7 +10,11 @@ import AircraftDetails from './components/AircraftDetails'
 import FlightSearch from './components/FlightSearch'
 import FollowCard from './components/FollowCard'
 import FollowBanner from './components/FollowBanner'
+import WatchlistCard from './components/WatchlistCard'
+import WatchDialog from './components/WatchDialog'
 import useFollow from './useFollow'
+import useWatchlist from './useWatchlist'
+import { addMissing, entryTitle } from './watchlist'
 import { DEMO_AIRCRAFT, deriveAlert, fetchAircraft, nearestAircraft, queryCovers, viewQuery } from './aircraft'
 import './air.css'
 
@@ -36,20 +40,24 @@ export default function AirLayer() {
   const { aircraft } = feed
   const { followed, follow, stopFollowing } = useFollow(map, selectedId, select)
   const isFollowing = followed != null
+  const watchlist = useWatchlist()
+  // The aircraft being saved or edited in the pop-up: { entry } or { aircraft }, else null.
+  const [editing, setEditing] = useState(null)
 
   // Latest values for use inside async callbacks.
-  const latest = useRef({ selectedId, isFree, aircraft, isFollowing })
+  const latest = useRef({ selectedId, isFree, aircraft, isFollowing, watched: watchlist.aircraft })
   useEffect(() => {
-    latest.current = { selectedId, isFree, aircraft, isFollowing }
+    latest.current = { selectedId, isFree, aircraft, isFollowing, watched: watchlist.aircraft }
   })
 
   // Auto-select when nothing is selected, or when our selected aircraft has left the view.
   // Never while following: the followed aircraft stays selected wherever it is.
   const reconcileSelection = useCallback(
     (list, center) => {
-      const { selectedId: current, isFree: free, isFollowing: following } = latest.current
+      const { selectedId: current, isFree: free, isFollowing: following, watched } = latest.current
       if (following) return
-      const missing = current && !list.some((item) => item.icao24 === current)
+      // Saved aircraft are on the map wherever they are, so they don't count as gone.
+      const missing = current && ![...list, ...watched].some((item) => item.icao24 === current)
       if (free || missing) select(nearestAircraft(list, [center.lng, center.lat])?.icao24 ?? null)
     },
     [select],
@@ -129,24 +137,61 @@ export default function AirLayer() {
   useReportStatus({ state: isLoading ? 'loading' : feed.state, updatedAt: feed.updatedAt, message: feed.message })
 
   // The followed aircraft is updated more often than the area, and may be outside it.
-  const shown = useMemo(
+  const nearby = useMemo(
     () =>
       followed
         ? [followed.aircraft, ...aircraft.filter((item) => item.icao24 !== followed.icao24)]
         : aircraft,
     [aircraft, followed],
   )
+  // On the map: what's nearby, plus saved aircraft anywhere in the world.
+  const shown = useMemo(() => addMissing(nearby, watchlist.aircraft), [nearby, watchlist.aircraft])
   const selected = useMemo(() => shown.find((item) => item.icao24 === selectedId) ?? null, [shown, selectedId])
-  const alert = useMemo(() => deriveAlert(shown, selected), [shown, selected])
+  const alert = useMemo(() => deriveAlert(nearby, selected), [nearby, selected])
 
   const showOnGlobe = (target) => {
     select(target.icao24)
     flyTo(map, [target.longitude, target.latitude])
   }
 
+  // Saving is only offered when logged in.
+  const savedEntry = (icao24) => watchlist.entries.find((entry) => entry.icao24 === icao24)
+  const openWatch = watchlist.loggedIn
+    ? (target) => {
+        const entry = savedEntry(target.icao24)
+        setEditing(entry ? { entry } : { aircraft: target })
+      }
+    : undefined
+
+  const saveWatch = (fields) => {
+    if (editing.entry) return watchlist.update(editing.entry.id, fields)
+    const { icao24, callsign, registration } = editing.aircraft
+    return watchlist.add({
+      icao24,
+      callsign: callsign === 'Unknown callsign' ? '' : callsign,
+      registration,
+      ...fields,
+    })
+  }
+
   return (
     <>
-      <AircraftMap aircraft={shown} selected={selected} trail={followed?.trail} onSelect={select} />
+      <AircraftMap
+        aircraft={shown}
+        selected={selected}
+        trail={followed?.trail}
+        watchedIds={watchlist.watchedIds}
+        onSelect={select}
+      />
+      {editing && watchlist.loggedIn && (
+        <WatchDialog
+          heading={editing.entry ? 'Edit watchlist entry' : 'Save to watchlist'}
+          subject={editing.entry ? entryTitle(editing.entry) : editing.aircraft.callsign}
+          values={editing.entry ?? { nickname: '', notes: '', tags: [] }}
+          onSave={saveWatch}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {selected && (
         <Hud>
           <TelemetryHud aircraft={selected} />
@@ -154,12 +199,31 @@ export default function AirLayer() {
       )}
       {followed && <FollowBanner callsign={followed.aircraft.callsign} onStop={stopFollowing} />}
       <FlightSearch aircraft={aircraft} onPick={follow}>
-        {followed && <FollowCard followed={followed} onStop={stopFollowing} />}
+        {followed && (
+          <FollowCard
+            followed={followed}
+            onStop={stopFollowing}
+            saved={watchlist.watchedIds.has(followed.icao24)}
+            onWatch={openWatch}
+          />
+        )}
         <AlertCard alert={alert} count={aircraft.length} onShow={showOnGlobe} />
         <GaugeCard aircraft={aircraft} />
         {!followed && (
-          <AircraftDetails aircraft={selected} source={feed.source} live={feed.state === 'live'} onFollow={follow} />
+          <AircraftDetails
+            aircraft={selected}
+            source={feed.source}
+            live={feed.state === 'live'}
+            onFollow={follow}
+            saved={watchlist.watchedIds.has(selected?.icao24)}
+            onWatch={openWatch}
+          />
         )}
+        <WatchlistCard
+          watchlist={watchlist}
+          onShow={showOnGlobe}
+          onEdit={(entry) => setEditing({ entry })}
+        />
       </FlightSearch>
     </>
   )
