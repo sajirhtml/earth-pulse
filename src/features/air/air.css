@@ -160,6 +160,33 @@
 .watch-action:hover { background: var(--accent-soft); }
 .watch-error { color: var(--critical); font-size: 13px; }
 
+/* Notifications */
+.notify-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notify-list { display: grid; gap: 8px; max-height: 260px; margin-top: 16px; overflow-y: auto; }
+.notify-item {
+  display: grid;
+  grid-template-columns: 7px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(210, 240, 243, .08);
+  border-radius: var(--radius-tile);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  color: var(--ink);
+  font: 13px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.notify-item:hover { border-color: var(--line-strong); background: var(--accent-soft); }
+/* The dot marks unread ones; the word "New" says the same without colour */
+.notify-item::before { content: ''; width: 7px; height: 7px; border-radius: 50%; }
+.notify-item.is-unread::before { background: var(--accent); }
+.notify-item strong { overflow-wrap: anywhere; font-weight: 500; }
+.notify-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+.notify-item time { color: var(--muted); font: 11px var(--mono); white-space: nowrap; }
+.notify-read-all { margin-top: 8px; }
+
 /* History replay */
 .replay-flight { display: grid; gap: 6px; margin-top: 18px; color: var(--muted); font-size: 13px; }
 .replay-flight select {
@@ -291,8 +318,40 @@
 .follow-banner strong { font-family: var(--mono); }
 .follow-banner .ghost-button { min-height: 34px; margin-top: 0; padding: 6px 16px; }
 
+/* "Dad's flight is active", in the same spot as the following banner */
+.notify-popup.glass {
+  position: absolute;
+  z-index: 1;
+  top: 84px;
+  left: calc((100% - var(--panel-width) - 20px) / 2);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - var(--panel-width) - 44px);
+  padding: 5px 5px 5px 18px;
+  border-radius: 999px;
+  font: 500 13px var(--sans);
+}
+.notify-popup.is-lower { top: 140px; }
+.notify-popup > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notify-popup .ghost-button { flex: none; min-height: 34px; margin-top: 0; padding: 6px 16px; }
+.notify-dismiss {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.notify-dismiss:hover { color: var(--ink); background: rgba(255, 255, 255, .07); }
+
 @media (max-width: 900px) {
   .follow-banner.glass { left: 50%; }
+  .notify-popup.glass { left: 50%; max-width: calc(100% - 24px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -303,4 +362,6 @@
   .gauge-body { gap: 12px; }
   /* The top bar stacks into three rows here, so the banner sits below it */
   .follow-banner.glass { top: 164px; }
+  .notify-popup.glass { top: 164px; }
+  .notify-popup.is-lower.glass { top: 220px; }
 }

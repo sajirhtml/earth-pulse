@@ -2,6 +2,7 @@
 // Only watched aircraft: saving all traffic would fill the database within days.
 import { prisma } from '../../db.js'
 import { askFeeds } from './controller.js'
+import { announceActive, deleteOldNotifications } from './notifier.js'
 import { sampleTraffic } from './sampler.js'
 
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000
@@ -40,9 +41,13 @@ function toRow(raw, now) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Does one round: saves current positions and deletes ones older than a week. */
+/**
+ * Does one round: saves current positions, notifies about aircraft that have become
+ * active (notifier.js), and deletes anything older than a week.
+ */
 export async function recordPositions() {
   await prisma.airPosition.deleteMany({ where: { at: { lt: new Date(Date.now() - KEEP_MS) } } })
+  await deleteOldNotifications()
 
   const watched = await prisma.airWatchlist.findMany({ distinct: ['icao24'], select: { icao24: true } })
   const addresses = watched.map((entry) => entry.icao24)
@@ -54,10 +59,11 @@ export async function recordPositions() {
     const { aircraft } = await askFeeds((feed) => feed.lookup('hex', group.join(',')))
 
     const now = Date.now()
-    const rows = aircraft
-      .map((raw) => toRow(raw, now))
-      .filter((row) => row && asked.has(row.icao24))
-      .filter((row) => lastSaved.get(row.icao24) !== `${row.latitude},${row.longitude}`)
+    const positions = aircraft.map((raw) => toRow(raw, now)).filter((row) => row && asked.has(row.icao24))
+    // Before leaving out the unchanged ones: a parked aircraft that is broadcasting is still active.
+    await announceActive(group, positions, now)
+
+    const rows = positions.filter((row) => lastSaved.get(row.icao24) !== `${row.latitude},${row.longitude}`)
     if (!rows.length) continue
 
     await prisma.airPosition.createMany({ data: rows, skipDuplicates: true })
