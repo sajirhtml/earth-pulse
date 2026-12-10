@@ -20,6 +20,17 @@ const FEEDS = [
 const CACHE_MS = 15000
 const cache = new Map() // "lat,lon,radius" -> { at, promise }
 
+// Two people never look at exactly the same point, so the centre is rounded to the
+// nearest half degree and the circle widened enough to still cover what they asked for.
+function sharedCircle(lat, lon, radius) {
+  return [
+    Math.round(lat * 2) / 2,
+    Math.round(lon * 2) / 2,
+    // Rounding moves the centre by up to about 21 miles, so add 25, then go up to a multiple of 25.
+    Math.min(250, Math.ceil((radius + 25) / 25) * 25),
+  ]
+}
+
 async function askFeeds(lat, lon, radius) {
   let lastError
   for (const feed of FEEDS) {
@@ -68,7 +79,7 @@ export async function getAircraft(req, res) {
   }
 
   try {
-    res.json(await cachedAnswer(lat, lon, radius))
+    res.json(await cachedAnswer(...sharedCircle(lat, lon, radius)))
   } catch (error) {
     console.warn(`Aircraft feeds failed: ${error.message}`)
     res.status(502).json({ error: 'The aircraft feeds are not answering' })

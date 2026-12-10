@@ -27,6 +27,19 @@ test('returns aircraft and which feed they came from, and reuses the answer', as
   assert.equal(calls.length, 1)
 })
 
+test('visitors looking at nearly the same place share one request', async () => {
+  await get('lat=33.801&lon=70.412&radius=100')
+  await get('lat=33.774&lon=70.388&radius=90') // a few km away, slightly different screen
+  assert.equal(calls.length, 1)
+  // The shared circle is centred on a half-degree grid and widened to still cover both.
+  assert.equal(calls[0], 'https://opendata.adsb.fi/api/v2/lat/34/lon/70.5/dist/125')
+})
+
+test('the widened circle never exceeds the feeds\' 250 limit', async () => {
+  await get('lat=-40&lon=-40&radius=240')
+  assert.match(calls[0], /\/dist\/250$/)
+})
+
 test('falls back to adsb.lol', async () => {
   upstream = (url) => url.includes('adsb.fi')
     ? Promise.resolve(new Response('busy', { status: 429 }))

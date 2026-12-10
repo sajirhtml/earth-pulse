@@ -167,4 +167,4 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 
 **How is an admin page protected?** Two checks run before it: `requireLogin` (who are you?) and `requireAdmin` (is your role `ADMIN`?). Not logged in gets 401; logged in but not an admin gets 403.
 
-**Why does the server fetch the aircraft instead of the browser?** The aircraft feeds don't allow requests from web pages, and one server can share an answer between all visitors.
+**Why does the server fetch the aircraft instead of the browser?** The aircraft feeds don't allow requests from web pages, and the server can share one answer between everyone looking at the same region. It rounds each view to a half-degree grid (about 50 km) and keeps the answer for 15 seconds, so the feed isn't asked once per visitor.
