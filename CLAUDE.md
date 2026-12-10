@@ -9,7 +9,7 @@ Live Air, Water and Land tracking platform (CSE471 group project). Three members
 | Member 2 | Water: live ships | Not started |
 | Member 3 | Land: own location, road traffic | Not started |
 
-Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan is in `README.md`, and `docs/live-edit-guide.md` explains the backend file by file. Each member is graded on their own commits, so keep work inside your own module's files where possible.
+Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan is in `docs/team-plan.md`, and `docs/live-edit-guide.md` explains the backend file by file. Each member is graded on their own commits, so keep work inside your own module's files where possible.
 
 ## Run it
 

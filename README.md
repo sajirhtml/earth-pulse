@@ -1,68 +1,73 @@
+<div align="center">
+
 # Earth Pulse
 
-Live Air, Water and Land tracking platform (CSE471). React + MapLibre on the front, Express + Prisma + MySQL behind it.
+**Live air traffic on a 3D globe, built to take water and land layers next.**
 
-- **Building the Water or Land module? Start here:** [docs/water-and-land-guide.md](docs/water-and-land-guide.md)
-- Run it and understand the code: [docs/live-edit-guide.md](docs/live-edit-guide.md)
-- Put it online: [docs/deploy.md](docs/deploy.md)
-- Add your module (layout, routes, tables): [CLAUDE.md](CLAUDE.md)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![MapLibre](https://img.shields.io/badge/MapLibre_GL-396CB2?logo=maplibre&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?logo=express&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white)
 
-## Team plan
+<img src="docs/screenshot.jpg" alt="Earth Pulse showing live aircraft over Bangladesh with flight details in side panels" width="100%">
 
-1. Development plan
+</div>
 
-Phase 0: Team contract (first, ~1 day, all three members)
-Agree on these before anyone writes feature code:
+## What it does
 
-The repo layout (below).
-The “layer” interface: every layer (Air, Water, Land) plugs into the shared map the same way.
-Naming: API routes /api/air/*, socket events air:*, DB tables/models prefixed Air*.
-Branch and PR rules.
+- **Live map:** aircraft from public ADS-B feeds, rotated by heading and coloured by altitude
+- **Search and follow:** find a flight by callsign, ICAO address or registration and keep the camera on it
+- **Watchlist:** save aircraft with nicknames, notes and tags
+- **Replay:** see where a watched aircraft has been
+- **Traffic charts:** counts by altitude band for areas you save
+- **Notifications:** get told when a watched aircraft becomes active
+- **Accounts:** sign up and log in, with user and admin roles
 
-Phase 1: Live aircraft map (Module 1)
-
-Backend: a poller service fetches aircraft states from a free ADS-B source and caches them in memory. Don’t call the upstream API once per user. Poll per region and serve everyone from the cache.
-Pick the data source early. OpenSky Network and community ADS-B feeds (e.g. adsb.lol, airplanes.live) are the usual free options. Check current rate limits and auth requirements, since they change.
-Frontend: Leaflet layer with rotated icons (heading), colored by altitude band, and a click popup with callsign, ICAO24, altitude, speed, heading and squawk. Refresh on map move or zoom (debounced) using the visible bounding box.
-
-Phase 2: Search and follow (Module 2)
-
-Search by callsign or ICAO24 comes straight from live data. Registration is not in most live feeds, so you’ll need a static aircraft database (e.g. OpenSky’s aircraft CSV) loaded into MySQL.
-Follow mode: the map centers on the aircraft and keeps an in-memory trail, with a detail panel for vertical rate, country and last update.
-
-Phase 3: Watchlist CRUD (Module 3, feature 1)
-
-AirWatchlist table (user, icao24, nickname, notes, tags). Add edit and delete, and highlight watched aircraft on the map with an airborne/on-ground flag.
-
-Phase 4: History, replay and charts (Module 3, feature 2)
-
-A scheduled job stores positions only for watched aircraft (every 30–60 s) in an AirPositionHistory table. Storing all traffic will blow up your database.
-Replay slider for trails, plus charts (Recharts or Chart.js) for aircraft count in a region and altitude distribution.
-Notifications when a watched aircraft goes from inactive to active, sent through the shared Socket.IO channel and notification center.
-
-Phase 5: Polish
-Loading and error states, mobile layout, and seed data and a demo script for the presentation.
-
-2. Local project folder
-
-One repository, with feature folders so each member mostly touches their own:
+## How it's built
 
 ```
-earth-pulse/
-├── src/                     # the React app
-│   ├── shared/              # map, layers, login (shared)
-│   └── features/            # air/, water/, land/ (one per member)
-├── server/                  # the Express API
-│   ├── prisma/schema.prisma
-│   └── src/
-│       ├── shared/          # login, roles
-│       └── features/        # air/, water/, land/
-└── docs/
+React + MapLibre  ──/api──▶  Express  ──▶  public ADS-B feeds
+                                │
+                                └──▶  Prisma ──▶  MySQL
 ```
 
-3. Making collaboration painless
-Layer registry. The shared map shell exposes something like registerLayer({ id, label, Layer, SidePanel }). Your air/layer.ts registers itself, so you never edit the Water or Land code and they never edit yours.
-Prisma schema is the main conflict hotspot. Everyone edits one schema.prisma. Prefix models (Air…, Water…, Land…), make small PRs that change the schema, merge them quickly, and have teammates pull before creating migrations. Never edit an already-merged migration.
-Namespaced everything. air:update socket events, /api/air/... routes, and your own folder in client and server.
-Shared code changes go through a small PR that all three review (auth, map shell, notifications).
-Git: main stays deployable, with branches like air/live-map and air/watchlist, and small commits. Since the course wants per-member commit history, commit under your own account, often.
+- The server remembers each feed answer for a few seconds, so visitors looking at the same region share one upstream request.
+- Each map layer (Air, Water, Land) is a self-contained module that registers itself with the shared map.
+- Background jobs record watched aircraft once a minute and count regional traffic every five minutes.
+
+## Team
+
+A three-person project for CSE471. The Air module and the shared foundation (map, accounts, layer system) are by [@sajirhtml](https://github.com/sajirhtml). The Water and Land modules are the other two members' parts and haven't been started yet.
+
+## Run it locally
+
+You need Node.js 24+ and MySQL (XAMPP works).
+
+```sh
+git clone https://github.com/sajirhtml/earth-pulse.git
+cd earth-pulse
+npm install
+
+cd server
+npm install
+cp .env.example .env        # then fill it in
+npx prisma migrate dev
+npx prisma db seed
+npm run dev                 # API on http://localhost:3000
+```
+
+In a second terminal, from the project folder:
+
+```sh
+npm run dev                 # website on http://localhost:5173
+```
+
+## Docs
+
+| Guide | For |
+|---|---|
+| [How the code works](docs/live-edit-guide.md) | Understanding and changing the app |
+| [Deploying](docs/deploy.md) | Putting it online for free |
+| [Water and Land guide](docs/water-and-land-guide.md) | Teammates building the other modules |
+| [Team plan](docs/team-plan.md) | The original plan and conventions |
