@@ -143,6 +143,7 @@ src/
 - It keeps what it last heard in memory, and silence only counts while it was checking. So after the server starts, or after 5 minutes without a successful check, nothing can become active for 20 minutes.
 - Table `AirNotification`, one row per watcher, tied to the watchlist entry (deleted with it, or after 7 days). Routes: `GET /api/air/notifications` and `POST /api/air/notifications/read`, behind `requireLogin`.
 - On the client, `useNotifications` polls every 30 s. `NotificationPopup` shows an unread one from the last 10 minutes over the globe, and `NotificationsCard` lists them all. There's no shared notification center yet; this lives in the Air panel.
+- To show one without waiting for a real aircraft, run `npm run demo:notify` in `server/`. It uses the aircraft saved most recently (or add `-- email` to pick whose).
 - After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### Alert rules (`deriveAlert` in `features/air/aircraft.js`)

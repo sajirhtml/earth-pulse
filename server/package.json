@@ -9,6 +9,7 @@
     "dev": "node --watch --env-file=.env src/index.js",
     "start": "node --env-file-if-exists=.env src/index.js",
     "test": "node --env-file=.env --test --test-concurrency=1 \"test/*.test.js\"",
+    "demo:notify": "node --env-file=.env src/features/air/demoNotification.js",
     "postinstall": "prisma generate",
     "deploy:db": "prisma migrate deploy && prisma db seed"
   },
