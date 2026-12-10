@@ -1,6 +1,11 @@
 import { altitudeBand, formatVerticalRate } from '../aircraft'
 
-export default function AircraftDetails({ aircraft }) {
+function sourceNote(source, live) {
+  if (!source) return 'Demo traffic, not live data'
+  return live ? `Live ADS-B data from ${source}` : `Last data from ${source}. The feed is not answering right now.`
+}
+
+export default function AircraftDetails({ aircraft, source, live }) {
   if (!aircraft) {
     return (
       <article className="card details-card">
@@ -20,7 +25,7 @@ export default function AircraftDetails({ aircraft }) {
       <header className="details-header">
         <div>
           <h2 className="details-title">{aircraft.callsign}</h2>
-          <p className="details-subtitle">{aircraft.originCountry}</p>
+          <p className="details-subtitle">{aircraft.description}</p>
         </div>
         <span className="dot-tag" style={{ '--dot-color': band.color }}>{band.name}</span>
       </header>
@@ -32,6 +37,7 @@ export default function AircraftDetails({ aircraft }) {
         <div><dt>Last contact</dt><dd>{lastSeen}</dd></div>
         <div><dt>Position</dt><dd>{aircraft.latitude.toFixed(3)}, {aircraft.longitude.toFixed(3)}</dd></div>
       </dl>
+      <p className="card-note">{sourceNote(source, live)}</p>
     </article>
   )
 }

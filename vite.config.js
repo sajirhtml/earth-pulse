@@ -6,10 +6,16 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api/aircraft': {
-        target: 'https://opensky-network.org',
+      // Live aircraft (features/air). Free readsb-style ADS-B feeds, no key needed.
+      '/api/aircraft/adsbfi': {
+        target: 'https://opendata.adsb.fi',
         changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api\/aircraft/, '/api/states/all'),
+        rewrite: (path) => path.replace(/^\/api\/aircraft\/adsbfi/, '/api/v2'),
+      },
+      '/api/aircraft/adsblol': {
+        target: 'https://api.adsb.lol',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/aircraft\/adsblol/, '/v2'),
       },
     },
   },
