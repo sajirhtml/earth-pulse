@@ -81,9 +81,10 @@ src/
     │   ├── AircraftMap.jsx         # what Air draws on the globe
     │   ├── aircraft.js             # fetching from our API + ADS-B parsing, formatters, alert rules, geo math
     │   ├── useFollow.js            # following one aircraft: polling, trail, camera
+    │   ├── useWatchlist.js, watchlist.js, watchlistApi.js
     │   ├── search.js, trail.js, countries.js
     │   ├── air.css
-    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner
+    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchDialog
     ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
     └── land/                       # Member 3: empty starter (layer.js + LandLayer.jsx)
 ```
@@ -110,6 +111,13 @@ src/
 - `useFollow` polls `GET /api/air/aircraft/:hex` every 5 s, keeps a 10-minute trail (`trail.js`) and keeps the map centred. Stop, dragging the map, or selecting something else ends it. While following, `AirLayer` never auto-selects another aircraft.
 - The feeds don't give the country of registration; `countries.js` works it out from the ICAO address.
 - Tests: `node --test "src/features/air/*.test.js"` from the project root.
+
+### Watchlist
+
+- Table `AirWatchlist` (one row per user and ICAO address). Routes under `/api/air/watchlist`, all behind `requireLogin`, and every query includes `userId` (`server/src/features/air/watchlistController.js`). Up to 100 aircraft per user.
+- `GET /api/air/watchlist/live` asks the feed about all of the user's aircraft in one request; the client polls it every 30 s. One that isn't broadcasting is missing from the answer.
+- On the client, `useWatchlist` holds the list and live positions. Saved aircraft get a white ring on the map and are drawn even when outside the view. The gauge and alert cards still count only the area.
+- After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### Alert rules (`deriveAlert` in `features/air/aircraft.js`)
 
@@ -205,6 +213,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 - **Added the backend:** Express + Prisma + MySQL in `server/`, sign up / log in / log out, User and Admin roles, and the aircraft feeds moved behind `/api/air/aircraft`. MySQL replaced the planned PostgreSQL because the team already uses XAMPP.
 
 - **Flight search and follow (Air, Module 2):** search box over the Air cards, a followed-flight card, a banner on the globe and a live trail. Added `/api/air/search` and `/api/air/aircraft/:hex`. See "Search and follow" above.
+
+- **Aircraft watchlist (Air, Module 3):** save aircraft with a nickname, notes and tags; edit and delete; live airborne status and a ring on the map. Added the `AirWatchlist` table. See "Watchlist" above.
 
 ## Known gaps
 

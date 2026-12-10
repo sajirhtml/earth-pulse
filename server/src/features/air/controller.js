@@ -70,7 +70,7 @@ function cachedAnswer(key, lifetimeMs, ask) {
 }
 
 // Sends the feeds' answer to the browser, or 502 if neither feed would give one.
-async function reply(res, answer) {
+export async function reply(res, answer) {
   try {
     res.json(await answer)
   } catch (error) {
@@ -81,7 +81,7 @@ async function reply(res, answer) {
 
 const isHexAddress = (text) => /^[0-9A-F]{6}$/.test(text)
 
-const lookUp = (kind, value) =>
+export const lookUp = (kind, value) =>
   cachedAnswer(`${kind}:${value}`, LOOKUP_CACHE_MS, () => askFeeds((feed) => feed.lookup(kind, value)))
 
 // Guess what was typed from its shape, so most searches need one request.

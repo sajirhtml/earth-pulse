@@ -44,6 +44,21 @@ const HALO_LAYER = {
   },
 }
 
+// A solid ring around aircraft on the user's watchlist.
+const WATCHED_LAYER = {
+  id: 'air-watched',
+  type: 'circle',
+  source: 'air-aircraft',
+  filter: ['==', ['get', 'watched'], true],
+  paint: {
+    'circle-radius': 13,
+    'circle-color': 'rgba(228, 237, 237, 0.14)',
+    'circle-stroke-color': '#e4eded',
+    'circle-stroke-width': 2,
+    'circle-pitch-alignment': 'map',
+  },
+}
+
 const PLANES_LAYER = {
   id: 'air-planes',
   type: 'symbol',
@@ -80,10 +95,10 @@ function trailFeatures(trail) {
 }
 
 /**
- * Draws aircraft, the selected aircraft's halo and label, and a line for it: the trail
- * behind it while it's followed, otherwise the projected heading ahead of it.
+ * Draws aircraft (ringed if on the watchlist), the selected aircraft's halo and label, and
+ * a line for it: the trail behind it while followed, otherwise the projected heading ahead.
  */
-export default function AircraftMap({ aircraft, selected, trail, onSelect }) {
+export default function AircraftMap({ aircraft, selected, trail, watchedIds, onSelect }) {
   const selectedId = selected?.icao24
 
   const planes = useMemo(
@@ -97,10 +112,11 @@ export default function AircraftMap({ aircraft, selected, trail, onSelect }) {
           heading: item.heading ?? 0,
           color: altitudeBand(item.altitude).color,
           selected: item.icao24 === selectedId,
+          watched: watchedIds.has(item.icao24),
         },
       })),
     }),
-    [aircraft, selectedId],
+    [aircraft, selectedId, watchedIds],
   )
 
   const track = useMemo(
@@ -121,6 +137,7 @@ export default function AircraftMap({ aircraft, selected, trail, onSelect }) {
   useMapLayer(TRAIL_LAYER)
   useMapLayer(TRAIL_POINTS_LAYER)
   useMapLayer(HALO_LAYER)
+  useMapLayer(WATCHED_LAYER)
   useMapLayer(PLANES_LAYER)
   useMapClick('air-planes', (feature) => onSelect(feature.properties.icao24))
 

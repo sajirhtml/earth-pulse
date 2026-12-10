@@ -17,9 +17,27 @@ model User {
   password  String // a hash made with bcryptjs, never the password itself
   role      Role     @default(USER)
   createdAt DateTime @default(now())
+
+  airWatchlist AirWatchlist[]
 }
 
 enum Role {
   USER
   ADMIN
+}
+
+// Air: an aircraft someone has saved to their watchlist.
+model AirWatchlist {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade) // deleted with the account
+  icao24       String   @db.VarChar(6) // the aircraft's ICAO address; callsigns change between flights
+  callsign     String   @default("") @db.VarChar(10) // as seen when saved, to show when it isn't flying
+  registration String   @default("") @db.VarChar(12)
+  nickname     String   @default("") @db.VarChar(60)
+  notes        String   @default("") @db.VarChar(1000)
+  tags         String   @default("") @db.VarChar(200) // joined with commas
+  createdAt    DateTime @default(now())
+
+  @@unique([userId, icao24]) // each person saves an aircraft once
 }
