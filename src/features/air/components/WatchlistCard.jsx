@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { entryTitle, watchStatus } from '../watchlist'
 
-function Entry({ entry, aircraft, checked, onShow, onEdit, onDelete }) {
+function Entry({ entry, aircraft, checked, onShow, onHistory, onEdit, onDelete }) {
   const status = watchStatus(aircraft, checked)
   const title = entryTitle(entry)
   // The live callsign if it's flying; otherwise what it was when saved.
@@ -27,6 +27,9 @@ function Entry({ entry, aircraft, checked, onShow, onEdit, onDelete }) {
         <div className="chip-row">
           {entry.tags.map((tag) => <span key={tag} className="chip">{tag}</span>)}
         </div>
+        <button type="button" className="watch-action" aria-label={`History of ${title}`} onClick={() => onHistory(entry)}>
+          History
+        </button>
         <button type="button" className="watch-action" aria-label={`Edit ${title}`} onClick={() => onEdit(entry)}>
           Edit
         </button>
@@ -38,7 +41,7 @@ function Entry({ entry, aircraft, checked, onShow, onEdit, onDelete }) {
   )
 }
 
-export default function WatchlistCard({ watchlist, onShow, onEdit }) {
+export default function WatchlistCard({ watchlist, onShow, onHistory, onEdit }) {
   const { loggedIn, loaded, error, entries, aircraft, checked, liveFailed, remove } = watchlist
   const [deleteError, setDeleteError] = useState('')
 
@@ -69,6 +72,7 @@ export default function WatchlistCard({ watchlist, onShow, onEdit }) {
               aircraft={aircraft.find((item) => item.icao24 === entry.icao24)}
               checked={checked}
               onShow={onShow}
+              onHistory={onHistory}
               onEdit={onEdit}
               onDelete={confirmDelete}
             />

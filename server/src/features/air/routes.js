@@ -7,6 +7,7 @@ import {
   deleteWatchlistEntry,
   listWatchlist,
   updateWatchlistEntry,
+  watchlistHistory,
   watchlistLive,
 } from './watchlistController.js'
 
@@ -19,6 +20,7 @@ router.get('/search', searchAircraft)
 router.get('/watchlist', requireLogin, listWatchlist)
 router.post('/watchlist', requireLogin, addToWatchlist)
 router.get('/watchlist/live', requireLogin, watchlistLive)
+router.get('/watchlist/:id/history', requireLogin, watchlistHistory)
 router.put('/watchlist/:id', requireLogin, updateWatchlistEntry)
 router.delete('/watchlist/:id', requireLogin, deleteWatchlistEntry)
 

@@ -18,3 +18,4 @@ export const fetchEntries = async () => (await call('GET')).entries
 export const createEntry = async (fields) => (await call('POST', '', fields)).entry
 export const saveEntry = async (id, fields) => (await call('PUT', `/${id}`, fields)).entry
 export const removeEntry = (id) => call('DELETE', `/${id}`)
+export const fetchHistory = async (id) => (await call('GET', `/${id}/history`)).points

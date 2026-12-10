@@ -41,3 +41,20 @@ model AirWatchlist {
 
   @@unique([userId, icao24]) // each person saves an aircraft once
 }
+
+// Air: where watched aircraft have been, recorded once a minute and kept for a week.
+// Belongs to the aircraft, not a user: everyone watching it shares these rows.
+model AirPosition {
+  id        Int      @id @default(autoincrement())
+  icao24    String   @db.VarChar(6)
+  at        DateTime // when the aircraft was there
+  latitude  Float
+  longitude Float
+  altitude  Float? // metres
+  speed     Float? // metres per second
+  heading   Float?
+  onGround  Boolean  @default(false)
+
+  @@unique([icao24, at]) // also finds one aircraft's history quickly
+  @@index([at]) // for deleting old rows
+}
