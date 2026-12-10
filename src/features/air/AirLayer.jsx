@@ -13,6 +13,7 @@ import FollowBanner from './components/FollowBanner'
 import WatchlistCard from './components/WatchlistCard'
 import WatchDialog from './components/WatchDialog'
 import FlightReplay from './components/FlightReplay'
+import TrafficCard from './components/TrafficCard'
 import useFollow from './useFollow'
 import useWatchlist from './useWatchlist'
 import { addMissing, entryTitle } from './watchlist'
@@ -248,6 +249,7 @@ export default function AirLayer() {
               onHistory={openHistory}
               onEdit={(entry) => setEditing({ entry })}
             />
+            <TrafficCard viewport={viewport} />
           </>
         )}
       </FlightSearch>

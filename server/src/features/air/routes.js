@@ -2,6 +2,7 @@
 import { Router } from 'express'
 import { requireLogin } from '../../shared/requireLogin.js'
 import { getAircraft, getOneAircraft, searchAircraft } from './controller.js'
+import { addRegion, deleteRegion, listRegions, regionTraffic } from './regionsController.js'
 import {
   addToWatchlist,
   deleteWatchlistEntry,
@@ -23,5 +24,10 @@ router.get('/watchlist/live', requireLogin, watchlistLive)
 router.get('/watchlist/:id/history', requireLogin, watchlistHistory)
 router.put('/watchlist/:id', requireLogin, updateWatchlistEntry)
 router.delete('/watchlist/:id', requireLogin, deleteWatchlistEntry)
+
+router.get('/regions', requireLogin, listRegions)
+router.post('/regions', requireLogin, addRegion)
+router.delete('/regions/:id', requireLogin, deleteRegion)
+router.get('/regions/:id/traffic', requireLogin, regionTraffic)
 
 export default router

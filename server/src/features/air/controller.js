@@ -27,7 +27,7 @@ const cache = new Map() // key -> { expires, promise }
 
 // Two people never look at exactly the same point, so the centre is rounded to the
 // nearest half degree and the circle widened enough to still cover what they asked for.
-function sharedCircle(lat, lon, radius) {
+export function sharedCircle(lat, lon, radius) {
   return [
     Math.round(lat * 2) / 2,
     Math.round(lon * 2) / 2,
@@ -79,6 +79,10 @@ export async function reply(res, answer) {
   }
 }
 
+// Every aircraft in a circle made by sharedCircle.
+export const areaAircraft = (circle) =>
+  cachedAnswer(`area:${circle}`, AREA_CACHE_MS, () => askFeeds((feed) => feed.area(...circle)))
+
 const isHexAddress = (text) => /^[0-9A-F]{6}$/.test(text)
 
 export const lookUp = (kind, value) =>
@@ -117,8 +121,7 @@ export async function getAircraft(req, res) {
     return res.status(400).json({ error: 'Send lat, lon and a radius from 1 to 250' })
   }
 
-  const circle = sharedCircle(lat, lon, radius)
-  await reply(res, cachedAnswer(`area:${circle}`, AREA_CACHE_MS, () => askFeeds((feed) => feed.area(...circle))))
+  await reply(res, areaAircraft(sharedCircle(lat, lon, radius)))
 }
 
 // GET /api/air/search?q=… : one aircraft by callsign, ICAO address or registration.

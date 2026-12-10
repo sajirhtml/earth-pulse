@@ -19,6 +19,7 @@ model User {
   createdAt DateTime @default(now())
 
   airWatchlist AirWatchlist[]
+  airRegions   AirRegion[]
 }
 
 enum Role {
@@ -56,5 +57,36 @@ model AirPosition {
   onGround  Boolean  @default(false)
 
   @@unique([icao24, at]) // also finds one aircraft's history quickly
+  @@index([at]) // for deleting old rows
+}
+
+// Air: an area someone wants the traffic counted in: a circle on the map.
+model AirRegion {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(40)
+  latitude  Float
+  longitude Float
+  radius    Int // nautical miles
+  createdAt DateTime @default(now())
+
+  samples AirTrafficSample[]
+
+  @@index([userId])
+}
+
+// Air: how many planes were in the air in an area at one moment, by altitude band.
+// Counted every five minutes and kept for a week.
+model AirTrafficSample {
+  id       Int       @id @default(autoincrement())
+  regionId Int
+  region   AirRegion @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  at       DateTime
+  low      Int // under 3 km
+  mid      Int // 3 to 9 km
+  high     Int // over 9 km
+
+  @@index([regionId, at])
   @@index([at]) // for deleting old rows
 }

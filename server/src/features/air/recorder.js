@@ -2,6 +2,7 @@
 // Only watched aircraft: saving all traffic would fill the database within days.
 import { prisma } from '../../db.js'
 import { askFeeds } from './controller.js'
+import { sampleTraffic } from './sampler.js'
 
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 const RECORD_MS = 60 * 1000
@@ -64,13 +65,22 @@ export async function recordPositions() {
   }
 }
 
-/** Records now, then a minute after each round finishes. Called once when the server starts. */
+/**
+ * Records now, then a minute after each round finishes. Called once when the server starts.
+ * Each round also counts the traffic in saved areas (sampler.js), one job after the
+ * other so the feeds aren't asked twice at once.
+ */
 export function startRecorder() {
   async function round() {
     try {
       await recordPositions()
     } catch (error) {
       console.warn(`Could not record aircraft positions: ${error.message}`)
+    }
+    try {
+      await sampleTraffic()
+    } catch (error) {
+      console.warn(`Could not count air traffic: ${error.message}`)
     }
     setTimeout(round, RECORD_MS)
   }
