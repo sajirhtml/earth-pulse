@@ -82,9 +82,10 @@ src/
     │   ├── aircraft.js             # fetching from our API + ADS-B parsing, formatters, alert rules, geo math
     │   ├── useFollow.js            # following one aircraft: polling, trail, camera
     │   ├── useWatchlist.js, watchlist.js, watchlistApi.js
+    │   ├── history.js              # recorded positions -> flights to replay
     │   ├── search.js, trail.js, countries.js
     │   ├── air.css
-    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchDialog
+    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchDialog, FlightReplay
     ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
     └── land/                       # Member 3: empty starter (layer.js + LandLayer.jsx)
 ```
@@ -117,6 +118,13 @@ src/
 - Table `AirWatchlist` (one row per user and ICAO address). Routes under `/api/air/watchlist`, all behind `requireLogin`, and every query includes `userId` (`server/src/features/air/watchlistController.js`). Up to 100 aircraft per user.
 - `GET /api/air/watchlist/live` asks the feed about all of the user's aircraft in one request; the client polls it every 30 s. One that isn't broadcasting is missing from the answer.
 - On the client, `useWatchlist` holds the list and live positions. Saved aircraft get a white ring on the map and are drawn even when outside the view. The gauge and alert cards still count only the area.
+- After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
+
+### Position history
+
+- `server/src/features/air/recorder.js` runs once a minute (started in `server/src/index.js`): it asks the feeds about every watched aircraft and saves positions to `AirPosition`, deleting ones older than 7 days. Rows belong to the aircraft, not a user. It only records while the server is running.
+- `GET /api/air/watchlist/:id/history` returns them for one of your own entries.
+- On the client, `history.js` splits them into flights (a gap over 10 minutes starts a new one) and `FlightReplay` draws and plays them.
 - After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### Alert rules (`deriveAlert` in `features/air/aircraft.js`)
@@ -216,7 +224,12 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Aircraft watchlist (Air, Module 3):** save aircraft with a nickname, notes and tags; edit and delete; live airborne status and a ring on the map. Added the `AirWatchlist` table. See "Watchlist" above.
 
+- **Position history and replay (Air, Module 3):** positions of watched aircraft are recorded each minute and can be replayed from the watchlist. Added the `AirPosition` table. See "Position history" above.
+
 ## Known gaps
+
+- History is only recorded while the server runs. The free Render server sleeps after 15 minutes without visitors, so online history has gaps.
+- Traffic charts and "watched aircraft is active" notifications are not built yet.
 
 - Partial search only covers the area on screen, and a registration typed without its hyphen is only found there too.
 

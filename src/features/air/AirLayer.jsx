@@ -12,6 +12,7 @@ import FollowCard from './components/FollowCard'
 import FollowBanner from './components/FollowBanner'
 import WatchlistCard from './components/WatchlistCard'
 import WatchDialog from './components/WatchDialog'
+import FlightReplay from './components/FlightReplay'
 import useFollow from './useFollow'
 import useWatchlist from './useWatchlist'
 import { addMissing, entryTitle } from './watchlist'
@@ -43,6 +44,9 @@ export default function AirLayer() {
   const watchlist = useWatchlist()
   // The aircraft being saved or edited in the pop-up: { entry } or { aircraft }, else null.
   const [editing, setEditing] = useState(null)
+  // The saved aircraft whose history is open. Found by id, so deleting it or logging out closes it.
+  const [replayId, setReplayId] = useState(null)
+  const replaying = watchlist.entries.find((entry) => entry.id === replayId) ?? null
 
   // Latest values for use inside async callbacks.
   const latest = useRef({ selectedId, isFree, aircraft, isFollowing, watched: watchlist.aircraft })
@@ -148,10 +152,25 @@ export default function AirLayer() {
   const shown = useMemo(() => addMissing(nearby, watchlist.aircraft), [nearby, watchlist.aircraft])
   const selected = useMemo(() => shown.find((item) => item.icao24 === selectedId) ?? null, [shown, selectedId])
   const alert = useMemo(() => deriveAlert(nearby, selected), [nearby, selected])
+  // During a replay the screen is about the past, so the selected live aircraft loses
+  // its label and readout. Otherwise their numbers look like part of the replay.
+  const highlighted = replaying ? null : selected
 
   const showOnGlobe = (target) => {
     select(target.icao24)
     flyTo(map, [target.longitude, target.latitude])
+  }
+
+  const openHistory = (entry) => {
+    stopFollowing() // the map is about to frame the old flight instead
+    setReplayId(entry.id)
+    // On phones the globe is above the panel, so bring it into view.
+    if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo({ top: 0 })
+  }
+
+  const followFromSearch = (target) => {
+    setReplayId(null)
+    follow(target)
   }
 
   // Saving is only offered when logged in.
@@ -178,7 +197,7 @@ export default function AirLayer() {
     <>
       <AircraftMap
         aircraft={shown}
-        selected={selected}
+        selected={highlighted}
         trail={followed?.trail}
         watchedIds={watchlist.watchedIds}
         onSelect={select}
@@ -192,38 +211,45 @@ export default function AirLayer() {
           onClose={() => setEditing(null)}
         />
       )}
-      {selected && (
+      {highlighted && (
         <Hud>
-          <TelemetryHud aircraft={selected} />
+          <TelemetryHud aircraft={highlighted} />
         </Hud>
       )}
       {followed && <FollowBanner callsign={followed.aircraft.callsign} onStop={stopFollowing} />}
-      <FlightSearch aircraft={aircraft} onPick={follow}>
-        {followed && (
-          <FollowCard
-            followed={followed}
-            onStop={stopFollowing}
-            saved={watchlist.watchedIds.has(followed.icao24)}
-            onWatch={openWatch}
-          />
+      <FlightSearch aircraft={aircraft} onPick={followFromSearch}>
+        {replaying ? (
+          <FlightReplay key={replaying.id} entry={replaying} onClose={() => setReplayId(null)} />
+        ) : (
+          <>
+            {followed && (
+              <FollowCard
+                followed={followed}
+                onStop={stopFollowing}
+                saved={watchlist.watchedIds.has(followed.icao24)}
+                onWatch={openWatch}
+              />
+            )}
+            <AlertCard alert={alert} count={aircraft.length} onShow={showOnGlobe} />
+            <GaugeCard aircraft={aircraft} />
+            {!followed && (
+              <AircraftDetails
+                aircraft={selected}
+                source={feed.source}
+                live={feed.state === 'live'}
+                onFollow={follow}
+                saved={watchlist.watchedIds.has(selected?.icao24)}
+                onWatch={openWatch}
+              />
+            )}
+            <WatchlistCard
+              watchlist={watchlist}
+              onShow={showOnGlobe}
+              onHistory={openHistory}
+              onEdit={(entry) => setEditing({ entry })}
+            />
+          </>
         )}
-        <AlertCard alert={alert} count={aircraft.length} onShow={showOnGlobe} />
-        <GaugeCard aircraft={aircraft} />
-        {!followed && (
-          <AircraftDetails
-            aircraft={selected}
-            source={feed.source}
-            live={feed.state === 'live'}
-            onFollow={follow}
-            saved={watchlist.watchedIds.has(selected?.icao24)}
-            onWatch={openWatch}
-          />
-        )}
-        <WatchlistCard
-          watchlist={watchlist}
-          onShow={showOnGlobe}
-          onEdit={(entry) => setEditing({ entry })}
-        />
       </FlightSearch>
     </>
   )

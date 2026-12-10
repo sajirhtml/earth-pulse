@@ -37,7 +37,7 @@ function sharedCircle(lat, lon, radius) {
 }
 
 // `urlFor(feed)` says what to ask each feed.
-async function askFeeds(urlFor) {
+export async function askFeeds(urlFor) {
   let lastError
   for (const feed of FEEDS) {
     try {

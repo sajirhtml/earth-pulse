@@ -77,6 +77,7 @@ export function formatAltitude(altitude) {
   return altitude == null ? '—' : `${Math.round(altitude).toLocaleString()} m`
 }
 
+// m/s in, km/h out.
 export function formatSpeed(speed) {
   return speed == null ? '—' : `${Math.round(speed * 3.6).toLocaleString()} km/h`
 }

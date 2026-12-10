@@ -30,7 +30,7 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `prisma/schema.prisma` | Describes the database tables. |
 | `prisma/migrations/` | The SQL that Prisma wrote for each change to the tables. |
 | `prisma/seed.js` | Creates the admin account from `.env`. |
-| `src/index.js` | Starts the server. |
+| `src/index.js` | Starts the server and the aircraft position recorder. |
 | `src/app.js` | Connects each group of URLs to its routes file. |
 | `src/db.js` | The connection to the database. |
 | `src/shared/authRoutes.js` | Says which function runs for each login URL. |
@@ -38,6 +38,7 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/shared/requireLogin.js` | Turns away anyone who isn't logged in, or isn't an admin. |
 | `src/shared/adminRoutes.js` | The admin's list of users. |
 | `src/features/air/controller.js` | Fetches live aircraft (an area, one aircraft, or a search) and remembers each answer for a few seconds. |
+| `src/features/air/recorder.js` | Once a minute, saves where watched aircraft are, for replaying later. |
 | `src/features/air/watchlistController.js` | A user's saved aircraft: list, add, edit, delete, and where they are now. |
 
 **Website** (`src/shared/auth/`)

@@ -1,8 +1,10 @@
 // A user's saved aircraft. Every query includes userId, so people only reach their own.
 import { prisma } from '../../db.js'
 import { lookUp, reply } from './controller.js'
+import { KEEP_MS } from './recorder.js'
 
 const MAX_ENTRIES = 100 // also keeps the one bulk request to the feed a sensible size
+const MAX_HISTORY_POINTS = 5000 // about three and a half days of non-stop flying
 const MAX_TAGS = 8
 const MAX_TAG_LENGTH = 20
 
@@ -110,6 +112,21 @@ export async function deleteWatchlistEntry(req, res) {
   const { count } = await prisma.airWatchlist.deleteMany({ where: { id, userId: req.user.id } })
   if (!count) return notFound(res)
   res.sendStatus(204)
+}
+
+// Where one of your saved aircraft has been over the past week (see recorder.js).
+export async function watchlistHistory(req, res) {
+  const id = entryId(req)
+  const entry = id === null ? null : await prisma.airWatchlist.findFirst({ where: { id, userId: req.user.id } })
+  if (!entry) return notFound(res)
+
+  const newest = await prisma.airPosition.findMany({
+    where: { icao24: entry.icao24, at: { gte: new Date(Date.now() - KEEP_MS) } },
+    orderBy: { at: 'desc' }, // so that if there are too many, the oldest are left out
+    take: MAX_HISTORY_POINTS,
+    select: { at: true, latitude: true, longitude: true, altitude: true, speed: true, heading: true, onGround: true },
+  })
+  res.json({ points: newest.reverse() })
 }
 
 // Where your saved aircraft are right now. The feeds take many addresses in one request.
