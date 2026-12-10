@@ -1,0 +1,48 @@
+/* Selectors are two classes deep so they win over the shared rules in App.css, which loads later. */
+.auth-dialog {
+  width: min(360px, calc(100vw - 32px));
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: transparent;
+  color: var(--ink);
+}
+.auth-dialog::backdrop { background: rgba(6, 10, 11, .6); }
+.auth-dialog .card { background: var(--glass-sheen), var(--glass-fill-strong); }
+
+.auth-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+.auth-form { display: grid; gap: 14px; margin: 20px 0 14px; }
+.auth-form label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.auth-form input {
+  min-height: 40px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tile);
+  background: rgba(0, 0, 0, .25);
+  color: var(--ink);
+  font: 14px var(--sans);
+}
+.auth-form .ghost-button { margin-top: 4px; }
+.auth-form .ghost-button:disabled { opacity: .6; cursor: wait; }
+.auth-error { color: var(--critical); font-size: 13px; }
+
+.auth-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.auth-user { display: flex; align-items: center; gap: 10px; }
+.auth-user .auth-name {
+  display: inline-block;
+  max-width: 18ch;
+  overflow: hidden;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}

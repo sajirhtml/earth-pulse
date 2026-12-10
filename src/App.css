@@ -174,7 +174,10 @@ ul { padding: 0; list-style: none; }
 .layer-dot.is-loading { background: var(--accent); animation: layer-pulse 1s ease-in-out infinite alternate; }
 @keyframes layer-pulse { to { opacity: .25; } }
 
-.feed-status { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; justify-self: end; min-width: 0; }
+/* Right column: feed notices, then the log in button (which stays visible on phones) */
+.topbar-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; justify-self: end; min-width: 0; }
+.topbar-right .ghost-button { flex: none; margin-top: 0; white-space: nowrap; }
+.feed-status { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; min-width: 0; }
 .feed-pill, .feed-warning {
   display: inline-flex;
   align-items: center;
@@ -397,6 +400,7 @@ ul { padding: 0; list-style: none; }
   /* Too narrow for three columns: brand above, toggle centred below it */
   .topbar { grid-template-columns: 1fr; justify-items: center; gap: 12px; padding: 14px 12px; }
   .brand { justify-self: center; }
+  .topbar-right { justify-self: center; }
   .layer-toggle { padding: 4px; gap: 2px; }
   .layer-button { min-height: 34px; padding: 7px 12px 7px 10px; }
   .side-panel { padding: 16px 12px 28px; }

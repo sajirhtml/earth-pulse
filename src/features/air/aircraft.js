@@ -186,38 +186,15 @@ export function queryCovers(outer, inner) {
   return gap + inner.radiusNm <= outer.radiusNm
 }
 
-// Tried in order; the first that answers wins. Neither needs a key. Both are proxied by Vite
-// (vite.config.js) because neither sends CORS headers.
-const FEEDS = [
-  {
-    name: 'adsb.fi',
-    timeoutMs: 8000,
-    url: ({ lat, lon, radiusNm }) => `/api/aircraft/adsbfi/lat/${lat}/lon/${lon}/dist/${radiusNm}`,
-  },
-  {
-    name: 'adsb.lol',
-    timeoutMs: 20000,
-    url: ({ lat, lon, radiusNm }) => `/api/aircraft/adsblol/point/${lat}/${lon}/${radiusNm}`,
-  },
-]
-
-export async function fetchAircraft(query, signal) {
-  let lastError = new Error('No aircraft feed configured')
-  for (const feed of FEEDS) {
-    try {
-      const response = await fetch(feed.url(query), {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(feed.timeoutMs)]),
-      })
-      if (!response.ok) throw new Error(`${feed.name} returned ${response.status}`)
-      const payload = await response.json()
-      const list = payload.aircraft ?? payload.ac ?? []
-      return { aircraft: list.map(toAircraft).filter(Boolean), source: feed.name }
-    } catch (error) {
-      if (signal.aborted) throw error
-      lastError = error
-    }
-  }
-  throw lastError
+// Our server asks the ADS-B feeds (server/src/features/air/controller.js) and says which
+// one answered. The timeout is longer than the server's two feed timeouts together.
+export async function fetchAircraft({ lat, lon, radiusNm }, signal) {
+  const response = await fetch(`/api/air/aircraft?lat=${lat}&lon=${lon}&radius=${radiusNm}`, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+  })
+  if (!response.ok) throw new Error(`The server returned ${response.status}`)
+  const { source, aircraft } = await response.json()
+  return { aircraft: aircraft.map(toAircraft).filter(Boolean), source }
 }
 
 // Closest aircraft to a point, by squared degree distance (good enough for picking).

@@ -5,21 +5,38 @@ Live Air, Water and Land tracking platform (CSE471 group project). Three members
 | Member | Module | Status |
 |---|---|---|
 | Member 1 | Air: live aircraft | Live map + mission-control UI built |
+| All | Backend, login and roles | Built (`server/`) |
 | Member 2 | Water: live ships | Not started |
 | Member 3 | Land: own location, road traffic | Not started |
 
-Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan (server, Prisma, layer registry, git rules) is in `README.md`. Each member is graded on their own commits, so keep work inside your own module's files where possible.
+Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan is in `README.md`, and `docs/live-edit-guide.md` explains the backend file by file. Each member is graded on their own commits, so keep work inside your own module's files where possible.
 
 ## Run it
 
+Start MySQL in the XAMPP Control Panel, then use two terminals.
+
 ```sh
+# first time only
 npm install
+cd server
+npm install
+cp .env.example .env     # then fill it in
+npx prisma migrate dev   # creates the earth_pulse database
+npx prisma db seed       # creates the admin account
+
+# terminal 1, in server/
+npm run dev      # API on http://localhost:3000
+npm test         # needs MySQL running
+
+# terminal 2, in the project root
 npm run dev      # http://localhost:5173
 npm run lint
 npm run build
 ```
 
-There is no backend yet. In dev, Vite proxies `/api/aircraft/adsbfi` to adsb.fi and `/api/aircraft/adsblol` to adsb.lol (`vite.config.js`). Both are free ADS-B feeds that need no key; the app tries adsb.fi first and falls back to adsb.lol. If both fail, it keeps the last aircraft (4 demo aircraft at first) and shows "Live air feed unavailable" in the top bar. A deployed build has no proxy, so it always shows demo traffic until a server route exists.
+In development, Vite sends everything under `/api` to the Express server (`vite.config.js`). When deployed, Express serves the built app and the API from one address; see `docs/deploy.md`.
+
+Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and adsb.lol second (free, no key) and reuses each answer for 15 s. If both fail, or the server is off, the app keeps the last aircraft (4 demo aircraft at first) and shows "Live air feed unavailable" in the top bar.
 
 ## Stack
 
@@ -27,14 +44,25 @@ There is no backend yet. In dev, Vite proxies `/api/aircraft/adsbfi` to adsb.fi 
 - **MapLibre GL JS v5** with the **globe projection**: a 3D Earth when zoomed out, a flat map when zoomed in. This replaced Leaflet.
 - Map tiles: Esri World Imagery (shown in grayscale) + Esri Dark Gray Reference overlay for borders and labels. No API key needed. Attribution is shown bottom-left.
 - Fonts: Geist (UI text) and Geist Mono (numbers), from Google Fonts
+- Server: Express 5 + Prisma 6 (stay on 6; 7 is not set up for XAMPP) + MySQL. XAMPP's MariaDB locally, TiDB Cloud online
+- Login: bcryptjs password hashes, a signed token (JWT) in an httpOnly cookie
 
 ## File map
 
 ```
+server/
+├── prisma/schema.prisma            # the database tables; prefix yours Air, Water or Land
+├── test/                           # node:test, run with npm test
+└── src/
+    ├── app.js, index.js, db.js
+    ├── shared/                     # login, roles, admin
+    └── features/                   # air/ (live aircraft), water/ and land/ (empty routers)
+
 src/
 ├── App.jsx                         # the shell: top bar + layer toggle, globe, HUD slot, side panel
 ├── App.css                         # design tokens (:root), shell styles and shared classes
 ├── shared/                         # team code: change it through a PR all three review
+│   ├── auth/                       # useAuth(), the Log in button and form
 │   ├── map/
 │   │   ├── GlobeMap.jsx            # the base globe (imagery, atmosphere, camera). Draws no data.
 │   │   ├── mapContext.js           # useMap(), useViewport(), flyTo()
@@ -51,7 +79,7 @@ src/
     │   ├── layer.js                # id, label, icon, defaultOn, Component
     │   ├── AirLayer.jsx            # state + fetching + side-panel cards
     │   ├── AircraftMap.jsx         # what Air draws on the globe
-    │   ├── aircraft.js             # ADS-B feed parsing + fetching, formatters, alert rules, geo math
+    │   ├── aircraft.js             # fetching from our API + ADS-B parsing, formatters, alert rules, geo math
     │   ├── air.css
     │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud
     ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
@@ -111,7 +139,7 @@ Layout: the globe fills the screen. The top bar (brand on the left, layer toggle
 Your folder already exists and is registered, so the toggle button works. All your work goes in `src/features/<your module>/`; you shouldn't need to edit `App.jsx` or anything in `shared/`.
 
 1. **Open your starter:** `features/water/WaterLayer.jsx` or `features/land/LandLayer.jsx`. It's mounted while your toggle is on, and what it returns shows in the side panel.
-2. **Data:** put fetching and parsing in a plain JS file in your folder (like `air/aircraft.js`). Refetch on `useViewport()` changes if your data depends on the visible area; Land can use `navigator.geolocation.watchPosition` instead. For an external API, add a proxy under `/api/<module>/...` in `vite.config.js`. Never put API keys in client code.
+2. **Data:** put fetching and parsing in a plain JS file in your folder (like `air/aircraft.js`). Refetch on `useViewport()` changes if your data depends on the visible area; Land can use `navigator.geolocation.watchPosition` instead. For an external API or anything saved in the database, add a server route (see "Adding your server side" below). Never put API keys in client code.
 3. **Draw on the globe** with the hooks, in this order. Prefix every id with your module name (`water-ships`, `land-traffic`):
 
    ```jsx
@@ -130,6 +158,15 @@ Your folder already exists and is registered, so the toggle button works. All yo
 9. Run `npm run lint` and `npm run build` before you push.
 
 If your layer throws, only your section shows an error card ("The Water layer stopped working"); the rest of the app keeps running.
+
+## Adding your server side
+
+1. **Route:** in `server/src/features/<module>/routes.js` (already connected at `/api/<module>`), add e.g. `router.get('/zones', requireLogin, listZones)`.
+2. **Controller:** write `listZones(req, res)` in a `controller.js` next to it. `req.user` is `{ id, name, email, role }`.
+3. **Table:** add a model to `server/prisma/schema.prisma`, prefixed with your module (`WaterZone`). Link it to its owner with a `userId` field and a relation to `User`.
+4. **Migrate:** stop the server, run `npx prisma migrate dev --name add_water_zone` in `server/`, start it again. Commit the new migration folder. Pull before creating a migration, and never edit one that is already merged.
+5. **Client:** call `fetch('/api/water/zones')`. `const { user } = useAuth()` from `shared/auth/authContext` says whether someone is logged in.
+6. **API keys:** put them in `server/.env` (and in Render's environment settings), add the name to `server/.env.example`, read them with `process.env`.
 
 ## History
 
@@ -156,9 +193,12 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Liquid glass restyle:** every card, button and pill now uses the shared glass recipe (see "Design system"), with more padding and spacing throughout. The data grid became separate glass tiles. `.chip-level` became `.chip.chip-level`, because `air.css` loads before `App.css` and the level colour was being overridden by `.chip`. The layer toggle moved to the top centre (the top bar is a three-column grid).
 
+- **Added the backend:** Express + Prisma + MySQL in `server/`, sign up / log in / log out, User and Admin roles, and the aircraft feeds moved behind `/api/air/aircraft`. MySQL replaced the planned PostgreSQL because the team already uses XAMPP.
+
 ## Known gaps
 
-- No backend, auth, database or Socket.IO yet (all planned in `README.md`).
+- No Socket.IO, notification center, profile editing or admin screens yet. `GET /api/admin/users` exists without a page.
+- No limit on repeated login attempts.
 - Water and Land modules are empty starters.
 - The production bundle is ~1.3 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
