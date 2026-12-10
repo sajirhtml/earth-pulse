@@ -1,0 +1,25 @@
+// The database tables. After changing this file, stop the server and run:
+//   npx prisma migrate dev --name describe_your_change
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  password  String // a hash made with bcryptjs, never the password itself
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+}
+
+enum Role {
+  USER
+  ADMIN
+}
