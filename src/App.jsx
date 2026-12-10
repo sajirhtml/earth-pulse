@@ -10,6 +10,7 @@ import {
 import LayerToggle from './shared/layers/LayerToggle'
 import LayerErrorBoundary from './shared/layers/LayerErrorBoundary'
 import { LAYERS } from './shared/layers/registry'
+import AuthButton from './shared/auth/AuthButton'
 import './App.css'
 
 const STORAGE_KEY = 'earth-pulse:layers'
@@ -84,15 +85,18 @@ function App() {
           <h1>Earth Pulse</h1>
         </div>
         <LayerToggle layers={LAYERS} active={activeIds} statuses={statuses} onToggle={toggleLayer} />
-        <div className="feed-status">
-          {notices.map((notice) => (
-            <span key={notice} className="feed-warning" role="status">{notice}</span>
-          ))}
-          {lastUpdated && (
-            <span className="feed-pill">
-              Updated <span className="feed-time">{formatUtc(lastUpdated)}</span>
-            </span>
-          )}
+        <div className="topbar-right">
+          <div className="feed-status">
+            {notices.map((notice) => (
+              <span key={notice} className="feed-warning" role="status">{notice}</span>
+            ))}
+            {lastUpdated && (
+              <span className="feed-pill">
+                Updated <span className="feed-time">{formatUtc(lastUpdated)}</span>
+              </span>
+            )}
+          </div>
+          <AuthButton />
         </div>
       </header>
 
