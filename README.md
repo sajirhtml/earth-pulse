@@ -2,6 +2,7 @@
 
 Live Air, Water and Land tracking platform (CSE471). React + MapLibre on the front, Express + Prisma + MySQL behind it.
 
+- **Building the Water or Land module? Start here:** [docs/water-and-land-guide.md](docs/water-and-land-guide.md)
 - Run it and understand the code: [docs/live-edit-guide.md](docs/live-edit-guide.md)
 - Put it online: [docs/deploy.md](docs/deploy.md)
 - Add your module (layout, routes, tables): [CLAUDE.md](CLAUDE.md)

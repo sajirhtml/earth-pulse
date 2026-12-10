@@ -13,25 +13,27 @@
 
 **Submission Date:**
 
-**Tech Stack:** 
-
 **Tech Stack:**
 
-* **Language:** JavaScript / TypeScript
+* **Language:** JavaScript
 
-* **Framework:** React (Vite) for the client, Node.js with Express and Socket.IO for the server
+* **Framework:** React (Vite) for the client, Node.js with Express for the server
 
-* **Styling:** Tailwind CSS with DaisyUI (responsive, mobile-friendly)
+* **Styling:** Plain CSS with shared design tokens (responsive, mobile-friendly)
 
 * **Mapping:** MapLibre GL JS (globe projection) with Esri imagery tiles for the interactive map
 
-* **Database:** PostgreSQL
+* **Database:** MySQL (XAMPP for local development, TiDB Cloud online)
 
 * **ORM:** Prisma
 
+* **Authentication:** Hashed passwords (bcrypt) and a signed login token (JWT) in an httpOnly cookie
+
+* **Live updates:** The browser asks the server for new data every 5 to 30 seconds; a shared Socket.IO channel is planned
+
 * **Version control:** GitHub with individual commit history per member
 
-* **Deployment:** Vercel (client) and Render or Railway (server, for persistent WebSocket connections)
+* **Deployment:** Render (one web service for both the app and the server) with a TiDB Cloud database
 
 **Common Workflows (built collaboratively, not counted as individual features):**
 

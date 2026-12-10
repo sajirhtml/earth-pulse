@@ -40,7 +40,7 @@ Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and ad
 
 ## Stack
 
-- React 19 + Vite 8, plain JavaScript, plain CSS (no Tailwind yet, even though the doc lists Tailwind + DaisyUI)
+- React 19 + Vite 8, plain JavaScript, plain CSS (no Tailwind)
 - **MapLibre GL JS v5** with the **globe projection**: a 3D Earth when zoomed out, a flat map when zoomed in. This replaced Leaflet.
 - Map tiles: Esri World Imagery (shown in grayscale) + Esri Dark Gray Reference overlay for borders and labels. No API key needed. Attribution is shown bottom-left.
 - Fonts: Geist (UI text) and Geist Mono (numbers), from Google Fonts
@@ -143,6 +143,7 @@ src/
 - It keeps what it last heard in memory, and silence only counts while it was checking. So after the server starts, or after 5 minutes without a successful check, nothing can become active for 20 minutes.
 - Table `AirNotification`, one row per watcher, tied to the watchlist entry (deleted with it, or after 7 days). Routes: `GET /api/air/notifications` and `POST /api/air/notifications/read`, behind `requireLogin`.
 - On the client, `useNotifications` polls every 30 s. `NotificationPopup` shows an unread one from the last 10 minutes over the globe, and `NotificationsCard` lists them all. There's no shared notification center yet; this lives in the Air panel.
+- To show one without waiting for a real aircraft, run `npm run demo:notify` in `server/`. It uses the aircraft saved most recently (or add `-- email` to pick whose).
 - After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### Alert rules (`deriveAlert` in `features/air/aircraft.js`)
@@ -178,6 +179,8 @@ Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` 
 Layout: the globe fills the screen. The top bar (brand on the left, layer toggle centred, notices on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath; below 520px the brand and toggle stack, both centred.
 
 ## Adding your module (Water or Land)
+
+**Start with `docs/water-and-land-guide.md`:** setup, tested starter code, data sources and a plan for each feature. What follows is the short version.
 
 Your folder already exists and is registered, so the toggle button works. All your work goes in `src/features/<your module>/`; you shouldn't need to edit `App.jsx` or anything in `shared/`.
 
