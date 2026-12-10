@@ -37,7 +37,7 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/shared/authController.js` | The functions themselves: sign up, log in, log out. |
 | `src/shared/requireLogin.js` | Turns away anyone who isn't logged in, or isn't an admin. |
 | `src/shared/adminRoutes.js` | The admin's list of users. |
-| `src/features/air/controller.js` | Fetches live aircraft and remembers each answer for 15 seconds. |
+| `src/features/air/controller.js` | Fetches live aircraft (an area, one aircraft, or a search) and remembers each answer for a few seconds. |
 
 **Website** (`src/shared/auth/`)
 

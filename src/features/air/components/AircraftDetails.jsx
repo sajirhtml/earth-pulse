@@ -5,7 +5,7 @@ function sourceNote(source, live) {
   return live ? `Live ADS-B data from ${source}` : `Last data from ${source}. The feed is not answering right now.`
 }
 
-export default function AircraftDetails({ aircraft, source, live }) {
+export default function AircraftDetails({ aircraft, source, live, onFollow }) {
   if (!aircraft) {
     return (
       <article className="card details-card">
@@ -37,6 +37,9 @@ export default function AircraftDetails({ aircraft, source, live }) {
         <div><dt>Last contact</dt><dd>{lastSeen}</dd></div>
         <div><dt>Position</dt><dd>{aircraft.latitude.toFixed(3)}, {aircraft.longitude.toFixed(3)}</dd></div>
       </dl>
+      <button type="button" className="ghost-button follow-button" onClick={() => onFollow(aircraft)}>
+        Follow aircraft
+      </button>
       <p className="card-note">{sourceNote(source, live)}</p>
     </article>
   )

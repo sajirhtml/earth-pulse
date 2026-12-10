@@ -54,10 +54,97 @@
 .gauge-stats dt { margin-top: 4px; color: var(--muted); font-size: 12px; order: 2; }
 .gauge-stats div { display: flex; flex-direction: column-reverse; }
 
+/* Search box. Two classes where we override .glass, which App.css loads after this file. */
+.flight-search.glass {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 8px 0 16px;
+  border-radius: 999px;
+}
+.flight-search.glass:focus-within { border-color: var(--accent); }
+.flight-search svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
+.flight-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0; /* the box's accent border shows focus */
+  background: transparent;
+  color: var(--ink);
+  font: 400 14px var(--sans);
+}
+.flight-search input::placeholder { color: var(--muted); }
+.flight-search input::-webkit-search-cancel-button { display: none; }
+.flight-search-clear {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.flight-search-clear:hover { color: var(--ink); background: rgba(255, 255, 255, .07); }
+
+.search-kinds { margin-top: 14px; }
+.search-list { display: grid; gap: 8px; margin-top: 14px; }
+.search-row {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 14px;
+  border: 1px solid rgba(210, 240, 243, .08);
+  border-radius: var(--radius-tile);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.search-row:hover { border-color: var(--line-strong); background: var(--accent-soft); }
+.search-row svg { width: 22px; height: 22px; fill: var(--accent); }
+.search-row strong { display: block; font: 500 14px var(--mono); }
+.search-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+.search-row-detail { font: 500 12px var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Follow / Stop following: the main action on its card, so it's filled and full width */
+.ghost-button.follow-button { width: 100%; background: var(--accent); color: #06292c; font-weight: 600; }
+.ghost-button.follow-button:hover { background: #86d0d6; color: #06292c; }
+
+/* "Following BBC412" over the globe, centred in the space left of the side panel */
+.follow-banner.glass {
+  position: absolute;
+  z-index: 1;
+  top: 84px;
+  left: calc((100% - var(--panel-width) - 20px) / 2);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 5px 5px 5px 18px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font: 500 13px var(--sans);
+}
+.follow-banner strong { font-family: var(--mono); }
+.follow-banner .ghost-button { min-height: 34px; margin-top: 0; padding: 6px 16px; }
+
+@media (max-width: 900px) {
+  .follow-banner.glass { left: 50%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .alert-plane { transition: none; }
 }
 
 @media (max-width: 520px) {
   .gauge-body { gap: 12px; }
+  /* The top bar stacks into three rows here, so the banner sits below it */
+  .follow-banner.glass { top: 164px; }
 }

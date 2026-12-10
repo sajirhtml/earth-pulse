@@ -7,6 +7,10 @@ import TelemetryHud from './components/TelemetryHud'
 import AlertCard from './components/AlertCard'
 import GaugeCard from './components/GaugeCard'
 import AircraftDetails from './components/AircraftDetails'
+import FlightSearch from './components/FlightSearch'
+import FollowCard from './components/FollowCard'
+import FollowBanner from './components/FollowBanner'
+import useFollow from './useFollow'
 import { DEMO_AIRCRAFT, deriveAlert, fetchAircraft, nearestAircraft, queryCovers, viewQuery } from './aircraft'
 import './air.css'
 
@@ -30,17 +34,21 @@ export default function AirLayer() {
     message: '',
   })
   const { aircraft } = feed
+  const { followed, follow, stopFollowing } = useFollow(map, selectedId, select)
+  const isFollowing = followed != null
 
   // Latest values for use inside async callbacks.
-  const latest = useRef({ selectedId, isFree, aircraft })
+  const latest = useRef({ selectedId, isFree, aircraft, isFollowing })
   useEffect(() => {
-    latest.current = { selectedId, isFree, aircraft }
+    latest.current = { selectedId, isFree, aircraft, isFollowing }
   })
 
   // Auto-select when nothing is selected, or when our selected aircraft has left the view.
+  // Never while following: the followed aircraft stays selected wherever it is.
   const reconcileSelection = useCallback(
     (list, center) => {
-      const { selectedId: current, isFree: free } = latest.current
+      const { selectedId: current, isFree: free, isFollowing: following } = latest.current
+      if (following) return
       const missing = current && !list.some((item) => item.icao24 === current)
       if (free || missing) select(nearestAircraft(list, [center.lng, center.lat])?.icao24 ?? null)
     },
@@ -96,7 +104,10 @@ export default function AirLayer() {
 
     const previous = lastAnswer.current
     const age = previous ? Date.now() - previous.at : Infinity
-    if (age < REFRESH_MS && queryCovers(previous.query, query)) {
+    // Following nudges the map every few seconds, so a view that has only shifted a
+    // little counts as covered then. Otherwise each nudge would refetch the area.
+    const needed = latest.current.isFollowing ? { ...query, radiusNm: query.radiusNm * 0.85 } : query
+    if (age < REFRESH_MS && queryCovers(previous.query, needed)) {
       // Deferred so the state update happens outside the effect body.
       timer = setTimeout(() => {
         setFeed((current) => ({ ...current, viewport }))
@@ -117,8 +128,16 @@ export default function AirLayer() {
   const isLoading = viewport != null && feed.viewport !== viewport
   useReportStatus({ state: isLoading ? 'loading' : feed.state, updatedAt: feed.updatedAt, message: feed.message })
 
-  const selected = useMemo(() => aircraft.find((item) => item.icao24 === selectedId) ?? null, [aircraft, selectedId])
-  const alert = useMemo(() => deriveAlert(aircraft, selected), [aircraft, selected])
+  // The followed aircraft is updated more often than the area, and may be outside it.
+  const shown = useMemo(
+    () =>
+      followed
+        ? [followed.aircraft, ...aircraft.filter((item) => item.icao24 !== followed.icao24)]
+        : aircraft,
+    [aircraft, followed],
+  )
+  const selected = useMemo(() => shown.find((item) => item.icao24 === selectedId) ?? null, [shown, selectedId])
+  const alert = useMemo(() => deriveAlert(shown, selected), [shown, selected])
 
   const showOnGlobe = (target) => {
     select(target.icao24)
@@ -127,15 +146,21 @@ export default function AirLayer() {
 
   return (
     <>
-      <AircraftMap aircraft={aircraft} selected={selected} onSelect={select} />
+      <AircraftMap aircraft={shown} selected={selected} trail={followed?.trail} onSelect={select} />
       {selected && (
         <Hud>
           <TelemetryHud aircraft={selected} />
         </Hud>
       )}
-      <AlertCard alert={alert} count={aircraft.length} onShow={showOnGlobe} />
-      <GaugeCard aircraft={aircraft} />
-      <AircraftDetails aircraft={selected} source={feed.source} live={feed.state === 'live'} />
+      {followed && <FollowBanner callsign={followed.aircraft.callsign} onStop={stopFollowing} />}
+      <FlightSearch aircraft={aircraft} onPick={follow}>
+        {followed && <FollowCard followed={followed} onStop={stopFollowing} />}
+        <AlertCard alert={alert} count={aircraft.length} onShow={showOnGlobe} />
+        <GaugeCard aircraft={aircraft} />
+        {!followed && (
+          <AircraftDetails aircraft={selected} source={feed.source} live={feed.state === 'live'} onFollow={follow} />
+        )}
+      </FlightSearch>
     </>
   )
 }

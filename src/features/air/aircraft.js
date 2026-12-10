@@ -2,6 +2,7 @@ export const DEMO_AIRCRAFT = [
   {
     icao24: 'A1B2C3',
     callsign: 'BBC412',
+    registration: 'S2-AHO',
     description: 'Boeing 737-800',
     longitude: 90.4125,
     latitude: 23.8103,
@@ -16,6 +17,7 @@ export const DEMO_AIRCRAFT = [
   {
     icao24: 'C4D5E6',
     callsign: 'UAE186',
+    registration: 'A6-EGA',
     description: 'Boeing 777-300ER',
     longitude: 88.3639,
     latitude: 22.5726,
@@ -30,6 +32,7 @@ export const DEMO_AIRCRAFT = [
   {
     icao24: 'F7A8B9',
     callsign: 'QTR638',
+    registration: 'A7-BCA',
     description: 'Boeing 787-8',
     longitude: 91.7832,
     latitude: 24.8949,
@@ -44,6 +47,7 @@ export const DEMO_AIRCRAFT = [
   {
     icao24: 'D0E1F2',
     callsign: 'THA322',
+    registration: 'HS-THB',
     description: 'Airbus A350-900',
     longitude: 92.9376,
     latitude: 19.076,
@@ -73,7 +77,7 @@ export function formatAltitude(altitude) {
   return altitude == null ? '—' : `${Math.round(altitude).toLocaleString()} m`
 }
 
-function formatSpeed(speed) {
+export function formatSpeed(speed) {
   return speed == null ? '—' : `${Math.round(speed * 3.6).toLocaleString()} km/h`
 }
 
@@ -109,7 +113,7 @@ function titleCase(text) {
 
 // One aircraft from a readsb-style feed (adsb.fi, adsb.lol). Field reference:
 // https://github.com/wiedehopf/readsb/blob/dev/README-json.md
-function toAircraft(raw) {
+export function toAircraft(raw) {
   const longitude = finite(raw.lon)
   const latitude = finite(raw.lat)
   if (longitude == null || latitude == null) return null
@@ -124,6 +128,7 @@ function toAircraft(raw) {
   return {
     icao24: raw.hex?.replace(/^~/, '').toUpperCase() || 'UNKNOWN',
     callsign: raw.flight?.trim() || raw.r || 'Unknown callsign',
+    registration: raw.r || '',
     description: [type, raw.r].filter(Boolean).join(' · ') || 'Unknown aircraft type',
     longitude,
     latitude,
@@ -188,13 +193,26 @@ export function queryCovers(outer, inner) {
 
 // Our server asks the ADS-B feeds (server/src/features/air/controller.js) and says which
 // one answered. The timeout is longer than the server's two feed timeouts together.
-export async function fetchAircraft({ lat, lon, radiusNm }, signal) {
-  const response = await fetch(`/api/air/aircraft?lat=${lat}&lon=${lon}&radius=${radiusNm}`, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
-  })
+async function fetchFromServer(url, signal) {
+  const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) })
   if (!response.ok) throw new Error(`The server returned ${response.status}`)
   const { source, aircraft } = await response.json()
   return { aircraft: aircraft.map(toAircraft).filter(Boolean), source }
+}
+
+/** Every aircraft in a circle. */
+export function fetchAircraft({ lat, lon, radiusNm }, signal) {
+  return fetchFromServer(`/api/air/aircraft?lat=${lat}&lon=${lon}&radius=${radiusNm}`, signal)
+}
+
+/** Aircraft anywhere in the world matching a complete callsign, ICAO address or registration. */
+export function searchWorldwide(text, signal) {
+  return fetchFromServer(`/api/air/search?q=${encodeURIComponent(text)}`, signal)
+}
+
+/** Where one aircraft is now. The list is empty if it has stopped broadcasting. */
+export function fetchOneAircraft(icao24, signal) {
+  return fetchFromServer(`/api/air/aircraft/${encodeURIComponent(icao24)}`, signal)
 }
 
 // Closest aircraft to a point, by squared degree distance (good enough for picking).
