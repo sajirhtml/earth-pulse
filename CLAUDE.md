@@ -40,7 +40,7 @@ Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and ad
 
 ## Stack
 
-- React 19 + Vite 8, plain JavaScript, plain CSS (no Tailwind yet, even though the doc lists Tailwind + DaisyUI)
+- React 19 + Vite 8, plain JavaScript, plain CSS (no Tailwind)
 - **MapLibre GL JS v5** with the **globe projection**: a 3D Earth when zoomed out, a flat map when zoomed in. This replaced Leaflet.
 - Map tiles: Esri World Imagery (shown in grayscale) + Esri Dark Gray Reference overlay for borders and labels. No API key needed. Attribution is shown bottom-left.
 - Fonts: Geist (UI text) and Geist Mono (numbers), from Google Fonts
@@ -179,6 +179,8 @@ Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` 
 Layout: the globe fills the screen. The top bar (brand on the left, layer toggle centred, notices on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath; below 520px the brand and toggle stack, both centred.
 
 ## Adding your module (Water or Land)
+
+**Start with `docs/water-and-land-guide.md`:** setup, tested starter code, data sources and a plan for each feature. What follows is the short version.
 
 Your folder already exists and is registered, so the toggle button works. All your work goes in `src/features/<your module>/`; you shouldn't need to edit `App.jsx` or anything in `shared/`.
 
