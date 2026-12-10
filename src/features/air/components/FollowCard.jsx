@@ -1,0 +1,41 @@
+import { formatAltitude, formatSpeed, formatVerticalRate } from '../aircraft'
+import { countryOf } from '../countries'
+
+const NOTES = {
+  ok: 'The line shows where this flight has been in the last 10 minutes, since you started following it. Drag the map to stop.',
+  lost: 'No signal from this aircraft right now. Showing where it was last seen.',
+  offline: 'The live feed is not answering. Showing where this aircraft was last seen.',
+  demo: 'This is demo traffic, so it does not move.',
+}
+
+function formatUtc(date) {
+  return date ? `${date.toLocaleTimeString('en-GB', { timeZone: 'UTC' })} UTC` : '—'
+}
+
+export default function FollowCard({ followed, onStop }) {
+  const { aircraft, signal } = followed
+
+  return (
+    <article className="card">
+      <header className="details-header">
+        <div>
+          <h2 className="details-title">{aircraft.callsign}</h2>
+          <p className="details-subtitle">{aircraft.description}</p>
+        </div>
+        <span className="dot-tag" style={{ '--dot-color': signal === 'ok' ? 'var(--accent)' : 'var(--warning)' }}>
+          Following
+        </span>
+      </header>
+      <dl className="data-grid">
+        <div><dt>Altitude</dt><dd>{aircraft.onGround ? 'On ground' : formatAltitude(aircraft.altitude)}</dd></div>
+        <div><dt>Speed</dt><dd>{formatSpeed(aircraft.speed)}</dd></div>
+        <div><dt>Vertical rate</dt><dd>{formatVerticalRate(aircraft.verticalRate)}</dd></div>
+        <div><dt>Country of registration</dt><dd>{countryOf(aircraft.icao24) ?? 'Unknown'}</dd></div>
+        <div><dt>Last update</dt><dd>{formatUtc(aircraft.lastContact)}</dd></div>
+        <div><dt>ICAO address</dt><dd>{aircraft.icao24}</dd></div>
+      </dl>
+      <button type="button" className="ghost-button follow-button" onClick={onStop}>Stop following</button>
+      <p className="card-note" role="status">{NOTES[signal]}</p>
+    </article>
+  )
+}

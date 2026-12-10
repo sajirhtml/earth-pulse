@@ -80,8 +80,10 @@ src/
     │   ├── AirLayer.jsx            # state + fetching + side-panel cards
     │   ├── AircraftMap.jsx         # what Air draws on the globe
     │   ├── aircraft.js             # fetching from our API + ADS-B parsing, formatters, alert rules, geo math
+    │   ├── useFollow.js            # following one aircraft: polling, trail, camera
+    │   ├── search.js, trail.js, countries.js
     │   ├── air.css
-    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud
+    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner
     ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
     └── land/                       # Member 3: empty starter (layer.js + LandLayer.jsx)
 ```
@@ -101,6 +103,13 @@ src/
 3. It auto-selects when nothing is selected, or when its own selection left the view (the aircraft nearest the map centre). It never takes the selection from another layer.
 4. `AircraftMap` draws with the map hooks: the SDF plane icon tinted by altitude band and rotated by heading, a halo for the selected plane, a dashed line about 10 minutes ahead (`projectedTrack`), and a `MapLabel` with callsign and altitude.
 5. While it owns the selection, it fills the HUD (`<Hud><TelemetryHud/></Hud>`).
+
+### Search and follow
+
+- `FlightSearch` matches part of a callsign, ICAO address or registration against the aircraft loaded for the view (`search.js`), and after a typing pause also calls `GET /api/air/search?q=…`, which finds a **complete** code anywhere in the world. The feeds can't do partial matches worldwide.
+- `useFollow` polls `GET /api/air/aircraft/:hex` every 5 s, keeps a 10-minute trail (`trail.js`) and keeps the map centred. Stop, dragging the map, or selecting something else ends it. While following, `AirLayer` never auto-selects another aircraft.
+- The feeds don't give the country of registration; `countries.js` works it out from the ICAO address.
+- Tests: `node --test "src/features/air/*.test.js"` from the project root.
 
 ### Alert rules (`deriveAlert` in `features/air/aircraft.js`)
 
@@ -195,7 +204,11 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Added the backend:** Express + Prisma + MySQL in `server/`, sign up / log in / log out, User and Admin roles, and the aircraft feeds moved behind `/api/air/aircraft`. MySQL replaced the planned PostgreSQL because the team already uses XAMPP.
 
+- **Flight search and follow (Air, Module 2):** search box over the Air cards, a followed-flight card, a banner on the globe and a live trail. Added `/api/air/search` and `/api/air/aircraft/:hex`. See "Search and follow" above.
+
 ## Known gaps
+
+- Partial search only covers the area on screen, and a registration typed without its hyphen is only found there too.
 
 - No Socket.IO, notification center, profile editing or admin screens yet. `GET /api/admin/users` exists without a page.
 - No limit on repeated login attempts.

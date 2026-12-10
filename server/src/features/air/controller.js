@@ -2,23 +2,28 @@
 // The browser can't ask them itself, because they don't allow requests from web pages.
 
 // Tried in order; the first that answers wins. Neither needs a key.
+// area() is every aircraft in a circle. lookup() is one aircraft anywhere in the world,
+// by 'hex' (ICAO address), 'callsign' or 'registration', which must be complete.
 const FEEDS = [
   {
     name: 'adsb.fi',
     timeoutMs: 8000,
-    url: (lat, lon, radius) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${radius}`,
+    area: (lat, lon, radius) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${radius}`,
+    lookup: (kind, value) => `https://opendata.adsb.fi/api/v2/${kind}/${value}`,
   },
   {
     name: 'adsb.lol',
     timeoutMs: 20000,
-    url: (lat, lon, radius) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`,
+    area: (lat, lon, radius) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`,
+    lookup: (kind, value) => `https://api.adsb.lol/v2/${kind === 'registration' ? 'reg' : kind}/${value}`,
   },
 ]
 
-// An answer is reused for 15 seconds, so ten visitors looking at the same area
+// An answer is reused for a while, so ten visitors looking at the same area
 // cause one request to the feed instead of ten.
-const CACHE_MS = 15000
-const cache = new Map() // "lat,lon,radius" -> { at, promise }
+const AREA_CACHE_MS = 15000
+const LOOKUP_CACHE_MS = 4000 // shorter, so a followed aircraft keeps moving
+const cache = new Map() // key -> { expires, promise }
 
 // Two people never look at exactly the same point, so the centre is rounded to the
 // nearest half degree and the circle widened enough to still cover what they asked for.
@@ -31,11 +36,12 @@ function sharedCircle(lat, lon, radius) {
   ]
 }
 
-async function askFeeds(lat, lon, radius) {
+// `urlFor(feed)` says what to ask each feed.
+async function askFeeds(urlFor) {
   let lastError
   for (const feed of FEEDS) {
     try {
-      const response = await fetch(feed.url(lat, lon, radius), { signal: AbortSignal.timeout(feed.timeoutMs) })
+      const response = await fetch(urlFor(feed), { signal: AbortSignal.timeout(feed.timeoutMs) })
       if (!response.ok) throw new Error(`${feed.name} returned ${response.status}`)
       const data = await response.json()
       return { source: feed.name, aircraft: data.aircraft ?? data.ac ?? [] }
@@ -46,21 +52,54 @@ async function askFeeds(lat, lon, radius) {
   throw lastError
 }
 
-function cachedAnswer(lat, lon, radius) {
+// Returns the cached answer for `key`, or calls `ask()` and remembers what it gives.
+function cachedAnswer(key, lifetimeMs, ask) {
   const now = Date.now()
-  for (const [key, entry] of cache) {
-    if (now - entry.at >= CACHE_MS) cache.delete(key)
+  for (const [oldKey, entry] of cache) {
+    if (now >= entry.expires) cache.delete(oldKey)
   }
 
-  const key = `${lat},${lon},${radius}`
   if (!cache.has(key)) {
     // The promise is stored straight away, so visitors who arrive while we're
     // still waiting for the feed share the same request.
-    const promise = askFeeds(lat, lon, radius)
-    cache.set(key, { at: now, promise })
+    const promise = ask()
+    cache.set(key, { expires: now + lifetimeMs, promise })
     promise.catch(() => cache.delete(key)) // don't remember failures
   }
   return cache.get(key).promise
+}
+
+// Sends the feeds' answer to the browser, or 502 if neither feed would give one.
+async function reply(res, answer) {
+  try {
+    res.json(await answer)
+  } catch (error) {
+    console.warn(`Aircraft feeds failed: ${error.message}`)
+    res.status(502).json({ error: 'The aircraft feeds are not answering' })
+  }
+}
+
+const isHexAddress = (text) => /^[0-9A-F]{6}$/.test(text)
+
+const lookUp = (kind, value) =>
+  cachedAnswer(`${kind}:${value}`, LOOKUP_CACHE_MS, () => askFeeds((feed) => feed.lookup(kind, value)))
+
+// Guess what was typed from its shape, so most searches need one request.
+// Registrations usually have a hyphen ("A6-EFW"), but not all ("N12345").
+function likelyKinds(text) {
+  if (text.includes('-')) return ['registration']
+  if (isHexAddress(text)) return ['hex', 'callsign']
+  return ['callsign', 'registration']
+}
+
+// Tries each kind in turn and stops at the first that finds something.
+async function searchFeeds(text) {
+  let answer
+  for (const kind of likelyKinds(text)) {
+    answer = await lookUp(kind, text)
+    if (answer.aircraft.length) break
+  }
+  return answer
 }
 
 // A value from the URL as a number between min and max, or null if it isn't one.
@@ -78,10 +117,23 @@ export async function getAircraft(req, res) {
     return res.status(400).json({ error: 'Send lat, lon and a radius from 1 to 250' })
   }
 
-  try {
-    res.json(await cachedAnswer(...sharedCircle(lat, lon, radius)))
-  } catch (error) {
-    console.warn(`Aircraft feeds failed: ${error.message}`)
-    res.status(502).json({ error: 'The aircraft feeds are not answering' })
+  const circle = sharedCircle(lat, lon, radius)
+  await reply(res, cachedAnswer(`area:${circle}`, AREA_CACHE_MS, () => askFeeds((feed) => feed.area(...circle))))
+}
+
+// GET /api/air/search?q=… : one aircraft by callsign, ICAO address or registration.
+export async function searchAircraft(req, res) {
+  const text = typeof req.query.q === 'string' ? req.query.q.replace(/\s/g, '').toUpperCase() : ''
+  // Only letters, digits and hyphens, because this goes into the feed's URL.
+  if (!/^[A-Z0-9-]{2,10}$/.test(text)) {
+    return res.status(400).json({ error: 'Search for a callsign, ICAO address or registration' })
   }
+  await reply(res, searchFeeds(text))
+}
+
+// GET /api/air/aircraft/:hex : where one aircraft is now, for following it.
+export async function getOneAircraft(req, res) {
+  const hex = req.params.hex.toUpperCase()
+  if (!isHexAddress(hex)) return res.status(400).json({ error: 'An ICAO address is six hex characters' })
+  await reply(res, lookUp('hex', hex))
 }

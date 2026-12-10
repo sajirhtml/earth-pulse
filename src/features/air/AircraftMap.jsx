@@ -11,6 +11,24 @@ const TRACK_LAYER = {
   paint: { 'line-color': '#6fc2c9', 'line-width': 1.6, 'line-opacity': 0.85, 'line-dasharray': [2, 2.5] },
 }
 
+// Where the followed aircraft has been: a solid line with a dot at each reported position.
+const TRAIL_LAYER = {
+  id: 'air-trail',
+  type: 'line',
+  source: 'air-trail',
+  filter: ['==', ['geometry-type'], 'LineString'],
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
+  paint: { 'line-color': '#6fc2c9', 'line-width': 3 },
+}
+
+const TRAIL_POINTS_LAYER = {
+  id: 'air-trail-points',
+  type: 'circle',
+  source: 'air-trail',
+  filter: ['==', ['geometry-type'], 'Point'],
+  paint: { 'circle-radius': 3, 'circle-color': '#cfe3e4' },
+}
+
 const HALO_LAYER = {
   id: 'air-halo',
   type: 'circle',
@@ -48,8 +66,24 @@ const PLANES_LAYER = {
 
 const createPlaneIcon = () => sdfIcon(PLANE_PATH)
 
-/** Draws aircraft, the selected aircraft's halo, label and projected heading line on the globe. */
-export default function AircraftMap({ aircraft, selected, onSelect }) {
+function trailFeatures(trail) {
+  const positions = trail.map((point) => point.position)
+  const features = positions.slice(0, -1).map((coordinates) => ({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates },
+    properties: {},
+  }))
+  if (positions.length > 1) {
+    features.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: positions }, properties: {} })
+  }
+  return { type: 'FeatureCollection', features }
+}
+
+/**
+ * Draws aircraft, the selected aircraft's halo and label, and a line for it: the trail
+ * behind it while it's followed, otherwise the projected heading ahead of it.
+ */
+export default function AircraftMap({ aircraft, selected, trail, onSelect }) {
   const selectedId = selected?.icao24
 
   const planes = useMemo(
@@ -71,16 +105,21 @@ export default function AircraftMap({ aircraft, selected, onSelect }) {
 
   const track = useMemo(
     () =>
-      selected && !selected.onGround && selected.speed
+      !trail && selected && !selected.onGround && selected.speed
         ? { type: 'Feature', geometry: { type: 'LineString', coordinates: projectedTrack(selected) }, properties: {} }
         : EMPTY_COLLECTION,
-    [selected],
+    [selected, trail],
   )
+
+  const path = useMemo(() => (trail ? trailFeatures(trail) : EMPTY_COLLECTION), [trail])
 
   useMapImage('air-plane', createPlaneIcon)
   useGeoJsonSource('air-track', track)
+  useGeoJsonSource('air-trail', path)
   useGeoJsonSource('air-aircraft', planes)
   useMapLayer(TRACK_LAYER)
+  useMapLayer(TRAIL_LAYER)
+  useMapLayer(TRAIL_POINTS_LAYER)
   useMapLayer(HALO_LAYER)
   useMapLayer(PLANES_LAYER)
   useMapClick('air-planes', (feature) => onSelect(feature.properties.icao24))

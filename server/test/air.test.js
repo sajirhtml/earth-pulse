@@ -55,6 +55,88 @@ test('502 when both feeds fail, and the failure is not cached', async () => {
   assert.equal(calls.length, 4)
 })
 
+const search = (q) => request(server.url, 'GET', `/api/air/search?q=${encodeURIComponent(q)}`)
+const found = () => answer({ ac: [{ hex: '896615' }] })
+const nothing = () => answer({ ac: [] })
+
+test('search looks a callsign up worldwide, ignoring spaces and capitals', async () => {
+  upstream = found
+  const res = await search(' uae 9825 ')
+  assert.deepEqual(res.body, { source: 'adsb.fi', aircraft: [{ hex: '896615' }] })
+  assert.deepEqual(calls, ['https://opendata.adsb.fi/api/v2/callsign/UAE9825'])
+})
+
+test('search treats text with a hyphen as a registration', async () => {
+  upstream = found
+  await search('a6-efw')
+  assert.deepEqual(calls, ['https://opendata.adsb.fi/api/v2/registration/A6-EFW'])
+})
+
+test('six hex characters are tried as an ICAO address, then as a callsign', async () => {
+  upstream = (url) => (url.includes('/callsign/') ? found() : nothing())
+  const res = await search('abc123')
+  assert.equal(res.body.aircraft.length, 1)
+  assert.deepEqual(calls, [
+    'https://opendata.adsb.fi/api/v2/hex/ABC123',
+    'https://opendata.adsb.fi/api/v2/callsign/ABC123',
+  ])
+})
+
+test('other text is tried as a callsign, then as a registration', async () => {
+  upstream = nothing
+  const res = await search('N12345')
+  assert.equal(res.status, 200)
+  assert.deepEqual(res.body.aircraft, [])
+  assert.deepEqual(calls, [
+    'https://opendata.adsb.fi/api/v2/callsign/N12345',
+    'https://opendata.adsb.fi/api/v2/registration/N12345',
+  ])
+})
+
+test('search falls back to adsb.lol, which spells the registration path differently', async () => {
+  upstream = (url) => url.includes('adsb.fi')
+    ? Promise.resolve(new Response('busy', { status: 429 }))
+    : found()
+  const res = await search('G-JZHO')
+  assert.equal(res.body.source, 'adsb.lol')
+  assert.equal(calls[1], 'https://api.adsb.lol/v2/reg/G-JZHO')
+})
+
+test('the same search twice asks the feed once', async () => {
+  upstream = found
+  await search('QTR638')
+  await search('qtr638')
+  assert.equal(calls.length, 1)
+})
+
+test('search text that is not a callsign, address or registration gets 400', async () => {
+  for (const q of ['', 'A', 'ABCDEFGHIJK', '../hex/abc', 'AB%', 'BB?x=1']) {
+    assert.equal((await search(q)).status, 400, q)
+  }
+  assert.equal((await request(server.url, 'GET', '/api/air/search')).status, 400)
+  assert.equal(calls.length, 0)
+})
+
+test('one aircraft can be asked for by its ICAO address, for following it', async () => {
+  upstream = found
+  const res = await request(server.url, 'GET', '/api/air/aircraft/4070e3')
+  assert.deepEqual(res.body, { source: 'adsb.fi', aircraft: [{ hex: '896615' }] })
+  assert.deepEqual(calls, ['https://opendata.adsb.fi/api/v2/hex/4070E3'])
+})
+
+test('an ICAO address must be six hex characters', async () => {
+  for (const hex of ['abc', 'zzzzzz', '1234567']) {
+    assert.equal((await request(server.url, 'GET', `/api/air/aircraft/${hex}`)).status, 400, hex)
+  }
+  assert.equal(calls.length, 0)
+})
+
+test('502 when no feed can answer a search', async () => {
+  upstream = () => Promise.reject(new Error('offline'))
+  assert.equal((await search('BAW117')).status, 502)
+  assert.equal((await request(server.url, 'GET', '/api/air/aircraft/AAAAAA')).status, 502)
+})
+
 test('bad input gets 400 and never reaches the feeds', async () => {
   for (const query of ['', 'lat=abc&lon=1&radius=5', 'lat=&lon=0&radius=5', 'lat=91&lon=0&radius=5',
     'lat=0&lon=181&radius=5', 'lat=0&lon=0&radius=0', 'lat=0&lon=0&radius=251']) {
