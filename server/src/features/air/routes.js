@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { requireLogin } from '../../shared/requireLogin.js'
 import { getAircraft, getOneAircraft, searchAircraft } from './controller.js'
 import { listNotifications, markNotificationsRead } from './notificationsController.js'
+import { addSearch, clearSearches, deleteSearch, listSearches } from './searchesController.js'
 import { addRegion, deleteRegion, listRegions, regionTraffic } from './regionsController.js'
 import {
   addToWatchlist,
@@ -18,6 +19,11 @@ const router = Router()
 router.get('/aircraft', getAircraft)
 router.get('/aircraft/:hex', getOneAircraft)
 router.get('/search', searchAircraft)
+
+router.get('/searches', requireLogin, listSearches)
+router.post('/searches', requireLogin, addSearch)
+router.delete('/searches', requireLogin, clearSearches)
+router.delete('/searches/:id', requireLogin, deleteSearch)
 
 router.get('/watchlist', requireLogin, listWatchlist)
 router.post('/watchlist', requireLogin, addToWatchlist)

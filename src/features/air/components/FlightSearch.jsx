@@ -1,21 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useMap } from '../../../shared/map/mapContext'
 import { PLANE_PATH, formatAltitude, searchWorldwide } from '../aircraft'
-import { addRecent, combineResults, matchAircraft, normalise } from '../search'
+import { combineResults, matchAircraft, normalise } from '../search'
+import { useRecentSearches } from '../useRecentSearches'
 
-const RECENT_KEY = 'earth-pulse:air-recent'
 const MAX_ROWS = 50
 const TYPING_PAUSE_MS = 600 // one lookup when typing stops, not one per key
-
-function loadRecent() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(RECENT_KEY))
-    if (Array.isArray(saved)) return saved
-  } catch {
-    // ignore unreadable saved state
-  }
-  return []
-}
 
 // Asks the server for a flight anywhere in the world. Only finds complete codes.
 function useWorldwideSearch(text) {
@@ -71,7 +61,7 @@ export default function FlightSearch({ aircraft, onPick, children }) {
   const map = useMap()
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
-  const [recent, setRecent] = useState(loadRecent)
+  const { recent, add: addRecent, clear: clearRecent } = useRecentSearches()
   const worldwide = useWorldwideSearch(open ? text : '')
 
   // Clicking the globe closes the search.
@@ -86,9 +76,7 @@ export default function FlightSearch({ aircraft, onPick, children }) {
   const results = typed ? combineResults(worldwide.aircraft, matchAircraft(aircraft, text)) : []
 
   const pick = (item) => {
-    const next = addRecent(recent, item)
-    setRecent(next)
-    localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+    addRecent(item)
     setText(item.callsign)
     setOpen(false)
     onPick(item)
@@ -157,6 +145,7 @@ export default function FlightSearch({ aircraft, onPick, children }) {
                   <Row key={item.icao24} item={item} onClick={() => setText(item.icao24)} />
                 ))}
               </ul>
+              <button type="button" className="ghost-button" onClick={clearRecent}>Clear recent searches</button>
             </>
           )}
         </article>
