@@ -4,6 +4,7 @@ import { prisma } from '../../db.js'
 import { askFeeds } from './controller.js'
 import { announceActive, deleteOldNotifications } from './notifier.js'
 import { sampleTraffic } from './sampler.js'
+import { deleteOldSnapshots } from './snapshots.js'
 
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 const RECORD_MS = 60 * 1000
@@ -43,11 +44,13 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * Does one round: saves current positions, notifies about aircraft that have become
- * active (notifier.js), and deletes anything older than a week.
+ * active (notifier.js), and deletes anything older than a week (saved areas: a day).
  */
 export async function recordPositions() {
   await prisma.airPosition.deleteMany({ where: { at: { lt: new Date(Date.now() - KEEP_MS) } } })
   await deleteOldNotifications()
+  // On its own: a problem here must not stop positions being recorded.
+  await deleteOldSnapshots().catch((error) => console.warn(`Could not delete old snapshots: ${error.message}`))
 
   const watched = await prisma.airWatchlist.findMany({ distinct: ['icao24'], select: { icao24: true } })
   const addresses = watched.map((entry) => entry.icao24)

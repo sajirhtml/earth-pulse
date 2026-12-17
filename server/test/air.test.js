@@ -1,6 +1,7 @@
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { startServer, request } from './helpers.js'
+import { prisma } from '../src/db.js'
 
 const realFetch = globalThis.fetch
 let calls
@@ -13,9 +14,18 @@ globalThis.fetch = (url, options) => {
 }
 const answer = (body) => Promise.resolve(new Response(JSON.stringify(body)))
 
+// Live answers are saved as snapshots (snapshots.js). Remove the ones these fake answers
+// make, so they never stand in for real aircraft on the developer's own map.
+const startedAt = new Date()
+const removeTestSnapshots = () => prisma.airSnapshot.deleteMany({ where: { fetchedAt: { gte: startedAt } } })
+
 let server
 before(async () => { server = await startServer() })
-after(() => { globalThis.fetch = realFetch; return server.close() })
+after(async () => {
+  globalThis.fetch = realFetch
+  await removeTestSnapshots()
+  return server.close()
+})
 beforeEach(() => { calls = []; upstream = () => answer({ aircraft: [{ hex: 'abc' }] }) })
 
 const get = (query) => request(server.url, 'GET', `/api/air/aircraft?${query}`)
@@ -48,7 +58,8 @@ test('falls back to adsb.lol', async () => {
   assert.deepEqual(res.body, { source: 'adsb.lol', aircraft: [{ hex: 'def' }] })
 })
 
-test('502 when both feeds fail, and the failure is not cached', async () => {
+test('502 when both feeds fail and nothing is saved, and the failure is not cached', async () => {
+  await prisma.airSnapshot.deleteMany({ where: { latitude: 20, longitude: 20 } })
   upstream = () => Promise.reject(new Error('offline'))
   assert.equal((await get('lat=20&lon=20&radius=100')).status, 502)
   assert.equal((await get('lat=20&lon=20&radius=100')).status, 502)

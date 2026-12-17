@@ -21,7 +21,15 @@ import useNotifications from './useNotifications'
 import useWatchlist from './useWatchlist'
 import { popupFor } from './notifications'
 import { addMissing, entryTitle } from './watchlist'
-import { DEMO_AIRCRAFT, deriveAlert, fetchAircraft, nearestAircraft, queryCovers, viewQuery } from './aircraft'
+import {
+  DEMO_AIRCRAFT,
+  deriveAlert,
+  fetchAircraft,
+  nearestAircraft,
+  queryCovers,
+  savedPositionsMessage,
+  viewQuery,
+} from './aircraft'
 import './air.css'
 
 const REFRESH_MS = 15000
@@ -101,8 +109,16 @@ export default function AirLayer() {
       lastRequestAt.current = Date.now()
       controller = new AbortController()
       fetchAircraft(query, controller.signal)
-        .then(({ aircraft: list, source }) => {
+        .then(({ aircraft: list, source, stale, fetchedAt }) => {
           if (!active) return
+          if (stale) {
+            // The feeds are down and the server sent the positions it saved last: real
+            // aircraft, but old. Shown as not live, and not reused, so the next refresh tries again.
+            setFeed({ viewport, aircraft: list, source, state: 'demo', updatedAt: fetchedAt, message: savedPositionsMessage(fetchedAt) })
+            reconcileSelection(list, viewport.center)
+            schedule(REFRESH_MS)
+            return
+          }
           lastAnswer.current = { query, at: Date.now() }
           setFeed({ viewport, aircraft: list, source, state: 'live', updatedAt: new Date(), message: '' })
           reconcileSelection(list, viewport.center)

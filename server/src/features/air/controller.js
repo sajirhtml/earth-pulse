@@ -1,5 +1,6 @@
 // Live aircraft: asks the free ADS-B feeds and passes the answer to the browser.
 // The browser can't ask them itself, because they don't allow requests from web pages.
+import { savedSnapshot, saveSnapshot } from './snapshots.js'
 
 // Tried in order; the first that answers wins. Neither needs a key.
 // area() is every aircraft in a circle. lookup() is one aircraft anywhere in the world,
@@ -79,9 +80,14 @@ export async function reply(res, answer) {
   }
 }
 
-// Every aircraft in a circle made by sharedCircle.
+// Every aircraft in a circle made by sharedCircle. Each fresh answer is also saved in the
+// database (snapshots.js), so it can stand in when the feeds are down.
 export const areaAircraft = (circle) =>
-  cachedAnswer(`area:${circle}`, AREA_CACHE_MS, () => askFeeds((feed) => feed.area(...circle)))
+  cachedAnswer(`area:${circle}`, AREA_CACHE_MS, async () => {
+    const answer = await askFeeds((feed) => feed.area(...circle))
+    saveSnapshot(circle, answer) // not awaited: a slow database must not delay live aircraft
+    return answer
+  })
 
 const isHexAddress = (text) => /^[0-9A-F]{6}$/.test(text)
 
@@ -121,7 +127,16 @@ export async function getAircraft(req, res) {
     return res.status(400).json({ error: 'Send lat, lon and a radius from 1 to 250' })
   }
 
-  await reply(res, areaAircraft(sharedCircle(lat, lon, radius)))
+  const circle = sharedCircle(lat, lon, radius)
+  try {
+    res.json(await areaAircraft(circle))
+  } catch (error) {
+    // Both feeds failed: send the last answer saved for this area, if there is one.
+    console.warn(`Aircraft feeds failed: ${error.message}`)
+    const saved = await savedSnapshot(circle).catch(() => null)
+    if (saved) return res.json(saved)
+    res.status(502).json({ error: 'The aircraft feeds are not answering' })
+  }
 }
 
 // GET /api/air/search?q=… : one aircraft by callsign, ICAO address or registration.

@@ -38,6 +38,7 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/shared/requireLogin.js` | Turns away anyone who isn't logged in, or isn't an admin. |
 | `src/shared/adminRoutes.js` | The admin's list of users. |
 | `src/features/air/controller.js` | Fetches live aircraft (an area, one aircraft, or a search) and remembers each answer for a few seconds. |
+| `src/features/air/snapshots.js` | Saves the last feed answer for each area in `AirSnapshot`, and finds one to send when both feeds are down. |
 | `src/features/air/recorder.js` | Once a minute, saves where watched aircraft are, for replaying later. |
 | `src/features/air/sampler.js` | Every five minutes, counts the planes flying in each saved area, for the charts. |
 | `src/features/air/regionsController.js` | A user's saved areas: list, add, delete, and their traffic counts. |

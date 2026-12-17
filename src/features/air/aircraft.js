@@ -194,11 +194,25 @@ export function queryCovers(outer, inner) {
 
 // Our server asks the ADS-B feeds (server/src/features/air/controller.js) and says which
 // one answered. The timeout is longer than the server's two feed timeouts together.
+// When both feeds are down, an area answer may be the last one the server saved instead
+// (server/src/features/air/snapshots.js): then stale is true and fetchedAt says when it was live.
 async function fetchFromServer(url, signal) {
   const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) })
   if (!response.ok) throw new Error(`The server returned ${response.status}`)
-  const { source, aircraft } = await response.json()
-  return { aircraft: aircraft.map(toAircraft).filter(Boolean), source }
+  const { source, aircraft, stale, fetchedAt } = await response.json()
+  return {
+    aircraft: aircraft.map(toAircraft).filter(Boolean),
+    source,
+    stale: stale === true,
+    fetchedAt: fetchedAt ? new Date(fetchedAt) : null,
+  }
+}
+
+/** The top-bar notice when the map shows positions the server saved, because the feeds are down. */
+export function savedPositionsMessage(fetchedAt, now = Date.now()) {
+  const minutes = Math.floor((now - fetchedAt.getTime()) / 60000)
+  const age = minutes < 1 ? 'less than a minute' : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`
+  return `Live air feed unavailable, showing positions from ${age} ago`
 }
 
 /** Every aircraft in a circle. */

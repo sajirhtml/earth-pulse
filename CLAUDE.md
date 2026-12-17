@@ -36,7 +36,7 @@ npm run build
 
 In development, Vite sends everything under `/api` to the Express server (`vite.config.js`). When deployed, Express serves the built app and the API from one address; see `docs/deploy.md`.
 
-Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and adsb.lol second (free, no key) and reuses each answer for 15 s. If both fail, or the server is off, the app keeps the last aircraft (4 demo aircraft at first) and shows "Live air feed unavailable" in the top bar.
+Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and adsb.lol second (free, no key) and reuses each answer for 15 s. Each answer is also saved in the `AirSnapshot` table; if both feeds fail, the server sends the saved planes for that area instead (see "Saved snapshots"). If there are none, or the server is off, the app keeps the last aircraft (4 demo aircraft at first) and shows "Live air feed unavailable" in the top bar.
 
 ## Stack
 
@@ -108,6 +108,15 @@ src/
 3. It auto-selects when nothing is selected, or when its own selection left the view (the aircraft nearest the map centre). It never takes the selection from another layer.
 4. `AircraftMap` draws with the map hooks: the SDF plane icon tinted by altitude band and rotated by heading, a halo for the selected plane, a dashed line about 10 minutes ahead (`projectedTrack`), and a `MapLabel` with callsign and altitude.
 5. While it owns the selection, it fills the HUD (`<Hud><TelemetryHud/></Hud>`).
+
+### Saved snapshots (the live map's database part)
+
+- Table `AirSnapshot`: one row per area (the rounded circle from `sharedCircle`), holding the last answer the feeds gave: which feed, the aircraft as JSON (trimmed to the fields `toAircraft` reads, about 230 bytes a plane, to stay under MariaDB's 1 MB query limit) and `fetchedAt`. Each fresh answer overwrites its area's row (`server/src/features/air/snapshots.js`).
+- When both feeds fail, `getAircraft` sends the snapshot under a day old whose centre is closest to the view's centre, if that centre is inside the view's circle, with `stale: true` and `fetchedAt`. Each plane's `seen` is aged by the snapshot's age, so "last contact" stays true. No match means 502, as before.
+- The app shows those planes with an amber dot and "Live air feed unavailable, showing positions from 6 min ago" (`savedPositionsMessage`), and tries the feeds again on the next refresh.
+- The recorder's once-a-minute round deletes snapshots older than a day. They also survive a server restart, which the 15 s memory cache doesn't.
+- To show it: look at an area with the normal server, stop it, run `npm run demo:feeds-down` in `server/` (the server with adsb.fi and adsb.lol switched off) and reload the page. The saved rows can be seen in phpMyAdmin, table `AirSnapshot`.
+- After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### Search and follow
 
@@ -250,6 +259,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 - **Air traffic charts (Air, Module 3):** users save areas, and a chart shows how many planes were flying there over time, by altitude. Added the `AirRegion` and `AirTrafficSample` tables. See "Air traffic charts" above.
 
 - **Watchlist notifications (Air, Module 3):** a pop-up and a list when a watched aircraft becomes active. Added the `AirNotification` table. See "Notifications" above.
+
+- **Saved snapshots (Air, Module 1):** the live map saves each feed answer in the `AirSnapshot` table and shows those real planes, with their age, when both feeds are down. See "Saved snapshots" above.
 
 ## Known gaps
 
