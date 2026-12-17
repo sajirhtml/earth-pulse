@@ -95,7 +95,7 @@ src/
 
 ### How the shell works
 
-- `App.jsx` keeps the shared state: which layers are on (saved in `localStorage`), the one selected item across all layers (`{ layer, id }`), each layer's feed status, the map and the viewport.
+- `App.jsx` keeps the shared state: which layers are on (any combination; not remembered between visits, so the app always opens with the `defaultOn` layers), the one selected item across all layers (`{ layer, id }`), each layer's feed status, the map and the viewport.
 - For each layer that's switched on, it renders `<layer.Component />` inside that layer's own section of the side panel. **Whatever your component returns appears in the side panel.**
 - Turning a layer off unmounts its component. Everything it added with the map hooks is removed automatically, and if it owned the selection, the selection is cleared.
 - `GlobeMap` hands the map over only after it has loaded, so layers can add sources straight away. It reports `{ bounds, center }` 350ms after each move, which layers read with `useViewport()`.
@@ -261,6 +261,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 - **Watchlist notifications (Air, Module 3):** a pop-up and a list when a watched aircraft becomes active. Added the `AirNotification` table. See "Notifications" above.
 
 - **Saved snapshots (Air, Module 1):** the live map saves each feed answer in the `AirSnapshot` table and shows those real planes, with their age, when both feeds are down. See "Saved snapshots" above.
+
+- **Layer choices no longer remembered:** `App.jsx` stopped saving which layers are on in `localStorage`; every visit opens with the `defaultOn` layers. Layers can still be on together.
 
 ## Known gaps
 

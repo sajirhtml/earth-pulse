@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import GlobeMap from './shared/map/GlobeMap'
 import { MapContext, ViewportContext } from './shared/map/mapContext'
 import {
@@ -13,15 +13,8 @@ import { LAYERS } from './shared/layers/registry'
 import AuthButton from './shared/auth/AuthButton'
 import './App.css'
 
-const STORAGE_KEY = 'earth-pulse:layers'
-
-function loadActiveLayers() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
-    if (Array.isArray(saved)) return LAYERS.filter((layer) => saved.includes(layer.id)).map((layer) => layer.id)
-  } catch {
-    // ignore unreadable saved state
-  }
+// The app always opens on the default layers; the choice isn't remembered between visits.
+function defaultLayers() {
   return LAYERS.filter((layer) => layer.defaultOn).map((layer) => layer.id)
 }
 
@@ -34,14 +27,10 @@ const sameStatus = (a, b) => a?.state === b?.state && a?.updatedAt === b?.update
 function App() {
   const [map, setMap] = useState(null)
   const [viewport, setViewport] = useState(null)
-  const [activeIds, setActiveIds] = useState(loadActiveLayers)
+  const [activeIds, setActiveIds] = useState(defaultLayers)
   const [selection, setSelection] = useState(null)
   const [statuses, setStatuses] = useState({})
   const [hudSlot, setHudSlot] = useState(null)
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(activeIds))
-  }, [activeIds])
 
   const setStatus = useCallback((layerId, status) => {
     setStatuses((previous) => {
