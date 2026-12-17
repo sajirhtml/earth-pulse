@@ -25,3 +25,12 @@ dist-ssr
 
 # Secrets (server/.env)
 .env
+
+# Postman's workspace folders (it creates them when it opens this project)
+postman/
+.postman/
+
+# Course documents are submitted separately, never committed
+*.pdf
+*.doc
+*.docx
