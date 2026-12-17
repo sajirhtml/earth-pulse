@@ -1,7 +1,7 @@
 // Air module (Member 1). These URLs start with /api/air.
 import { Router } from 'express'
 import { requireLogin } from '../../shared/requireLogin.js'
-import { getAircraft, getOneAircraft, searchAircraft } from './controller.js'
+import { getAircraft, getOneAircraft, getSnapshot, searchAircraft } from './controller.js'
 import { listNotifications, markNotificationsRead } from './notificationsController.js'
 import { addSearch, clearSearches, deleteSearch, listSearches } from './searchesController.js'
 import { addRegion, deleteRegion, listRegions, regionTraffic } from './regionsController.js'
@@ -18,6 +18,7 @@ const router = Router()
 
 router.get('/aircraft', getAircraft)
 router.get('/aircraft/:hex', getOneAircraft)
+router.get('/snapshot', getSnapshot)
 router.get('/search', searchAircraft)
 
 router.get('/searches', requireLogin, listSearches)
