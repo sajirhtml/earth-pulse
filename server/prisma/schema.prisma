@@ -18,8 +18,9 @@ model User {
   role      Role     @default(USER)
   createdAt DateTime @default(now())
 
-  airWatchlist AirWatchlist[]
-  airRegions   AirRegion[]
+  airWatchlist      AirWatchlist[]
+  airRegions        AirRegion[]
+  airRecentSearches AirRecentSearch[]
 }
 
 enum Role {
@@ -43,6 +44,21 @@ model AirWatchlist {
   notifications AirNotification[]
 
   @@unique([userId, icao24]) // each person saves an aircraft once
+}
+
+// Air: the flights a user picked from the search box, newest first. Shown as "Recent searches".
+// One row per user and aircraft: picking it again only moves it to the front.
+model AirRecentSearch {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade) // deleted with the account
+  icao24       String   @db.VarChar(6)
+  callsign     String   @default("") @db.VarChar(10)
+  registration String   @default("") @db.VarChar(12)
+  searchedAt   DateTime @default(now())
+
+  @@unique([userId, icao24])
+  @@index([userId, searchedAt])
 }
 
 // Air: where watched aircraft have been, recorded once a minute and kept for a week.

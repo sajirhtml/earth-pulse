@@ -124,6 +124,7 @@ src/
 - `useFollow` polls `GET /api/air/aircraft/:hex` every 5 s, keeps a 10-minute trail (`trail.js`) and keeps the map centred. Stop, dragging the map, or selecting something else ends it. While following, `AirLayer` never auto-selects another aircraft.
 - The feeds don't give the country of registration; `countries.js` works it out from the ICAO address.
 - Tests: `node --test "src/features/air/*.test.js"` from the project root.
+- Recent searches: logged in, the flights picked from the search box are kept in `AirRecentSearch` (newest 3 per user) through `GET/POST/DELETE /api/air/searches` and `DELETE /api/air/searches/:id`, all behind `requireLogin` (`server/src/features/air/searchesController.js`). Logged out, `useRecentSearches` keeps them in `localStorage`. After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### Watchlist
 
