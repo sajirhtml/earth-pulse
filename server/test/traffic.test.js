@@ -25,6 +25,10 @@ const send = (method, path, body, cookie) => request(server.url, method, `/api/a
 const signUp = async (email) =>
   (await request(server.url, 'POST', '/api/auth/signup', { name: 'Test', email, password: 'password123' })).cookie
 const clean = () => prisma.airRegion.deleteMany({ where: { user: { is: { email: { endsWith: '@test.local' } } } } })
+// Counting asks for each area's aircraft, and those answers are saved as snapshots
+// (snapshots.js). Remove the fake ones, so they never stand in for real aircraft.
+const startedAt = new Date()
+const removeTestSnapshots = () => prisma.airSnapshot.deleteMany({ where: { fetchedAt: { gte: startedAt } } })
 
 before(async () => {
   server = await startServer()
@@ -34,6 +38,7 @@ before(async () => {
 after(async () => {
   globalThis.fetch = realFetch
   await clean()
+  await removeTestSnapshots()
   await server.close()
 })
 beforeEach(async () => {

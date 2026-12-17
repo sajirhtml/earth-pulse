@@ -93,6 +93,22 @@ model AirTrafficSample {
   @@index([at]) // for deleting old rows
 }
 
+// Air: the last answer the aircraft feeds gave for an area (a circle made by sharedCircle in
+// features/air/controller.js). When both feeds are down, or the server has just restarted,
+// the map gets these recent real positions instead of nothing. Kept for a day.
+model AirSnapshot {
+  id        Int      @id @default(autoincrement())
+  latitude  Float // centre of the circle, on a half-degree grid
+  longitude Float
+  radius    Int // nautical miles
+  source    String   @db.VarChar(20) // which feed answered
+  aircraft  Json // the feed's aircraft, trimmed to the fields the app reads
+  fetchedAt DateTime
+
+  @@unique([latitude, longitude, radius]) // one row per area, overwritten by each new answer
+  @@index([fetchedAt]) // for deleting old rows
+}
+
 // Air: "your aircraft is active". Deleted with the watchlist entry, and after a week.
 model AirNotification {
   id       Int          @id @default(autoincrement())
