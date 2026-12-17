@@ -119,15 +119,20 @@ function numberBetween(value, min, max) {
   return number >= min && number <= max ? number : null
 }
 
-export async function getAircraft(req, res) {
-  const lat = numberBetween(req.query.lat, -90, 90)
-  const lon = numberBetween(req.query.lon, -180, 180)
-  const radius = numberBetween(req.query.radius, 1, 250) // nautical miles; the feeds' limit
-  if (lat === null || lon === null || radius === null) {
-    return res.status(400).json({ error: 'Send lat, lon and a radius from 1 to 250' })
-  }
+// The circle (see sharedCircle) for the lat, lon and radius in the URL, or null if one is missing or out of range.
+function circleFromQuery(query) {
+  const lat = numberBetween(query.lat, -90, 90)
+  const lon = numberBetween(query.lon, -180, 180)
+  const radius = numberBetween(query.radius, 1, 250) // nautical miles; the feeds' limit
+  return lat === null || lon === null || radius === null ? null : sharedCircle(lat, lon, radius)
+}
 
-  const circle = sharedCircle(lat, lon, radius)
+const NEED_AREA = 'Send lat, lon and a radius from 1 to 250'
+
+export async function getAircraft(req, res) {
+  const circle = circleFromQuery(req.query)
+  if (!circle) return res.status(400).json({ error: NEED_AREA })
+
   try {
     res.json(await areaAircraft(circle))
   } catch (error) {
@@ -137,6 +142,17 @@ export async function getAircraft(req, res) {
     if (saved) return res.json(saved)
     res.status(502).json({ error: 'The aircraft feeds are not answering' })
   }
+}
+
+// GET /api/air/snapshot?lat&lon&radius : the last positions saved for an area (see snapshots.js),
+// without asking the feeds. 404 if nothing under a day old is saved for it.
+export async function getSnapshot(req, res) {
+  const circle = circleFromQuery(req.query)
+  if (!circle) return res.status(400).json({ error: NEED_AREA })
+
+  const saved = await savedSnapshot(circle)
+  if (!saved) return res.status(404).json({ error: 'No saved positions for this area yet' })
+  res.json(saved)
 }
 
 // GET /api/air/search?q=… : one aircraft by callsign, ICAO address or registration.

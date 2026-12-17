@@ -38,6 +38,8 @@ In development, Vite sends everything under `/api` to the Express server (`vite.
 
 Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and adsb.lol second (free, no key) and reuses each answer for 15 s. Each answer is also saved in the `AirSnapshot` table; if both feeds fail, the server sends the saved planes for that area instead (see "Saved snapshots"). If there are none, or the server is off, the app keeps the last aircraft (4 demo aircraft at first) and shows "Live air feed unavailable" in the top bar.
 
+`GET /api/air/snapshot?lat&lon&radius` returns the last positions saved for an area (table `AirSnapshot`) without asking the feeds, or 404 if nothing under a day old is saved.
+
 ## Stack
 
 - React 19 + Vite 8, plain JavaScript, plain CSS (no Tailwind)

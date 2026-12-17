@@ -112,3 +112,30 @@ test('a new answer for an area replaces the saved one instead of adding a row', 
   assert.equal(rows[0].source, 'adsb.lol')
   assert.equal(rows[0].aircraft[0].hex, 'second')
 })
+
+const snapshot = (query) => request(server.url, 'GET', `/api/air/snapshot?${query}`)
+
+test('the snapshot address sends the saved positions without asking the feeds', async () => {
+  let asked = false
+  upstream = () => { asked = true; return feedsDown() }
+  await saveRow(-72.5, 125, [{ hex: 'abc123', lat: -72.2, lon: -150.1, seen: 2 }], 3 * MINUTE)
+  const res = await snapshot(`lat=-72.5&lon=${LON}&radius=100`)
+  assert.equal(res.status, 200)
+  assert.equal(res.body.stale, true)
+  assert.equal(res.body.source, 'adsb.fi')
+  assert.equal(res.body.aircraft[0].hex, 'abc123')
+  assert.ok(res.body.aircraft[0].seen >= 182) // 2 s + the snapshot's 3 minutes
+  assert.equal(asked, false)
+})
+
+test('the snapshot address says 404 when nothing is saved for the area', async () => {
+  const res = await snapshot(`lat=-80.5&lon=${LON}&radius=100`)
+  assert.equal(res.status, 404)
+  assert.match(res.body.error, /No saved positions/)
+})
+
+test('the snapshot address needs a valid lat, lon and radius', async () => {
+  for (const query of ['', 'lat=abc&lon=1&radius=10', 'lat=1&lon=1&radius=0', 'lat=91&lon=1&radius=10', 'lat=1&lon=1&radius=251']) {
+    assert.equal((await snapshot(query)).status, 400, query)
+  }
+})
