@@ -19,7 +19,7 @@ try {
 }
 
 const chosen = process.argv.slice(2)
-const files = chosen.length ? chosen : ['test/*.test.js']
+const files = chosen.length ? chosen : ['test/*.test.js', 'src/**/*.test.js']
 // One file at a time, because they share the database.
 const run = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...files], { env, stdio: 'inherit' })
 process.exit(run.status ?? 1)
