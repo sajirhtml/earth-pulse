@@ -1,6 +1,6 @@
 // Matching what was typed against aircraft we already have, and remembering recent picks.
 
-const MIN_LENGTH = 2
+export const MIN_LENGTH = 2
 const RECENT_COUNT = 3
 
 // "a6-efw " and "A6EFW" are the same thing to someone searching.
@@ -25,12 +25,6 @@ export function matchAircraft(aircraft, text) {
     .filter(({ score }) => score < 3)
     .sort((a, b) => a.score - b.score)
     .map(({ item }) => item)
-}
-
-/** The worldwide lookup's results first (they're newest), then nearby ones it didn't include. */
-export function combineResults(worldwide, nearby) {
-  const found = new Set(worldwide.map((item) => item.icao24))
-  return [...worldwide, ...nearby.filter((item) => !found.has(item.icao24))]
 }
 
 /** `recent` with this aircraft moved to the front. Only what's needed to show and find it. */

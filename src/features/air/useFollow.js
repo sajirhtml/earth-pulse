@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { flyTo, prefersReducedMotion } from '../../shared/map/mapContext'
 import { DEMO_AIRCRAFT, fetchOneAircraft } from './aircraft'
+import { showGlobeOnPhones } from './showGlobeOnPhones'
 import { extendTrail } from './trail'
 
 const FOLLOW_MS = 5000
@@ -78,10 +79,7 @@ export default function useFollow(map, selectedId, select) {
       signal: DEMO_AIRCRAFT.includes(target) ? 'demo' : 'ok',
     })
     flyTo(map, [target.longitude, target.latitude], FOLLOW_ZOOM)
-    // On phones the globe is above the panel, so bring it back into view.
-    if (window.matchMedia('(max-width: 900px)').matches) {
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
-    }
+    showGlobeOnPhones({ smooth: true })
   }
 
   return { followed, follow, stopFollowing: () => setFollowed(null) }

@@ -8,7 +8,7 @@ function sourceNote(source, live) {
 export default function AircraftDetails({ aircraft, source, live, onFollow, saved, onWatch }) {
   if (!aircraft) {
     return (
-      <article className="card details-card">
+      <article className="card">
         <h2 className="card-title">Selected aircraft</h2>
         <p className="card-note">Select an aircraft on the globe to see its telemetry.</p>
       </article>
@@ -21,7 +21,7 @@ export default function AircraftDetails({ aircraft, source, live, onFollow, save
     : '—'
 
   return (
-    <article className="card details-card">
+    <article className="card">
       <header className="details-header">
         <div>
           <h2 className="details-title">{aircraft.callsign}</h2>

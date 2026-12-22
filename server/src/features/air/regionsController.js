@@ -1,7 +1,8 @@
 // A user's saved areas and the traffic counted in them. Every query includes userId,
 // so people only reach their own.
 import { prisma } from '../../db.js'
-import { sharedCircle } from './controller.js'
+import { MAX_RADIUS_NM, sharedCircle } from './feeds.js'
+import { idFromUrl } from './input.js'
 import { KEEP_MS } from './sampler.js'
 
 const MAX_REGIONS = 5 // each one costs a request to the feed every five minutes
@@ -10,9 +11,6 @@ const MAX_NAME_LENGTH = 40
 const toRegion = ({ id, name, latitude, longitude, radius }) => ({ id, name, latitude, longitude, radius })
 
 const notFound = (res) => res.status(404).json({ error: 'That is not one of your areas' })
-
-// The :id in the URL, or null if it isn't a whole number.
-const regionId = (req) => (/^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : null)
 
 const isBetween = (value, min, max) => typeof value === 'number' && value >= min && value <= max
 
@@ -27,7 +25,7 @@ export async function addRegion(req, res) {
   if (!trimmed || trimmed.length > MAX_NAME_LENGTH) {
     return res.status(400).json({ error: `Give the area a name of up to ${MAX_NAME_LENGTH} characters` })
   }
-  if (!isBetween(lat, -90, 90) || !isBetween(lon, -180, 180) || !isBetween(radius, 1, 250)) {
+  if (!isBetween(lat, -90, 90) || !isBetween(lon, -180, 180) || !isBetween(radius, 1, MAX_RADIUS_NM)) {
     return res.status(400).json({ error: 'That is not an area we can count' })
   }
   if ((await prisma.airRegion.count({ where: { userId: req.user.id } })) >= MAX_REGIONS) {
@@ -43,7 +41,7 @@ export async function addRegion(req, res) {
 }
 
 export async function deleteRegion(req, res) {
-  const id = regionId(req)
+  const id = idFromUrl(req)
   // Its counts are deleted with it.
   const { count } = id === null ? { count: 0 } : await prisma.airRegion.deleteMany({ where: { id, userId: req.user.id } })
   if (!count) return notFound(res)
@@ -51,7 +49,7 @@ export async function deleteRegion(req, res) {
 }
 
 export async function regionTraffic(req, res) {
-  const id = regionId(req)
+  const id = idFromUrl(req)
   const region = id === null ? null : await prisma.airRegion.findFirst({ where: { id, userId: req.user.id } })
   if (!region) return notFound(res)
 

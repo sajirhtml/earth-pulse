@@ -1,4 +1,5 @@
 // Turning recorded positions into flights that can be replayed. No React or network here.
+import { timeRange } from './time.js'
 
 const GAP_MS = 10 * 60 * 1000 // longer than this without a position means a new flight
 
@@ -44,21 +45,8 @@ export function positionAt(flight, time) {
   }
 }
 
-export const formatClock = (time) =>
-  new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-
 /** "Today 14:05 – 17:12" */
-export function flightLabel(flight, now = new Date()) {
-  const start = new Date(flight[0].at)
-  const yesterday = new Date(now)
-  yesterday.setDate(yesterday.getDate() - 1)
-
-  let day = start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-  if (start.toDateString() === now.toDateString()) day = 'Today'
-  else if (start.toDateString() === yesterday.toDateString()) day = 'Yesterday'
-
-  return `${day} ${formatClock(flight[0].at)} – ${formatClock(flight.at(-1).at)}`
-}
+export const flightLabel = (flight, now) => timeRange(flight[0].at, flight.at(-1).at, now)
 
 /** [[west, south], [east, north]] around the whole flight. */
 export function boundsOf(flight) {

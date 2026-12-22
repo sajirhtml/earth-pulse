@@ -1,5 +1,5 @@
 // Small helpers for notifications, with no React or network in them.
-import { formatClock } from './history.js'
+import { dayLabel, formatClock } from './time.js'
 
 const POPUP_MS = 10 * 60 * 1000 // older than this it's only worth listing, not popping up
 
@@ -10,11 +10,6 @@ export function popupFor(list, now) {
 
 /** "14:05", "Yesterday 23:00" or "7 Dec 08:30" */
 export function whenLabel(time, now) {
-  const day = new Date(time).toDateString()
-  const yesterday = new Date(now)
-  yesterday.setDate(yesterday.getDate() - 1)
-
-  if (day === new Date(now).toDateString()) return formatClock(time)
-  if (day === yesterday.toDateString()) return `Yesterday ${formatClock(time)}`
-  return `${new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${formatClock(time)}`
+  const day = dayLabel(time, now)
+  return day === 'Today' ? formatClock(time) : `${day} ${formatClock(time)}`
 }

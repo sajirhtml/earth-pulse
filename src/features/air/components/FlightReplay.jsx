@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { prefersReducedMotion, useMap } from '../../../shared/map/mapContext'
 import { useGeoJsonSource, useMapLayer, EMPTY_COLLECTION } from '../../../shared/map/mapHooks'
 import { formatAltitude, formatSpeed } from '../aircraft'
-import { boundsOf, flightLabel, formatClock, positionAt, splitFlights } from '../history'
+import { boundsOf, flightLabel, positionAt, splitFlights } from '../history'
+import { formatClock } from '../time'
 import { entryTitle } from '../watchlist'
 import { fetchHistory } from '../watchlistApi'
 
@@ -113,7 +114,7 @@ export default function FlightReplay({ entry, onClose }) {
   }
 
   return (
-    <article className="card replay-card">
+    <article className="card">
       <header className="details-header">
         <div>
           <h2 className="details-title">{entryTitle(entry)}</h2>

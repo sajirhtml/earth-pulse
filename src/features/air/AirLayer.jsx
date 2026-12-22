@@ -20,11 +20,13 @@ import useFollow from './useFollow'
 import useNotifications from './useNotifications'
 import useWatchlist from './useWatchlist'
 import { popupFor } from './notifications'
+import { showGlobeOnPhones } from './showGlobeOnPhones'
 import { addMissing, entryTitle } from './watchlist'
 import {
   DEMO_AIRCRAFT,
   deriveAlert,
   fetchAircraft,
+  knownCallsign,
   nearestAircraft,
   queryCovers,
   savedPositionsMessage,
@@ -111,16 +113,13 @@ export default function AirLayer() {
       fetchAircraft(query, controller.signal)
         .then(({ aircraft: list, source, stale, fetchedAt }) => {
           if (!active) return
-          if (stale) {
-            // The feeds are down and the server sent the positions it saved last: real
-            // aircraft, but old. Shown as not live, and not reused, so the next refresh tries again.
-            setFeed({ viewport, aircraft: list, source, state: 'demo', updatedAt: fetchedAt, message: savedPositionsMessage(fetchedAt) })
-            reconcileSelection(list, viewport.center)
-            schedule(REFRESH_MS)
-            return
-          }
-          lastAnswer.current = { query, at: Date.now() }
-          setFeed({ viewport, aircraft: list, source, state: 'live', updatedAt: new Date(), message: '' })
+          // Stale means the feeds are down and the server sent the positions it saved last: real
+          // aircraft, but old. Shown as not live, and not reused, so the next refresh tries again.
+          if (!stale) lastAnswer.current = { query, at: Date.now() }
+          const status = stale
+            ? { state: 'demo', updatedAt: fetchedAt, message: savedPositionsMessage(fetchedAt) }
+            : { state: 'live', updatedAt: new Date(), message: '' }
+          setFeed({ viewport, aircraft: list, source, ...status })
           reconcileSelection(list, viewport.center)
           schedule(REFRESH_MS)
         })
@@ -187,8 +186,7 @@ export default function AirLayer() {
   const openHistory = (entry) => {
     stopFollowing() // the map is about to frame the old flight instead
     setReplayId(entry.id)
-    // On phones the globe is above the panel, so bring it into view.
-    if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo({ top: 0 })
+    showGlobeOnPhones()
   }
 
   const followFromSearch = (target) => {
@@ -204,7 +202,7 @@ export default function AirLayer() {
     if (!target) return
     setReplayId(null)
     showOnGlobe(target)
-    if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo({ top: 0 })
+    showGlobeOnPhones()
   }
 
   // Saving is only offered when logged in.
@@ -218,13 +216,8 @@ export default function AirLayer() {
 
   const saveWatch = (fields) => {
     if (editing.entry) return watchlist.update(editing.entry.id, fields)
-    const { icao24, callsign, registration } = editing.aircraft
-    return watchlist.add({
-      icao24,
-      callsign: callsign === 'Unknown callsign' ? '' : callsign,
-      registration,
-      ...fields,
-    })
+    const { icao24, registration } = editing.aircraft
+    return watchlist.add({ icao24, callsign: knownCallsign(editing.aircraft), registration, ...fields })
   }
 
   return (

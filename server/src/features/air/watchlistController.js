@@ -1,6 +1,8 @@
 // A user's saved aircraft. Every query includes userId, so people only reach their own.
 import { prisma } from '../../db.js'
-import { lookUp, reply } from './controller.js'
+import { reply } from './controller.js'
+import { lookUp } from './feeds.js'
+import { idFromUrl, optionalText, readAircraft } from './input.js'
 import { KEEP_MS } from './recorder.js'
 
 const MAX_ENTRIES = 100 // also keeps the one bulk request to the feed a sensible size
@@ -18,13 +20,6 @@ const toEntry = ({ id, icao24, callsign, registration, nickname, notes, tags }) 
   notes,
   tags: tags ? tags.split(',') : [],
 })
-
-// Optional text, trimmed. Null if it isn't text or is too long.
-function optionalText(value, maxLength) {
-  if (value === undefined) return ''
-  if (typeof value !== 'string' || value.trim().length > maxLength) return null
-  return value.trim()
-}
 
 // Optional list of tags, joined for the database. Null if any of it is invalid.
 function joinTags(value) {
@@ -46,14 +41,11 @@ function readDetails(body = {}) {
   const tags = joinTags(body.tags)
   if (nickname === null) return { error: 'Keep the nickname to 60 characters' }
   if (notes === null) return { error: 'Keep the notes to 1000 characters' }
-  if (tags === null) return { error: 'Use up to 8 tags of 20 characters each' }
+  if (tags === null) return { error: `Use up to ${MAX_TAGS} tags of ${MAX_TAG_LENGTH} characters each` }
   return { data: { nickname, notes, tags } }
 }
 
 const notFound = (res) => res.status(404).json({ error: 'That aircraft is not on your watchlist' })
-
-// The :id in the URL, or null if it isn't a whole number.
-const entryId = (req) => (/^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : null)
 
 export async function listWatchlist(req, res) {
   const entries = await prisma.airWatchlist.findMany({
@@ -64,12 +56,8 @@ export async function listWatchlist(req, res) {
 }
 
 export async function addToWatchlist(req, res) {
-  const icao24 = typeof req.body?.icao24 === 'string' ? req.body.icao24.toUpperCase() : ''
-  const callsign = optionalText(req.body?.callsign, 10)
-  const registration = optionalText(req.body?.registration, 12)
-  if (!/^[0-9A-F]{6}$/.test(icao24) || callsign === null || registration === null) {
-    return res.status(400).json({ error: 'That is not an aircraft we can save' })
-  }
+  const aircraft = readAircraft(req.body)
+  if (!aircraft) return res.status(400).json({ error: 'That is not an aircraft we can save' })
   const details = readDetails(req.body)
   if (details.error) return res.status(400).json({ error: details.error })
 
@@ -78,9 +66,9 @@ export async function addToWatchlist(req, res) {
   }
 
   try {
-    // Fields are listed one by one, so the request can't choose the owner.
+    // Both hold only the fields we read, so the request can't choose the owner.
     const entry = await prisma.airWatchlist.create({
-      data: { userId: req.user.id, icao24, callsign, registration, ...details.data },
+      data: { userId: req.user.id, ...aircraft, ...details.data },
     })
     res.status(201).json({ entry: toEntry(entry) })
   } catch (error) {
@@ -91,7 +79,7 @@ export async function addToWatchlist(req, res) {
 }
 
 export async function updateWatchlistEntry(req, res) {
-  const id = entryId(req)
+  const id = idFromUrl(req)
   if (id === null) return notFound(res)
   const details = readDetails(req.body)
   if (details.error) return res.status(400).json({ error: details.error })
@@ -107,7 +95,7 @@ export async function updateWatchlistEntry(req, res) {
 }
 
 export async function deleteWatchlistEntry(req, res) {
-  const id = entryId(req)
+  const id = idFromUrl(req)
   if (id === null) return notFound(res)
   const { count } = await prisma.airWatchlist.deleteMany({ where: { id, userId: req.user.id } })
   if (!count) return notFound(res)
@@ -116,7 +104,7 @@ export async function deleteWatchlistEntry(req, res) {
 
 // Where one of your saved aircraft has been over the past week (see recorder.js).
 export async function watchlistHistory(req, res) {
-  const id = entryId(req)
+  const id = idFromUrl(req)
   const entry = id === null ? null : await prisma.airWatchlist.findFirst({ where: { id, userId: req.user.id } })
   if (!entry) return notFound(res)
 

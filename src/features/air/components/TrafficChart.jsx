@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ALTITUDE_BANDS } from '../aircraft'
-import { flightLabel, formatClock } from '../history'
+import { formatClock, timeRange } from '../time'
 import { axisMax } from '../traffic'
 
 const WIDTH = 320
@@ -42,7 +42,7 @@ function timeLabel(bar, week) {
   return start.getHours() % 6 === 0 ? formatClock(bar.start) : ''
 }
 
-const when = (bar, now) => flightLabel([{ at: bar.start }, { at: bar.end }], new Date(now))
+const when = (bar, now) => timeRange(bar.start, bar.end, now)
 
 /** Planes in the air over time, each bar split by altitude. `bars` come from bucketTraffic. */
 export default function TrafficChart({ bars, week, now }) {

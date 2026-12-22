@@ -1,7 +1,7 @@
 // Once a minute, saves where every aircraft on anyone's watchlist is, for replaying later.
 // Only watched aircraft: saving all traffic would fill the database within days.
 import { prisma } from '../../db.js'
-import { askFeeds } from './controller.js'
+import { FEET, askFeeds, waitBetweenRequests } from './feeds.js'
 import { announceActive, deleteOldNotifications } from './notifier.js'
 import { sampleTraffic } from './sampler.js'
 import { deleteOldSnapshots } from './snapshots.js'
@@ -9,13 +9,11 @@ import { deleteOldSnapshots } from './snapshots.js'
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 const RECORD_MS = 60 * 1000
 const PER_REQUEST = 150 // the feeds take many addresses at once
-const GAP_BETWEEN_REQUESTS_MS = 1100 // adsb.fi allows about one a second
 const STALE_SECONDS = 60
 
 // The last position saved for each aircraft, so a parked one isn't saved every minute.
 const lastSaved = new Map()
 
-const FEET = 0.3048
 const KNOTS = 1852 / 3600
 const number = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
 
@@ -40,8 +38,6 @@ function toRow(raw, now) {
   }
 }
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
-
 /**
  * Does one round: saves current positions, notifies about aircraft that have become
  * active (notifier.js), and deletes anything older than a week (saved areas: a day).
@@ -56,7 +52,7 @@ export async function recordPositions() {
   const addresses = watched.map((entry) => entry.icao24)
 
   for (let start = 0; start < addresses.length; start += PER_REQUEST) {
-    if (start > 0) await wait(GAP_BETWEEN_REQUESTS_MS)
+    if (start > 0) await waitBetweenRequests()
     const group = addresses.slice(start, start + PER_REQUEST)
     const asked = new Set(group)
     const { aircraft } = await askFeeds((feed) => feed.lookup('hex', group.join(',')))

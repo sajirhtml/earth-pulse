@@ -23,7 +23,8 @@ export default function GaugeCard({ aircraft }) {
   const share = total ? airborne / total : 0
   const percent = Math.round(share * 100)
   const end = START + SWEEP * share
-  const [markerX, markerY] = polar(end, RADIUS)
+  const [markerX1, markerY1] = polar(end, RADIUS)
+  const [markerX2, markerY2] = polar(end, RADIUS + 16)
 
   const ticks = Array.from({ length: 28 }, (_, i) => {
     const angle = START + (SWEEP * i) / 27
@@ -33,7 +34,7 @@ export default function GaugeCard({ aircraft }) {
   })
 
   return (
-    <article className="card gauge-card">
+    <article className="card">
       <h2 className="card-title">
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="3" fill="none" stroke="currentColor" strokeWidth="1.3" />
@@ -51,7 +52,7 @@ export default function GaugeCard({ aircraft }) {
           <g className="gauge-ticks">{ticks}</g>
           <path className="gauge-track" d={arc(START, START + SWEEP, RADIUS)} />
           {share > 0 && <path className="gauge-value" d={arc(START, Math.max(end, START + 0.5), RADIUS)} />}
-          <line className="gauge-marker" x1={markerX} y1={markerY} x2={polar(end, RADIUS + 16)[0]} y2={polar(end, RADIUS + 16)[1]} />
+          <line className="gauge-marker" x1={markerX1} y1={markerY1} x2={markerX2} y2={markerY2} />
           <text x={CENTER} y={CENTER + 6} textAnchor="middle" className="gauge-number">
             {percent}
             <tspan className="gauge-unit" dx="2">%</tspan>

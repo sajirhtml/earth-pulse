@@ -1,18 +1,12 @@
 // A user's recent searches: the flights they picked from the search box.
 // Every query includes userId, so people only reach their own.
 import { prisma } from '../../db.js'
+import { idFromUrl, readAircraft } from './input.js'
 
-export const MAX_SEARCHES = 3
+const MAX_SEARCHES = 3
 
 // What the browser gets: no userId.
 const toSearch = ({ id, icao24, callsign, registration }) => ({ id, icao24, callsign, registration })
-
-// Optional text, trimmed. Null if it isn't text or is too long.
-function optionalText(value, maxLength) {
-  if (value === undefined) return ''
-  if (typeof value !== 'string' || value.trim().length > maxLength) return null
-  return value.trim()
-}
 
 // GET /api/air/searches : your recent searches, newest first.
 export async function listSearches(req, res) {
@@ -26,12 +20,9 @@ export async function listSearches(req, res) {
 
 // POST /api/air/searches : remember a flight the user picked. Picking one again moves it to the front.
 export async function addSearch(req, res) {
-  const icao24 = typeof req.body?.icao24 === 'string' ? req.body.icao24.toUpperCase() : ''
-  const callsign = optionalText(req.body?.callsign, 10)
-  const registration = optionalText(req.body?.registration, 12)
-  if (!/^[0-9A-F]{6}$/.test(icao24) || callsign === null || registration === null) {
-    return res.status(400).json({ error: 'That is not a flight we can remember' })
-  }
+  const aircraft = readAircraft(req.body)
+  if (!aircraft) return res.status(400).json({ error: 'That is not a flight we can remember' })
+  const { icao24, callsign, registration } = aircraft
 
   // Fields are listed one by one, so the request can't choose the owner.
   const search = await prisma.airRecentSearch.upsert({
@@ -56,7 +47,7 @@ export async function addSearch(req, res) {
 
 // DELETE /api/air/searches/:id : forget one.
 export async function deleteSearch(req, res) {
-  const id = /^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : null
+  const id = idFromUrl(req)
   const { count } = id === null ? { count: 0 } : await prisma.airRecentSearch.deleteMany({ where: { id, userId: req.user.id } })
   if (!count) return res.status(404).json({ error: 'That is not one of your recent searches' })
   res.sendStatus(204)

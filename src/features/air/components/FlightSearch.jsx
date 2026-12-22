@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useMap } from '../../../shared/map/mapContext'
-import { PLANE_PATH, formatAltitude, searchWorldwide } from '../aircraft'
-import { combineResults, matchAircraft, normalise } from '../search'
+import { PLANE_PATH, formatAltitude, knownCallsign, searchWorldwide } from '../aircraft'
+import { MIN_LENGTH, matchAircraft, normalise } from '../search'
 import { useRecentSearches } from '../useRecentSearches'
+import { addMissing, entryTitle } from '../watchlist'
 
 const MAX_ROWS = 50
 const TYPING_PAUSE_MS = 600 // one lookup when typing stops, not one per key
@@ -43,7 +44,7 @@ function Row({ item, detail, onClick }) {
       <button type="button" className="search-row" onClick={onClick}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={PLANE_PATH} /></svg>
         <span>
-          <strong>{item.callsign}</strong>
+          <strong>{entryTitle(item)}</strong>
           <small>{[item.registration, item.icao24].filter(Boolean).join(' · ')}</small>
         </span>
         {detail && <span className="search-row-detail">{detail}</span>}
@@ -72,12 +73,13 @@ export default function FlightSearch({ aircraft, onPick, children }) {
     return () => map.off('click', close)
   }, [map, open])
 
-  const typed = normalise(text).length >= 2
-  const results = typed ? combineResults(worldwide.aircraft, matchAircraft(aircraft, text)) : []
+  const typed = normalise(text).length >= MIN_LENGTH
+  // Worldwide results first, because they're newest.
+  const results = typed ? addMissing(worldwide.aircraft, matchAircraft(aircraft, text)) : []
 
   const pick = (item) => {
     addRecent(item)
-    setText(item.callsign)
+    setText(knownCallsign(item) || item.icao24)
     setOpen(false)
     onPick(item)
   }

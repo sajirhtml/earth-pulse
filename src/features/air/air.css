@@ -1,5 +1,29 @@
 /* Air layer styles. Shared pieces (.card, .chip, .data-grid, .dot-tag, HUD) live in App.css. */
 
+/* Tiles in a list */
+.search-row,
+.watch-entry,
+.notify-item {
+  border: 1px solid rgba(210, 240, 243, .08);
+  border-radius: var(--radius-tile);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+}
+
+/* Fields */
+.replay-flight select,
+.traffic-area select,
+.watch-form input,
+.watch-form textarea {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tile);
+  background: rgba(0, 0, 0, .25);
+  color: var(--ink);
+  font: 14px var(--sans);
+}
+.replay-flight option, .traffic-area option { background: var(--panel-solid); }
+
 /* Alert card */
 .alert-card { --level-color: var(--accent); }
 .alert-card.is-warning { --level-color: var(--warning); }
@@ -48,11 +72,10 @@
 .gauge-number { fill: var(--accent); font: 400 30px var(--mono); }
 .gauge-unit { font-size: 14px; }
 .gauge-stats { display: flex; gap: 20px; }
-.gauge-stats div { padding-left: 10px; border-left: 2px solid var(--line-strong); }
+.gauge-stats div { display: flex; flex-direction: column; padding-left: 10px; border-left: 2px solid var(--line-strong); }
 .gauge-stats div:first-child { border-color: var(--accent); }
 .gauge-stats dd { font: 500 18px var(--mono); font-variant-numeric: tabular-nums; }
-.gauge-stats dt { margin-top: 4px; color: var(--muted); font-size: 12px; order: 2; }
-.gauge-stats div { display: flex; flex-direction: column-reverse; }
+.gauge-stats dt { margin-top: 4px; color: var(--muted); font-size: 12px; }
 
 /* Search box. Two classes where we override .glass, which App.css loads after this file. */
 .flight-search.glass {
@@ -100,9 +123,6 @@
   width: 100%;
   min-height: 58px;
   padding: 10px 14px;
-  border: 1px solid rgba(210, 240, 243, .08);
-  border-radius: var(--radius-tile);
-  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -121,12 +141,7 @@
 .ghost-button.watch-button { width: 100%; margin-top: 10px; }
 
 .watch-list { display: grid; gap: 8px; margin-top: 16px; }
-.watch-entry {
-  padding: 12px 14px;
-  border: 1px solid rgba(210, 240, 243, .08);
-  border-radius: var(--radius-tile);
-  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
-}
+.watch-entry { padding: 12px 14px; }
 .watch-show {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -170,9 +185,6 @@
   gap: 10px;
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid rgba(210, 240, 243, .08);
-  border-radius: var(--radius-tile);
-  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
   color: var(--ink);
   font: 13px var(--sans);
   text-align: left;
@@ -189,16 +201,6 @@
 
 /* History replay */
 .replay-flight { display: grid; gap: 6px; margin-top: 18px; color: var(--muted); font-size: 13px; }
-.replay-flight select {
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-tile);
-  background: rgba(0, 0, 0, .25);
-  color: var(--ink);
-  font: 14px var(--sans);
-}
-.replay-flight option { background: var(--panel-solid); }
 .replay-controls { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
 .replay-controls .ghost-button { flex: none; min-width: 84px; margin-top: 0; }
 .replay-controls input { flex: 1; min-width: 0; min-height: 32px; accent-color: var(--accent); cursor: pointer; }
@@ -210,18 +212,7 @@
 .traffic-high { fill: #cfe3e4; background: #cfe3e4; }
 
 .traffic-area { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
-.traffic-area select {
-  flex: 1;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-tile);
-  background: rgba(0, 0, 0, .25);
-  color: var(--ink);
-  font: 14px var(--sans);
-}
-.traffic-area option { background: var(--panel-solid); }
+.traffic-area select { flex: 1; min-width: 0; }
 .traffic-hint { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .ghost-button.traffic-add { margin-top: 16px; }
 
@@ -285,40 +276,15 @@
 .watch-dialog .card { background: var(--glass-sheen), var(--glass-fill-strong); }
 .watch-form { display: grid; gap: 14px; margin-top: 18px; }
 .watch-form label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
-.watch-form input,
-.watch-form textarea {
-  min-height: 40px;
-  padding: 9px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-tile);
-  background: rgba(0, 0, 0, .25);
-  color: var(--ink);
-  font: 14px var(--sans);
-}
+.watch-form input, .watch-form textarea { padding: 9px 12px; }
 .watch-form textarea { resize: vertical; }
 .watch-form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .watch-form-actions .ghost-button { margin-top: 4px; }
 .watch-form-actions .ghost-button:disabled { opacity: .6; cursor: wait; }
 
-/* "Following BBC412" over the globe, centred in the space left of the side panel */
-.follow-banner.glass {
-  position: absolute;
-  z-index: 1;
-  top: 84px;
-  left: calc((100% - var(--panel-width) - 20px) / 2);
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 5px 5px 5px 18px;
-  border-radius: 999px;
-  white-space: nowrap;
-  font: 500 13px var(--sans);
-}
-.follow-banner strong { font-family: var(--mono); }
-.follow-banner .ghost-button { min-height: 34px; margin-top: 0; padding: 6px 16px; }
-
-/* "Dad's flight is active", in the same spot as the following banner */
+/* "Following BBC412" and "Dad's flight is active", over the globe, centred in the space
+   left of the side panel */
+.follow-banner.glass,
 .notify-popup.glass {
   position: absolute;
   z-index: 1;
@@ -327,16 +293,19 @@
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: max-content;
-  max-width: calc(100% - var(--panel-width) - 44px);
   padding: 5px 5px 5px 18px;
   border-radius: 999px;
   font: 500 13px var(--sans);
 }
+.follow-banner .ghost-button,
+.notify-popup .ghost-button { flex: none; min-height: 34px; margin-top: 0; padding: 6px 16px; }
+
+.follow-banner.glass { gap: 14px; white-space: nowrap; }
+.follow-banner strong { font-family: var(--mono); }
+
+.notify-popup.glass { gap: 10px; width: max-content; max-width: calc(100% - var(--panel-width) - 44px); }
 .notify-popup.is-lower { top: 140px; }
 .notify-popup > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notify-popup .ghost-button { flex: none; min-height: 34px; margin-top: 0; padding: 6px 16px; }
 .notify-dismiss {
   flex: none;
   width: 34px;
