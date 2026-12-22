@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { popupFor, whenLabel } from './notifications.js'
+import { leadsSomewhere, popupFor, whenLabel } from './notifications.js'
 
 // Built from local time, so the expected labels hold in any time zone.
 const time = (day, hour, minute = 0) => new Date(2026, 11, day, hour, minute).getTime()
@@ -16,6 +16,13 @@ test('nothing pops up once it has been read, or when it is old news', () => {
   assert.equal(popupFor([note(1, time(10, 14, 19), true)], NOW), null)
   assert.equal(popupFor([note(1, time(10, 14, 5))], NOW), null)
   assert.equal(popupFor([], NOW), null)
+})
+
+test('a message leads to its module, to a page, or nowhere', () => {
+  assert.equal(leadsSomewhere({ module: 'air', target: '4ca2d1' }), true)
+  assert.equal(leadsSomewhere({ module: 'water', target: null }), true)
+  assert.equal(leadsSomewhere({ module: null, target: '/account' }), true)
+  assert.equal(leadsSomewhere({ module: null, target: null }), false)
 })
 
 test('a time today is just the clock; older ones say which day', () => {

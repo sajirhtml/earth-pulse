@@ -2,7 +2,7 @@
 // Only watched aircraft: saving all traffic would fill the database within days.
 import { prisma } from '../../db.js'
 import { askFeeds } from './controller.js'
-import { announceActive, deleteOldNotifications } from './notifier.js'
+import { announceActive } from './notifier.js'
 import { sampleTraffic } from './sampler.js'
 import { deleteOldSnapshots } from './snapshots.js'
 
@@ -48,7 +48,6 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
  */
 export async function recordPositions() {
   await prisma.airPosition.deleteMany({ where: { at: { lt: new Date(Date.now() - KEEP_MS) } } })
-  await deleteOldNotifications()
   // On its own: a problem here must not stop positions being recorded.
   await deleteOldSnapshots().catch((error) => console.warn(`Could not delete old snapshots: ${error.message}`))
 

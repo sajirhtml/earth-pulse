@@ -68,10 +68,10 @@
 .form-error { color: var(--critical); font-size: 13px; line-height: 1.5; }
 .form-hint { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
-/* Menu under a button (Menu.jsx sets top and right) */
+/* Menu under a button (Menu.jsx sets the two variables) */
 .menu.glass {
   position: fixed;
-  inset: auto;
+  inset: var(--menu-top) var(--menu-right) auto auto;
   width: max-content;
   min-width: 220px;
   max-width: calc(100vw - 24px);
@@ -129,6 +129,10 @@
   .dialog > .card, .menu.glass, .notice.glass { background-color: var(--panel-solid); }
 }
 
+@media (max-width: 600px) {
+  /* A wide menu under a button in the middle would run off the left side */
+  .menu.glass { right: 12px; }
+}
 @media (max-width: 520px) {
   /* iPhones zoom the page in when a smaller field gets the keyboard */
   .form input, .form select, .form textarea { font-size: 16px; }

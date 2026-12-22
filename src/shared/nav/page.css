@@ -8,9 +8,9 @@
   padding-top: var(--topbar-height);
   background: rgba(9, 14, 15, .84);
 }
-/* Only the globe shows through. Its readouts and cards would be clutter behind the page. */
-.map-view[inert] > .hud,
-.map-view[inert] > .side-panel { visibility: hidden; }
+/* Only the globe shows through. The panels, readouts and banners would be clutter behind the page. */
+.map-view[inert] > :not(.globe),
+.map-view[inert] > .globe > .glass { visibility: hidden; }
 
 /* On phones the map view is longer than the screen and scrolls away with its top bar */
 .app-shell:has(> .page) > .topbar { position: fixed; }

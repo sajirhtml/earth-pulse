@@ -1,7 +1,7 @@
-// Requests to /api/air/notifications.
-import { call } from '../../shared/api'
+// Requests to /api/notifications (server/src/shared/notificationsRoutes.js).
+import { call } from '../api'
 
-const URL = '/api/air/notifications'
+const URL = '/api/notifications'
 
 export const fetchNotifications = async () => (await call('GET', URL)).notifications
 export const markNotificationsRead = (ids) => call('POST', `${URL}/read`, { ids })

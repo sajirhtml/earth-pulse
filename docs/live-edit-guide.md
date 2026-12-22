@@ -30,7 +30,7 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `prisma/schema.prisma` | Describes the database tables. |
 | `prisma/migrations/` | The SQL that Prisma wrote for each change to the tables. |
 | `prisma/seed.js` | Creates the admin account from `.env`, if there is no admin yet. |
-| `src/index.js` | Starts the server and the aircraft position recorder. |
+| `src/index.js` | Starts the server, the live channel and the jobs that run on a timer. |
 | `src/app.js` | Connects each group of URLs to its routes file. |
 | `src/db.js` | The connection to the database. |
 | `src/shared/authRoutes.js` | Says which function runs for each login URL. |
@@ -42,13 +42,15 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/shared/accountRoutes.js`, `accountController.js` | Your own account: change it, log out other devices, delete it. |
 | `src/shared/adminLock.js` | Makes sure one admin always stays, even if two leave at the same moment. |
 | `src/shared/adminRoutes.js` | The admin's list of users. |
+| `src/shared/live.js` | Tells open pages that something changed, so they fetch it again (Socket.IO). |
+| `src/shared/notifications.js` | `notify()`, which any module calls to tell a user something. Also deletes old notifications. |
+| `src/shared/notificationsRoutes.js`, `notificationsController.js` | A user's notifications: list them and mark them read. |
 | `src/features/air/controller.js` | Fetches live aircraft (an area, one aircraft, or a search) and remembers each answer for a few seconds. |
 | `src/features/air/snapshots.js` | Saves the last feed answer for each area in `AirSnapshot`, and finds one to send when both feeds are down. |
 | `src/features/air/recorder.js` | Once a minute, saves where watched aircraft are, for replaying later. |
 | `src/features/air/sampler.js` | Every five minutes, counts the planes flying in each saved area, for the charts. |
 | `src/features/air/regionsController.js` | A user's saved areas: list, add, delete, and their traffic counts. |
-| `src/features/air/notifier.js` | Notices when a watched aircraft becomes active and saves a notification. |
-| `src/features/air/notificationsController.js` | A user's notifications: list them and mark them read. |
+| `src/features/air/notifier.js` | Notices when a watched aircraft becomes active and notifies the people watching it. |
 | `src/features/air/demoNotification.js` | For demos: `npm run demo:notify` makes a notification appear straight away. |
 | `src/features/air/watchlistController.js` | A user's saved aircraft: list, add, edit, delete, and where they are now. |
 
@@ -67,6 +69,8 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `account/AccountPage.jsx` | The page where you change your account. |
 | `nav/` | Pages with their own address, opened over the globe. `pages.js` lists them. |
 | `ui/` | Shared pieces: the pop-up, the menu, form handling and short messages. |
+| `live/` | Keeps the connection to the live channel. `useLive()` runs a function when the server says something changed. |
+| `notifications/` | The bell with its list, and the pop-up over the globe. |
 
 ## What happens when someone signs up
 
@@ -192,5 +196,7 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 **What is a migration?** A saved SQL file for one change to the tables. Running the same files in order gives every computer, and the online database, the same tables.
 
 **How is an admin page protected?** Two checks run before it: `requireLogin` (who are you?) and `requireAdmin` (is your role `ADMIN`?). Not logged in gets 401; logged in but not an admin gets 403.
+
+**How does a notification show up without reloading the page?** The page keeps a connection to the server open (Socket.IO). When there's something new, the server sends one word, `notifications`, and the page asks `GET /api/notifications` for the list. The data never travels over that connection, so the normal login check always applies. The page also asks every 30 seconds, in case the connection was down.
 
 **Why does the server fetch the aircraft instead of the browser?** The aircraft feeds don't allow requests from web pages, and the server can share one answer between everyone looking at the same region. It rounds each view to a half-degree grid (about 50 km) and keeps the answer for 15 seconds, so the feed isn't asked once per visitor.

@@ -5,12 +5,17 @@ if (!process.env.JWT_SECRET) {
 }
 
 // Imported after the check, because loading Prisma can read .env by itself.
+const { createServer } = await import('node:http')
 const { app } = await import('./app.js')
 const { startRecorder } = await import('./features/air/recorder.js')
+const { startLive } = await import('./shared/live.js')
+const { startCleanUp } = await import('./shared/notifications.js')
 
 const port = process.env.PORT || 3000
-app.listen(port, (error) => {
-  if (error) throw error // for example, the port is already in use
+const server = createServer(app)
+startLive(server) // tells open pages when something changed
+server.listen(port, () => {
   console.log(`Earth Pulse server on http://localhost:${port}`)
+  startCleanUp() // deletes notifications older than a week
   startRecorder() // Air: saves where watched aircraft are, once a minute
 })

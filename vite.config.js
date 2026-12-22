@@ -7,7 +7,7 @@ export default defineConfig({
   server: {
     // During development, anything under /api goes to the Express server (server/).
     proxy: {
-      '/api': 'http://localhost:3000',
+      '/api': { target: 'http://localhost:3000', ws: true }, // ws: the live channel's WebSocket
     },
   },
 })

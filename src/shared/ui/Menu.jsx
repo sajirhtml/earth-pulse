@@ -12,11 +12,11 @@ export default function Menu({ label, button, className = '', children }) {
   const id = useId()
   const panel = useRef(null)
 
-  // Lines the panel up with the right edge of the button, but keeps it on the screen.
+  // Lines the panel up with the right edge of the button (ui.css uses these two).
   const place = (event) => {
     const { bottom, right } = event.currentTarget.getBoundingClientRect()
-    panel.current.style.top = `${bottom + GAP}px`
-    panel.current.style.right = `${Math.max(12, document.documentElement.clientWidth - right)}px`
+    panel.current.style.setProperty('--menu-top', `${bottom + GAP}px`)
+    panel.current.style.setProperty('--menu-right', `${Math.max(12, document.documentElement.clientWidth - right)}px`)
   }
 
   // Choosing something closes the menu. Add data-stay-open to a button that shouldn't.
