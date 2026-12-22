@@ -1,4 +1,5 @@
-import { leadsSomewhere, whenLabel } from './notifications'
+import { whenLabel } from '../time'
+import { leadsSomewhere } from './notifications'
 import { useNotifications } from './notificationsContext'
 import './notifications.css'
 
@@ -26,7 +27,7 @@ export default function NotificationList({ onOpen }) {
               <strong>{item.title}</strong>
               <small>{item.read ? '' : 'New. '}{item.body}</small>
             </span>
-            <time dateTime={item.at}>{whenLabel(Date.parse(item.at), at)}</time>
+            <time dateTime={item.at}>{whenLabel(item.at, at)}</time>
           </button>
         </li>
       ))}

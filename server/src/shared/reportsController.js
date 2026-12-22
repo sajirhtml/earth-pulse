@@ -46,6 +46,7 @@ export async function sendReport(req, res) {
 
   const admins = await prisma.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } })
   sendToAdmins('reports')
+  sendToUser(userId, 'reports') // their other devices
   await notify(admins.map(({ id }) => id), {
     title: 'New problem report',
     body: `${req.user.name}: ${shorten(text)}`,

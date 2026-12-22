@@ -155,7 +155,7 @@ test('reports, answers and announcements reach open pages straight away', async 
     await Promise.all(heard)
     return answer.body
   }
-  const { report } = await hears([[admin, 'reports'], [admin, 'notifications']], 'POST', '/reports', { topic: 'air', message: 'Hi' }, ana.cookie)
+  const { report } = await hears([[page, 'reports'], [admin, 'reports'], [admin, 'notifications']], 'POST', '/reports', { topic: 'air', message: 'Hi' }, ana.cookie)
   await hears([[page, 'reports'], [page, 'notifications'], [admin, 'reports']], 'POST', `/admin/reports/${report.id}/close`, { answer: 'Hello' }, boss.cookie)
 
   const everyone = [[page, 'notifications'], [admin, 'notifications'], [admin, 'announcements']]

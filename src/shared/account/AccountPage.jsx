@@ -3,6 +3,7 @@ import { useAuth } from '../auth/authContext'
 import LoginPrompt from '../auth/LoginPrompt'
 import Page from '../nav/Page'
 import { go } from '../nav/path'
+import MyReports from '../reports/MyReports'
 import Dialog from '../ui/Dialog'
 import { useNotice } from '../ui/noticeContext'
 import useSubmit from '../ui/useSubmit'
@@ -142,7 +143,7 @@ function DeleteDialog({ onClose }) {
   )
 }
 
-/** /account: your own name, email, password and devices. */
+/** /account: your own name, email, password, problem reports and devices. */
 export default function AccountPage() {
   const { user } = useAuth()
   return (
@@ -152,10 +153,11 @@ export default function AccountPage() {
         <div key={user.id} className="page-columns">
           <div className="page-column">
             <ProfileCard />
-            <DevicesCard />
+            <PasswordCard />
           </div>
           <div className="page-column">
-            <PasswordCard />
+            <MyReports />
+            <DevicesCard />
             <DeleteCard />
           </div>
         </div>
