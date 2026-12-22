@@ -1,12 +1,13 @@
+import Rolling from '../../../shared/ui/Rolling'
 import { ALTITUDE_BANDS, formatCoord } from '../aircraft'
 
 function Coord({ label, value, axis }) {
-  const { number, hemisphere } = formatCoord(value, axis)
+  const { number, hemisphere } = formatCoord(value, axis, 3)
   return (
     <div className="hud-coord">
       <span className="hud-coord-label">{label}</span>
       <span className="hud-coord-value">
-        {number} <span className="hud-coord-hemi">{hemisphere}</span>
+        <Rolling text={number} /> <span className="hud-coord-hemi">{hemisphere}</span>
       </span>
     </div>
   )
@@ -22,9 +23,9 @@ export default function TelemetryHud({ aircraft }) {
       <Coord label="Lat" value={aircraft?.latitude} axis="lat" />
       <Coord label="Lon" value={aircraft?.longitude} axis="lng" />
       <div className="hud-chips">
-        <div className="hud-chip"><strong>{speed}</strong><span>km/h</span></div>
-        <div className="hud-chip"><strong>{altitude}</strong><span>m alt.</span></div>
-        <div className="hud-chip"><strong>{heading}</strong><span>heading</span></div>
+        <div className="hud-chip"><strong><Rolling text={speed} /></strong><span>km/h</span></div>
+        <div className="hud-chip"><strong><Rolling text={altitude} /></strong><span>m alt.</span></div>
+        <div className="hud-chip"><strong><Rolling text={heading} /></strong><span>heading</span></div>
       </div>
       <ul className="hud-legend" aria-label="Altitude colors">
         {ALTITUDE_BANDS.map((band) => (

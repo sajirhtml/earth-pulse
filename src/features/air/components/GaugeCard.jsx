@@ -1,3 +1,5 @@
+import Rolling from '../../../shared/ui/Rolling'
+
 const SIZE = 132
 const CENTER = SIZE / 2
 const RADIUS = 50
@@ -16,15 +18,17 @@ function arc(fromAngle, toAngle, radius) {
   return `M ${x1} ${y1} A ${radius} ${radius} 0 ${large} 1 ${x2} ${y2}`
 }
 
+const DIAL = arc(START, START + SWEEP, RADIUS)
+
 export default function GaugeCard({ aircraft }) {
   const total = aircraft.length
   const airborne = aircraft.filter((item) => !item.onGround).length
   const grounded = total - airborne
   const share = total ? airborne / total : 0
   const percent = Math.round(share * 100)
-  const end = START + SWEEP * share
-  const [markerX1, markerY1] = polar(end, RADIUS)
-  const [markerX2, markerY2] = polar(end, RADIUS + 16)
+  // Drawn where the dial starts. air.css turns it, and shows as much of the arc, by --share.
+  const [markerX1, markerY1] = polar(START, RADIUS)
+  const [markerX2, markerY2] = polar(START, RADIUS + 16)
 
   const ticks = Array.from({ length: 28 }, (_, i) => {
     const angle = START + (SWEEP * i) / 27
@@ -43,24 +47,19 @@ export default function GaugeCard({ aircraft }) {
         Airborne in view
       </h2>
       <div className="gauge-body">
-        <svg
-          className="gauge"
-          viewBox={`0 0 ${SIZE} ${SIZE}`}
-          role="img"
-          aria-label={`${percent}% of aircraft in view are airborne`}
-        >
-          <g className="gauge-ticks">{ticks}</g>
-          <path className="gauge-track" d={arc(START, START + SWEEP, RADIUS)} />
-          {share > 0 && <path className="gauge-value" d={arc(START, Math.max(end, START + 0.5), RADIUS)} />}
-          <line className="gauge-marker" x1={markerX1} y1={markerY1} x2={markerX2} y2={markerY2} />
-          <text x={CENTER} y={CENTER + 6} textAnchor="middle" className="gauge-number">
-            {percent}
-            <tspan className="gauge-unit" dx="2">%</tspan>
-          </text>
-        </svg>
+        <div className="gauge" role="img" aria-label={`${percent}% of aircraft in view are airborne`} style={{ '--share': share }}>
+          <svg viewBox={`0 0 ${SIZE} ${SIZE}`}>
+            <g className="gauge-ticks">{ticks}</g>
+            <path className="gauge-track" d={DIAL} />
+            {/* pathLength makes the whole arc 100 long, whatever its size */}
+            {share > 0 && <path className="gauge-value" d={DIAL} pathLength="100" />}
+            <line className="gauge-marker" x1={markerX1} y1={markerY1} x2={markerX2} y2={markerY2} />
+          </svg>
+          <p className="gauge-number"><Rolling text={String(percent)} /><span className="gauge-unit">%</span></p>
+        </div>
         <dl className="gauge-stats">
-          <div><dt>Airborne</dt><dd>{airborne.toLocaleString()}</dd></div>
-          <div><dt>On ground</dt><dd>{grounded.toLocaleString()}</dd></div>
+          <div><dt>Airborne</dt><dd><Rolling text={airborne.toLocaleString()} /></dd></div>
+          <div><dt>On ground</dt><dd><Rolling text={grounded.toLocaleString()} /></dd></div>
         </dl>
       </div>
     </article>

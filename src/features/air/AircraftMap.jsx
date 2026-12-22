@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { EMPTY_COLLECTION, sdfIcon, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
+import TargetLock from '../../shared/map/TargetLock'
 import { PLANE_PATH, altitudeBand, formatAltitude, projectedTrack } from './aircraft'
 
 const TRACK_LAYER = {
@@ -29,21 +30,6 @@ const TRAIL_POINTS_LAYER = {
   paint: { 'circle-radius': 3, 'circle-color': '#cfe3e4' },
 }
 
-const HALO_LAYER = {
-  id: 'air-halo',
-  type: 'circle',
-  source: 'air-aircraft',
-  filter: ['==', ['get', 'selected'], true],
-  paint: {
-    'circle-radius': 17,
-    'circle-color': 'rgba(111, 194, 201, 0.12)',
-    'circle-stroke-color': '#6fc2c9',
-    'circle-stroke-width': 1,
-    'circle-stroke-opacity': 0.7,
-    'circle-pitch-alignment': 'map',
-  },
-}
-
 // A solid ring around aircraft on the user's watchlist.
 const WATCHED_LAYER = {
   id: 'air-watched',
@@ -51,10 +37,10 @@ const WATCHED_LAYER = {
   source: 'air-aircraft',
   filter: ['==', ['get', 'watched'], true],
   paint: {
-    'circle-radius': 13,
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 4, 6, 13],
     'circle-color': 'rgba(228, 237, 237, 0.14)',
     'circle-stroke-color': '#e4eded',
-    'circle-stroke-width': 2,
+    'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 3, 1, 6, 2],
     'circle-pitch-alignment': 'map',
   },
 }
@@ -69,7 +55,8 @@ const PLANES_LAYER = {
     'icon-rotation-alignment': 'map',
     'icon-allow-overlap': true,
     'icon-ignore-placement': true,
-    'icon-size': ['interpolate', ['linear'], ['zoom'], 2, 0.45, 6, 0.75, 10, 1],
+    // From far away they shrink to sparks, or they would cover each other
+    'icon-size': ['interpolate', ['linear'], ['zoom'], 1, 0.12, 3, 0.22, 6, 0.75, 10, 1],
     'symbol-sort-key': ['case', ['get', 'selected'], 1, 0],
   },
   paint: {
@@ -95,7 +82,7 @@ function trailFeatures(trail) {
 }
 
 /**
- * Draws aircraft (ringed if on the watchlist), the selected aircraft's halo and label, and
+ * Draws aircraft (ringed if on the watchlist), brackets and a label on the selected one, and
  * a line for it: the trail behind it while followed, otherwise the projected heading ahead.
  */
 export default function AircraftMap({ aircraft, selected, trail, watchedIds, onSelect }) {
@@ -136,16 +123,20 @@ export default function AircraftMap({ aircraft, selected, trail, watchedIds, onS
   useMapLayer(TRACK_LAYER)
   useMapLayer(TRAIL_LAYER)
   useMapLayer(TRAIL_POINTS_LAYER)
-  useMapLayer(HALO_LAYER)
   useMapLayer(WATCHED_LAYER)
   useMapLayer(PLANES_LAYER)
   useMapClick('air-planes', (feature) => onSelect(feature.properties.icao24))
 
   if (!selected) return null
+  // The key makes these new ones for every aircraft, so they lock on and open again.
+  const lngLat = [selected.longitude, selected.latitude]
   return (
-    <MapLabel lngLat={[selected.longitude, selected.latitude]}>
-      <span className="globe-label-key">{selected.callsign}</span>
-      <span className="globe-label-value">{formatAltitude(selected.altitude)}</span>
-    </MapLabel>
+    <>
+      <TargetLock key={`lock-${selectedId}`} lngLat={lngLat} />
+      <MapLabel key={`label-${selectedId}`} lngLat={lngLat} offsetX={28}>
+        <span className="globe-label-key">{selected.callsign}</span>
+        <span className="globe-label-value">{formatAltitude(selected.altitude)}</span>
+      </MapLabel>
+    </>
   )
 }

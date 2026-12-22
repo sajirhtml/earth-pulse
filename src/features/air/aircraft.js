@@ -89,10 +89,10 @@ export function formatVerticalRate(rate) {
   return `${metresPerMinute > 0 ? '+' : ''}${metresPerMinute.toLocaleString()} m/min`
 }
 
-export function formatCoord(value, axis) {
+export function formatCoord(value, axis, digits = 2) {
   if (value == null) return { number: '—', hemisphere: '' }
   const hemisphere = axis === 'lat' ? (value >= 0 ? 'N' : 'S') : value >= 0 ? 'E' : 'W'
-  return { number: `${Math.abs(value).toFixed(2)}°`, hemisphere }
+  return { number: `${Math.abs(value).toFixed(digits)}°`, hemisphere }
 }
 
 const NO_CALLSIGN = 'Unknown callsign' // shown on screen, never saved
