@@ -3,9 +3,9 @@ import { randomInt } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { prisma } from '../db.js'
 import { withAdminLock } from './adminLock.js'
+import { idFromUrl, isText, pageOf } from './input.js'
 import { onlineUserIds, recheckUser, sendToAdmins } from './live.js'
 import { notify } from './notifications.js'
-import { idFromUrl, isText } from './validation.js'
 
 const PER_PAGE = 20
 const TEMPORARY_MS = 24 * 60 * 60 * 1000
@@ -16,17 +16,18 @@ const SAVED = { airWatchlist: 'Watched aircraft', airRegions: 'Tracked areas' }
 
 // GET /api/admin/stats
 export async function showStats(req, res) {
-  const [users, admins, suspended] = await Promise.all([
+  const [users, admins, suspended, openReports] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { role: 'ADMIN' } }),
     prisma.user.count({ where: { suspendedAt: { not: null } } }),
+    prisma.report.count({ where: { closedAt: null } }),
   ])
-  res.json({ users, admins, suspended, online: onlineUserIds().size })
+  res.json({ users, admins, suspended, online: onlineUserIds().size, openReports })
 }
 
 // GET /api/admin/users?q=ana&show=suspended&page=2
 export async function listUsers(req, res) {
-  const { q, show, page } = req.query
+  const { q, show } = req.query
   // The database reads % and _ as "anything". With a \ in front they are ordinary letters.
   const text = isText(q) ? q.trim().slice(0, 100).replace(/[\\%_]/g, '\\$&') : ''
   const where = { OR: [{ name: { contains: text } }, { email: { contains: text } }] }
@@ -34,13 +35,12 @@ export async function listUsers(req, res) {
   if (show === 'suspended') where.suspendedAt = { not: null }
 
   const total = await prisma.user.count({ where })
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE))
-  const current = Math.min(Math.max(1, Number.parseInt(page, 10) || 1), pages)
+  const { page, pages, skip, take } = pageOf(req.query.page, total, PER_PAGE)
   const rows = await prisma.user.findMany({
     where,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    skip: (current - 1) * PER_PAGE,
-    take: PER_PAGE,
+    skip,
+    take,
     include: { _count: true }, // how many rows of each table belong to them
   })
 
@@ -58,7 +58,7 @@ export async function listUsers(req, res) {
     online: online.has(user.id),
     saved: Object.entries(SAVED).map(([list, what]) => ({ what, count: user._count[list] })),
   }))
-  res.json({ users, total, page: current, pages })
+  res.json({ users, total, page, pages })
 }
 
 /**

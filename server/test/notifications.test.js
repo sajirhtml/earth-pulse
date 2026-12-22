@@ -72,6 +72,15 @@ test('a number as the target and a text that is too long arrive too', async () =
   assert.deepEqual(await listOf(ana), [])
 })
 
+test('a text cut in the middle of an emoji arrives without that emoji', async () => {
+  // An emoji counts as two characters, and the database refuses to store half of one.
+  await notify([ana.id], { title: `${'x'.repeat(119)}😀`, body: `${'y'.repeat(998)}😀😀` })
+  const [note] = await listOf(ana)
+  assert.equal(note?.title, 'x'.repeat(119))
+  assert.equal(note.body, `${'y'.repeat(998)}😀`)
+  await prisma.notification.deleteMany({ where: { id: note.id } })
+})
+
 test('you can mark your own read, and nobody else’s', async () => {
   await notify([ana.id], { title: 'One' })
   const [note] = await listOf(ana)

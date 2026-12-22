@@ -189,5 +189,5 @@ test('the counts at the top', async () => {
     prisma.user.count(), prisma.user.count({ where: { role: 'ADMIN' } }), prisma.user.count({ where: { suspendedAt: { not: null } } }),
   ])
   const { body } = await asBoss('GET', '/stats')
-  assert.deepEqual(body, { users, admins, suspended, online: 0 })
+  assert.deepEqual(body, { users, admins, suspended, online: 0, openReports: 0 })
 })

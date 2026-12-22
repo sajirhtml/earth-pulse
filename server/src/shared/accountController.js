@@ -2,10 +2,11 @@
 import bcrypt from 'bcryptjs'
 import { prisma } from '../db.js'
 import { withAdminLock } from './adminLock.js'
+import { isText } from './input.js'
 import { recheckUser } from './live.js'
 import { checkPassword, tooManyTries } from './passwordCheck.js'
 import { cookieOptions, publicUser, startSession } from './session.js'
-import { cleanEmail, emailProblem, isText, nameProblem, passwordProblem } from './validation.js'
+import { cleanEmail, emailProblem, nameProblem, passwordProblem } from './validation.js'
 
 const findMe = (req) => prisma.user.findUnique({ where: { id: req.user.id } })
 

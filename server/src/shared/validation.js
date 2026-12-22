@@ -1,10 +1,9 @@
 // The rules for account details, shared by sign up and the account page. Each ...Problem
 // function returns what to tell the person, or null if the value is fine.
 import bcrypt from 'bcryptjs'
+import { isText } from './input.js'
 
 export const MAX_EMAIL = 190 // what fits in the database
-
-export const isText = (value) => typeof value === 'string'
 
 // "  Ana@X.com " and "ana@x.com" are the same account.
 export const cleanEmail = (email) => email.trim().toLowerCase()
@@ -22,6 +21,3 @@ export function passwordProblem(password) {
   if (bcrypt.truncates(password)) return 'That password is too long. Use up to 72 English letters or 24 Bangla ones.'
   return null
 }
-
-/** The :id in the URL, or null if it isn't a whole number. */
-export const idFromUrl = (req) => (/^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : null)

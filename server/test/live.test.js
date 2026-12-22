@@ -145,6 +145,25 @@ test('what an admin does to an account shows in that person’s open page, and i
   await manage('PATCH', '', { suspended: true })
 })
 
+test('reports, answers and announcements reach open pages straight away', async () => {
+  const [page, admin] = [await connect(ana.cookie), await connect(boss.cookie)]
+  // Sends a request, and waits until both have heard what they should.
+  const hears = async (events, method, path, body, cookie) => {
+    const heard = events.map(([socket, event]) => once(socket, event, { signal: AbortSignal.timeout(3000) }))
+    const answer = await request(server.url, method, `/api${path}`, body, cookie)
+    assert.ok(answer.status < 300, `${path} answered ${answer.status}`)
+    await Promise.all(heard)
+    return answer.body
+  }
+  const { report } = await hears([[admin, 'reports'], [admin, 'notifications']], 'POST', '/reports', { topic: 'air', message: 'Hi' }, ana.cookie)
+  await hears([[page, 'reports'], [page, 'notifications'], [admin, 'reports']], 'POST', `/admin/reports/${report.id}/close`, { answer: 'Hello' }, boss.cookie)
+
+  const everyone = [[page, 'notifications'], [admin, 'notifications'], [admin, 'announcements']]
+  const { announcement } = await hears(everyone, 'POST', '/admin/announcements', { title: 'Hello all' }, boss.cookie)
+  await hears(everyone, 'DELETE', `/admin/announcements/${announcement.id}`, null, boss.cookie)
+  assert.ok(!page.heard.includes('announcements'))
+})
+
 test('without the channel, sending does nothing', async () => {
   await server.close() // commands such as demo:notify never start it
   sendToUser(ana.id, 'notifications')

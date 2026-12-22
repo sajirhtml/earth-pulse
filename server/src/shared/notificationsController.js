@@ -11,7 +11,7 @@ export async function listNotifications(req, res) {
     // By time and not by id: the online database doesn't always number rows in order.
     orderBy: [{ at: 'desc' }, { id: 'desc' }],
     take: MOST_SHOWN,
-    omit: { userId: true },
+    omit: { userId: true, announcementId: true },
   })
   res.json({ notifications })
 }

@@ -1,9 +1,10 @@
 // What happens on sign up, log in and log out.
 import bcrypt from 'bcryptjs'
 import { prisma } from '../db.js'
+import { isText } from './input.js'
 import { checkPassword, tooManyTries } from './passwordCheck.js'
 import { cookieOptions, publicUser, startSession, SUSPENDED } from './session.js'
-import { cleanEmail, emailProblem, isText, MAX_EMAIL, nameProblem, passwordProblem } from './validation.js'
+import { cleanEmail, emailProblem, MAX_EMAIL, nameProblem, passwordProblem } from './validation.js'
 
 export async function signup(req, res) {
   const { name, email, password } = req.body ?? {}

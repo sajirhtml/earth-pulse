@@ -6,14 +6,17 @@ import { app } from '../src/app.js'
 import { prisma } from '../src/db.js'
 import { startLive, stopLive } from '../src/shared/live.js'
 
-const removeTestUsers = () => prisma.user.deleteMany({ where: { email: { endsWith: '@test.local' } } })
+async function removeTestRows() {
+  await prisma.user.deleteMany({ where: { email: { endsWith: '@test.local' } } }) // and what they saved
+  await prisma.announcement.deleteMany() // these outlive the admin who sent them
+}
 
 // The tests add and delete accounts, so they only run on the test database (see run.js).
 const onTestDatabase = () => new URL(process.env.DATABASE_URL).pathname.endsWith('_test')
 
 export async function startServer() {
   if (!onTestDatabase()) throw new Error('Run the tests with "npm test", which uses a test database')
-  await removeTestUsers() // left over if an earlier run was stopped halfway
+  await removeTestRows() // left over if an earlier run was stopped halfway
   const server = createServer(app)
   startLive(server)
   server.listen(0, '127.0.0.1')
@@ -24,7 +27,7 @@ export async function startServer() {
       stopLive()
       server.closeAllConnections()
       server.close()
-      await removeTestUsers()
+      await removeTestRows()
       await prisma.$disconnect()
     },
   }
