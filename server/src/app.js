@@ -9,6 +9,7 @@ import waterRoutes from './features/water/routes.js'
 import accountRoutes from './shared/accountRoutes.js'
 import adminRoutes from './shared/adminRoutes.js'
 import authRoutes from './shared/authRoutes.js'
+import notificationsRoutes from './shared/notificationsRoutes.js'
 
 export const app = express()
 
@@ -19,6 +20,7 @@ app.use(cookieParser()) // reads cookies into req.cookies
 app.use('/api/auth', authRoutes)
 app.use('/api/account', accountRoutes)
 app.use('/api/admin', adminRoutes)
+app.use('/api/notifications', notificationsRoutes)
 app.use('/api/air', airRoutes)
 app.use('/api/water', waterRoutes)
 app.use('/api/land', landRoutes)

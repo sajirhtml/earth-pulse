@@ -9,11 +9,13 @@ const { createServer } = await import('node:http')
 const { app } = await import('./app.js')
 const { startRecorder } = await import('./features/air/recorder.js')
 const { startLive } = await import('./shared/live.js')
+const { startCleanUp } = await import('./shared/notifications.js')
 
 const port = process.env.PORT || 3000
 const server = createServer(app)
 startLive(server) // tells open pages when something changed
 server.listen(port, () => {
   console.log(`Earth Pulse server on http://localhost:${port}`)
+  startCleanUp() // deletes notifications older than a week
   startRecorder() // Air: saves where watched aircraft are, once a minute
 })

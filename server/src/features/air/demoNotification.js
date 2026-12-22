@@ -5,6 +5,7 @@
 //   npm run demo:notify -- you@example.com     that person's most recent one
 import { pathToFileURL } from 'node:url'
 import { prisma } from '../../db.js'
+import { notifyActive } from './notifier.js'
 
 /** Returns { aircraft, owner }, or null if there is no saved aircraft to notify about. */
 export async function createDemoNotification(email) {
@@ -14,7 +15,7 @@ export async function createDemoNotification(email) {
     include: { user: true },
   })
   if (!entry) return null
-  await prisma.airNotification.create({ data: { watchId: entry.id, at: new Date() } })
+  await notifyActive(entry, false)
   return {
     aircraft: entry.nickname || entry.callsign || entry.registration || entry.icao24,
     owner: entry.user.email,

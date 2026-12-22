@@ -178,10 +178,10 @@ ul { padding: 0; list-style: none; }
 .layer-dot.is-loading { background: var(--accent); animation: layer-pulse 1s ease-in-out infinite alternate; }
 @keyframes layer-pulse { to { opacity: .25; } }
 
-/* Right column: feed notices, then the log in button (which stays visible on phones) */
+/* Right column: feed notices or the time of the last update, then the bell and your account */
 .topbar-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; justify-self: end; min-width: 0; }
 .topbar-right .ghost-button { flex: none; margin-top: 0; white-space: nowrap; }
-.feed-status { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; min-width: 0; }
+.feed-status { display: flex; justify-content: flex-end; align-items: center; gap: 10px; min-width: 0; }
 .feed-pill, .feed-warning {
   display: inline-flex;
   align-items: center;
@@ -191,13 +191,18 @@ ul { padding: 0; list-style: none; }
   border-radius: 999px;
   font: 500 12px var(--mono);
 }
-.feed-pill { color: var(--muted); font-family: var(--sans); }
+.feed-pill { color: var(--muted); font-family: var(--sans); white-space: nowrap; }
 .feed-time { color: var(--ink); font-family: var(--mono); }
 .feed-warning {
+  min-width: 0;
+  padding-block: 4px;
   color: var(--warning);
   background: linear-gradient(160deg, rgba(217, 163, 95, .16), rgba(217, 163, 95, .04) 60%), var(--glass-fill);
   font-family: var(--sans);
+  line-height: 1.25;
 }
+/* At most two lines, so the bar keeps its height. Pointing at it shows all of it. */
+.feed-warning span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
 /* MapLabel: pill pinned to a point on the globe */
 .globe-label {
@@ -382,6 +387,11 @@ ul { padding: 0; list-style: none; }
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+}
+
+/* Small laptops: the toggle moves next to the brand, which leaves the right column more room */
+@media (max-width: 1340px) {
+  .topbar { grid-template-columns: auto auto 1fr; }
 }
 
 /* Tablet and phone: globe on top, panels stacked below */

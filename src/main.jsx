@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.jsx'
 import AuthProvider from './shared/auth/AuthProvider.jsx'
 import LiveProvider from './shared/live/LiveProvider.jsx'
+import NotificationsProvider from './shared/notifications/NotificationsProvider.jsx'
 import NoticeProvider from './shared/ui/NoticeProvider.jsx'
 
 createRoot(document.getElementById('root')).render(
@@ -11,7 +12,9 @@ createRoot(document.getElementById('root')).render(
     <NoticeProvider>
       <AuthProvider>
         <LiveProvider>
-          <App />
+          <NotificationsProvider>
+            <App />
+          </NotificationsProvider>
         </LiveProvider>
       </AuthProvider>
     </NoticeProvider>
