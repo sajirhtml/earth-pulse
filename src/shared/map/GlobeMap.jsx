@@ -115,6 +115,9 @@ export default function GlobeMap({ inOrbit, onReady, onArrive, onViewportChange 
       zoom: reduced ? INITIAL_ZOOM : 1.3,
       minZoom: 1,
       maxZoom: 14,
+      // Icons appear at once. To fade them in, the map would draw 18 more frames after every change,
+      // each time blurring the glass over it again, and moving things change all the time.
+      fadeDuration: 0,
       attributionControl: { compact: true },
     })
     drawSpace(spaceRef.current, map)

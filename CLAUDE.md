@@ -280,7 +280,7 @@ Things to know before you animate something here:
 - **Fade the glass element itself, never what's around it.** Opacity on `.side-panel`, `.layer-section`, `.hud` or a dialog switches off the blur inside until the fade is over.
 - **Animate `translate` and `scale`, not `transform`.** Banners, pop-ups and the readout on phones are positioned with `transform`.
 - **MapLibre sets `transform` and `opacity` on everything pinned to the globe.** Animate something inside it, or `clip-path`.
-- **Every redraw of the map blurs all the glass over it again.** So no endless animation in map layers.
+- **Every redraw of the map blurs all the glass over it again.** So no endless animation in map layers. It's also why icons appear at once (`fadeDuration: 0`): to fade them in, the map would draw 18 more frames after every change of a source.
 - **`text-shadow` is cut off inside a digit drum.** Use `filter: drop-shadow()` on what's around it.
 
 Layout: the globe fills the screen. The top bar (brand on the left, Home and the layer toggle centred; feed notices, the bell and your account on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 1340px the middle sits next to the brand, to leave room on the right; below 1020px it gets a row of its own. Below 900px the globe is 62vh on top and the cards stack underneath. Whatever starts under the top bar uses `top: var(--topbar-height)`; a module's follow banner (a `.glass` element with `follow-banner` in its class name) gets that by itself.
