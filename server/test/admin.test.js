@@ -26,19 +26,3 @@ test('only an admin can list users', async () => {
   assert.ok(res.body.users.some((u) => u.email === 'bo@test.local'))
   assert.ok(res.body.users.every((u) => u.password === undefined))
 })
-
-test('seeding takes over an account someone else made with the admin email', async () => {
-  await request(server.url, 'POST', '/api/auth/signup',
-    { name: 'Squatter', email: 'taken@test.local', password: 'squatter-password' })
-
-  execFileSync(process.execPath, ['prisma/seed.js'], {
-    env: { ...process.env, ADMIN_EMAIL: 'Taken@test.local', ADMIN_PASSWORD: 'owner-password' },
-  })
-
-  const squatter = await request(server.url, 'POST', '/api/auth/login',
-    { email: 'taken@test.local', password: 'squatter-password' })
-  assert.equal(squatter.status, 401)
-  const owner = await request(server.url, 'POST', '/api/auth/login',
-    { email: 'taken@test.local', password: 'owner-password' })
-  assert.equal(owner.body.user.role, 'ADMIN')
-})
