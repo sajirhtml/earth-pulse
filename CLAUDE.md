@@ -60,7 +60,7 @@ server/
 └── src/
     ├── app.js, index.js, db.js
     ├── shared/                     # login, accounts, admin pages, reports, notifications, live channel (each has a section below)
-    └── features/                   # air/ (live aircraft), water/ (live ships), land/ (the address of a place)
+    └── features/                   # air/ (live aircraft; feeds.js asks the feeds, input.js checks requests), water/ (live ships), land/ (the address of a place)
 
 src/
 ├── App.jsx                         # the shell: top bar + layer toggle, globe, HUD slot, side panel, open page
@@ -99,6 +99,8 @@ src/
     │   ├── useFollow.js            # following one aircraft: polling, trail, camera
     │   ├── useWatchlist.js, watchlist.js, watchlistApi.js
     │   ├── history.js              # recorded positions -> flights to replay
+    │   ├── time.js                 # clock, day and time-range labels
+    │   ├── showGlobeOnPhones.js    # scrolls up to the globe on phones
     │   ├── traffic.js              # traffic counts -> chart bars
     │   ├── useRegions.js, regionsApi.js
     │   ├── search.js, trail.js, countries.js

@@ -95,11 +95,17 @@ export function formatCoord(value, axis) {
   return { number: `${Math.abs(value).toFixed(2)}°`, hemisphere }
 }
 
+const NO_CALLSIGN = 'Unknown callsign' // shown on screen, never saved
+
+/** The callsign to save, or '' if the aircraft isn't sending one. */
+export const knownCallsign = ({ callsign }) => (callsign === NO_CALLSIGN ? '' : callsign)
+
 // Unit conversions from the ADS-B feeds (feet, knots, feet per minute) to SI.
 const FEET = 0.3048
 const KNOTS = 1852 / 3600
 const FEET_PER_MINUTE = FEET / 60
 const NAUTICAL_MILE = 1852
+const EARTH_RADIUS = 6371000
 
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
 
@@ -128,7 +134,7 @@ export function toAircraft(raw) {
 
   return {
     icao24: raw.hex?.replace(/^~/, '').toUpperCase() || 'UNKNOWN',
-    callsign: raw.flight?.trim() || raw.r || 'Unknown callsign',
+    callsign: raw.flight?.trim() || raw.r || NO_CALLSIGN,
     registration: raw.r || '',
     description: [type, raw.r].filter(Boolean).join(' · ') || 'Unknown aircraft type',
     longitude,
@@ -165,7 +171,7 @@ function distanceMeters([lng1, lat1], [lng2, lat2]) {
   const dLat = (lat2 - lat1) * toRad
   const dLng = (lng2 - lng1) * toRad
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLng / 2) ** 2
-  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)))
+  return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(a)))
 }
 
 // Both feeds answer "aircraft within N nautical miles of a point", up to 250 nm.
@@ -192,7 +198,7 @@ export function queryCovers(outer, inner) {
   return gap + inner.radiusNm <= outer.radiusNm
 }
 
-// Our server asks the ADS-B feeds (server/src/features/air/controller.js) and says which
+// Our server asks the ADS-B feeds (server/src/features/air/feeds.js) and says which
 // one answered. The timeout is longer than the server's two feed timeouts together.
 // When both feeds are down, an area answer may be the last one the server saved instead
 // (server/src/features/air/snapshots.js): then stale is true and fetchedAt says when it was live.
@@ -314,8 +320,7 @@ export function deriveAlert(aircraft, selected) {
 
 // Great-circle destination from a start point, bearing (deg) and distance (m).
 function destinationPoint([lng, lat], bearing, distance) {
-  const R = 6371000
-  const δ = distance / R
+  const δ = distance / EARTH_RADIUS
   const θ = (bearing * Math.PI) / 180
   const φ1 = (lat * Math.PI) / 180
   const λ1 = (lng * Math.PI) / 180
@@ -324,11 +329,15 @@ function destinationPoint([lng, lat], bearing, distance) {
   return [((((λ2 * 180) / Math.PI + 540) % 360) - 180), (φ2 * 180) / Math.PI]
 }
 
-export function projectedTrack(aircraft, minutes = 10, steps = 12) {
-  const speed = aircraft.speed ?? 0
-  const start = [aircraft.longitude, aircraft.latitude]
-  const total = speed * minutes * 60
-  return Array.from({ length: steps + 1 }, (_, i) => destinationPoint(start, aircraft.heading ?? 0, (total * i) / steps))
+const TRACK_SECONDS = 10 * 60
+const TRACK_STEPS = 12 // enough points for the line to follow the Earth's curve
+
+/** Where an aircraft will be over the next 10 minutes if it keeps its heading and speed. */
+export function projectedTrack({ longitude, latitude, heading, speed }) {
+  const total = speed * TRACK_SECONDS
+  return Array.from({ length: TRACK_STEPS + 1 }, (_, i) =>
+    destinationPoint([longitude, latitude], heading, (total * i) / TRACK_STEPS),
+  )
 }
 
 export const PLANE_PATH =

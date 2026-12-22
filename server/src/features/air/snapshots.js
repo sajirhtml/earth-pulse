@@ -3,7 +3,7 @@
 // saved positions, marked as stale, instead of an error.
 import { prisma } from '../../db.js'
 
-export const SNAPSHOT_KEEP_MS = 24 * 60 * 60 * 1000
+const SNAPSHOT_KEEP_MS = 24 * 60 * 60 * 1000
 
 // Only what the app reads (toAircraft in src/features/air/aircraft.js). The feeds send many
 // more fields, and a busy area would otherwise come near MariaDB's default 1 MB query limit.

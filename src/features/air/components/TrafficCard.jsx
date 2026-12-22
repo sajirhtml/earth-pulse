@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { formatCoord, viewQuery } from '../aircraft'
-import { formatClock } from '../history'
 import { fetchTraffic } from '../regionsApi'
+import { formatClock } from '../time'
 import { areaKm, bucketTraffic } from '../traffic'
 import useRegions from '../useRegions'
 import TrafficChart from './TrafficChart'
@@ -17,7 +17,7 @@ function coordinates({ latitude, longitude }) {
     const { number, hemisphere } = formatCoord(value, axis)
     return `${number} ${hemisphere}`
   }
-  return `${part(latitude, 'lat')}, ${part(longitude, 'lon')}`
+  return `${part(latitude, 'lat')}, ${part(longitude, 'lng')}`
 }
 
 // The counts for one area. Mounted afresh for each area, so nothing carries over.
@@ -154,7 +154,7 @@ export default function TrafficCard({ viewport, readOnly = false }) {
   else if (!regions.length && !adding) note = 'Move the map over a place, then press Track this area to count the planes there.'
 
   return (
-    <article className="card traffic-card">
+    <article className="card">
       <h2 className="card-title">Air traffic</h2>
       {note && <p className="card-note">{note}</p>}
       {removeError && <p className="card-note watch-error" role="alert">{removeError}</p>}

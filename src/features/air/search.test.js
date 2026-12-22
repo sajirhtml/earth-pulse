@@ -2,10 +2,11 @@
 //   node --test "src/features/air/*.test.js"
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { toAircraft } from './aircraft.js'
+import { knownCallsign, toAircraft } from './aircraft.js'
 import { countryOf } from './countries.js'
-import { addRecent, combineResults, matchAircraft } from './search.js'
+import { addRecent, matchAircraft } from './search.js'
 import { TRAIL_MS, extendTrail } from './trail.js'
+import { addMissing } from './watchlist.js'
 
 const plane = (icao24, callsign, registration = '') => ({ icao24, callsign, registration })
 const PLANES = [
@@ -40,13 +41,20 @@ test('fewer than two characters matches nothing', () => {
 
 test('worldwide results come first and nearby duplicates are dropped', () => {
   const fresh = { ...PLANES[1], callsign: 'UAE9825-NEW' }
-  const combined = combineResults([fresh], [PLANES[1], PLANES[0]])
+  const combined = addMissing([fresh], [PLANES[1], PLANES[0]])
   assert.deepEqual(callsigns(combined), ['UAE9825-NEW', 'BBC412'])
 })
 
 test('aircraft from the feed keep their registration, so it can be searched', () => {
   assert.equal(toAircraft({ hex: '896615', r: 'A6-EFW', lat: 1, lon: 2 }).registration, 'A6-EFW')
   assert.equal(toAircraft({ hex: '896615', lat: 1, lon: 2 }).registration, '')
+})
+
+test('a missing callsign is shown as unknown, but never saved as if it were one', () => {
+  const unnamed = toAircraft({ hex: '896615', lat: 1, lon: 2 })
+  assert.equal(unnamed.callsign, 'Unknown callsign')
+  assert.equal(knownCallsign(unnamed), '')
+  assert.equal(knownCallsign(toAircraft({ hex: '896615', flight: 'UAE9825 ', lat: 1, lon: 2 })), 'UAE9825')
 })
 
 test('the country of registration comes from the ICAO address', () => {

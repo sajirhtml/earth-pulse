@@ -489,7 +489,7 @@ When the user deletes the thing it was about, take its notifications back with `
 - **`App.css` loads after your CSS**, so it wins ties. To override a shared class, use two classes: `.water-card.card { … }`.
 - **The lint check rejects `Date.now()` or `new Date()` while rendering.** Get the time inside an effect or an event handler and keep it in state.
 - **The map only zooms in to level 14.** Changing that is a change to `shared/`.
-- **Don't call outside services from the browser for each visitor.** Call them from the server and keep the answer for a while, as `server/src/features/air/controller.js` does.
+- **Don't call outside services from the browser for each visitor.** Call them from the server and keep the answer for a while, as `server/src/features/air/feeds.js` does.
 - **The server accepts at most 100 KB per request** (this matters for long recorded trips).
 - **Restart the server after editing `.env`.** It restarts by itself for code changes, but not for that.
 - **A server job that runs on a timer** (like Air's recorder) has to be started from `server/src/index.js`, which is shared. It's a two-line change; tell the others.

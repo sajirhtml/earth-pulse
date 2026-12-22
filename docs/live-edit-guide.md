@@ -49,7 +49,9 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/shared/live.js` | Tells open pages that something changed, so they fetch it again (Socket.IO). |
 | `src/shared/notifications.js` | `notify()`, which any module calls to tell a user something. Also deletes old notifications. |
 | `src/shared/notificationsRoutes.js`, `notificationsController.js` | A user's notifications: list them and mark them read. |
-| `src/features/air/controller.js` | Fetches live aircraft (an area, one aircraft, or a search) and remembers each answer for a few seconds. |
+| `src/features/air/controller.js` | Answers the live aircraft URLs: an area, one aircraft, or a search. |
+| `src/features/air/feeds.js` | Asks adsb.fi and adsb.lol for aircraft, and remembers each answer for a few seconds. |
+| `src/features/air/input.js` | Checks what the browser sent, for all the Air controllers. |
 | `src/features/air/snapshots.js` | Saves the last feed answer for each area in `AirSnapshot`, and finds one to send when both feeds are down. |
 | `src/features/air/recorder.js` | Once a minute, saves where watched aircraft are, for replaying later. |
 | `src/features/air/sampler.js` | Every five minutes, counts the planes flying in each saved area, for the charts. |

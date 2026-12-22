@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../../shared/auth/authContext'
+import { knownCallsign } from './aircraft'
 import { clearSearches, fetchSearches, saveSearch } from './searchesApi'
 import { addRecent } from './search'
 
 const RECENT_KEY = 'earth-pulse:air-recent'
+const NOTHING = []
 
 function loadLocal() {
   try {
@@ -24,44 +26,43 @@ export function useRecentSearches() {
   const { user } = useAuth()
   const userId = user?.id ?? null
   const [local, setLocal] = useState(loadLocal)
-  const [saved, setSaved] = useState([])
+  // Remembering whose list this is means a different log in never sees the previous one's.
+  const [saved, setSaved] = useState({ userId: null, searches: NOTHING })
 
   useEffect(() => {
     if (!userId) return
     let ignore = false
     fetchSearches()
-      .then((searches) => !ignore && setSaved(searches))
+      .then((searches) => !ignore && setSaved({ userId, searches }))
       .catch(() => {}) // the list just stays empty
     return () => {
       ignore = true
     }
   }, [userId])
 
-  const add = useCallback(
-    (item) => {
-      if (userId) {
-        setSaved((previous) => addRecent(previous, item))
-        saveSearch(item).catch(() => {}) // the list on screen is already right; it is only a convenience
-      } else {
-        setLocal((previous) => {
-          const next = addRecent(previous, item)
-          localStorage.setItem(RECENT_KEY, JSON.stringify(next))
-          return next
-        })
-      }
-    },
-    [userId],
-  )
+  const savedHere = saved.userId === userId ? saved.searches : NOTHING
 
-  const clear = useCallback(() => {
+  const add = (aircraft) => {
+    const item = { ...aircraft, callsign: knownCallsign(aircraft) }
     if (userId) {
-      setSaved([])
+      setSaved({ userId, searches: addRecent(savedHere, item) })
+      saveSearch(item).catch(() => {}) // the list on screen is already right; it is only a convenience
+    } else {
+      const next = addRecent(local, item)
+      setLocal(next)
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+    }
+  }
+
+  const clear = () => {
+    if (userId) {
+      setSaved({ userId, searches: NOTHING })
       clearSearches().catch(() => {})
     } else {
-      setLocal([])
+      setLocal(NOTHING)
       localStorage.removeItem(RECENT_KEY)
     }
-  }, [userId])
+  }
 
-  return { recent: userId ? saved : local, add, clear }
+  return { recent: userId ? savedHere : local, add, clear }
 }

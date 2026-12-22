@@ -1,17 +1,15 @@
 // Every five minutes, counts the planes in the air in each saved area, for the traffic charts.
 // Called from the recorder's once-a-minute round (recorder.js).
 import { prisma } from '../../db.js'
-import { areaAircraft } from './controller.js'
+import { FEET, areaAircraft, waitBetweenRequests } from './feeds.js'
 
 export const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 // Rounds are a minute apart plus however long they take, so "five minutes" allows half a minute early.
 const DUE_AFTER_MS = 4.5 * 60 * 1000
-const GAP_BETWEEN_REQUESTS_MS = 1100 // adsb.fi allows about one a second
 
 // The same altitude bands as the colours on the map (ALTITUDE_BANDS in the website's aircraft.js).
 const LOW_BELOW_M = 3000
 const HIGH_FROM_M = 9000
-const FEET = 0.3048
 
 // How many aircraft are in the air in each band. Parked ones, and ones with no position, are left out.
 function countByAltitude(aircraft) {
@@ -26,8 +24,6 @@ function countByAltitude(aircraft) {
   }
   return counts
 }
-
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Counts every area that hasn't been counted for five minutes, and deletes counts older than a week. */
 export async function sampleTraffic() {
@@ -48,7 +44,7 @@ export async function sampleTraffic() {
   }
 
   for (const { circle, regionIds } of circles.values()) {
-    await wait(GAP_BETWEEN_REQUESTS_MS)
+    await waitBetweenRequests()
     try {
       const counts = countByAltitude((await areaAircraft(circle)).aircraft)
       const at = new Date()
