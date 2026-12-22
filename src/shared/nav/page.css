@@ -1,13 +1,24 @@
-/* A page over the globe (Page.jsx). The dark layer covers the whole screen; the content
-   scrolls below the top bar, so nothing slides under the buttons there. */
+/* A page over the globe (Page.jsx). The content scrolls below the top bar, so nothing slides
+   under the buttons there. */
 .page {
   position: fixed;
   z-index: 3;
   inset: 0;
   display: flex;
   padding-top: var(--topbar-height);
-  background: rgba(9, 14, 15, .84);
 }
+/* The dark layer behind a page. It isn't part of the page, because React removes that at once
+   when it closes, and this still has to fade out. */
+.scrim {
+  position: fixed;
+  z-index: 3;
+  inset: 0;
+  background: rgba(9, 14, 15, .84);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.app-shell:has(> .page) > .scrim { opacity: 1; visibility: visible; }
 /* Only the globe shows through. The panels, readouts and banners would be clutter behind the page. */
 .map-view[inert] > :not(.globe),
 .map-view[inert] > .globe > .glass { visibility: hidden; }
@@ -33,6 +44,19 @@
 .page-column { display: grid; gap: 16px; min-width: 0; }
 
 .page-prompt { max-width: 440px; }
+
+/* The cards come down onto the page, each a moment after the one before it. Browsers that don't
+   know sibling-index() bring them in together. */
+@media (prefers-reduced-motion: no-preference) {
+  .scrim { transition: opacity .4s var(--ease-out), visibility .4s; }
+  .page-header,
+  .page-content > .segments,
+  .page-content > .data-grid,
+  .page :not(dialog) > .card {
+    animation: settle-in var(--settle) var(--ease-out) backwards;
+    animation-delay: calc(sibling-index() * 45ms);
+  }
+}
 
 @media (max-width: 900px) {
   .page-columns { grid-template-columns: minmax(0, 1fr); }

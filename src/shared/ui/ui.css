@@ -160,6 +160,36 @@
   line-height: 1.5;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  /* These only arrive: React takes them off the page the moment they close */
+  dialog > .card, .notice.glass { animation: rise-in var(--settle) var(--spring); }
+  dialog::backdrop { animation: fade-in var(--quick) var(--ease-out); }
+
+  /* A closed menu stays on the page, so it can move both ways, out of the corner under its button.
+     @starting-style is what it opens from. allow-discrete keeps it on screen, and on top, until it
+     has faded out. */
+  .menu.glass {
+    opacity: 0;
+    scale: .9;
+    transform-origin: top right;
+    transition:
+      opacity var(--quick) var(--ease-out),
+      scale var(--quick) var(--ease-out),
+      display var(--quick) allow-discrete,
+      overlay var(--quick) allow-discrete;
+  }
+  .menu.glass:popover-open {
+    opacity: 1;
+    scale: 1;
+    transition-duration: var(--quick), var(--settle), var(--quick), var(--quick);
+    transition-timing-function: var(--ease-out), var(--spring), ease, ease;
+  }
+  @starting-style {
+    .menu.glass:popover-open { opacity: 0; scale: .9; }
+  }
+  .menu.glass:not(:popover-open) { pointer-events: none; }
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .dialog > .card, .menu.glass, .notice.glass { background-color: var(--panel-solid); }
 }

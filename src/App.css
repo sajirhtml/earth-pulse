@@ -35,6 +35,14 @@
     inset 0 -1px 0 rgba(0, 0, 0, .16),
     0 8px 18px -8px rgba(0, 0, 0, .55);
 
+  /* Motion: something moves because live data moved it, or because someone pressed something.
+     Nothing loops for decoration. --spring runs a little past the end and settles back; the
+     browser joins its points with straight lines. --ease-out is for fading and sliding. */
+  --spring: linear(0, .062, .206, .383, .56, .717, .844, .938, 1.002, 1.04, 1.059, 1.063, 1.059, 1.049, 1.038, 1.027, 1.017, 1.009, 1.003, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --quick: .2s;
+  --settle: .5s;
+
   --radius-card: 20px;
   --radius-tile: 12px;
   --radius-chip: 8px;
@@ -99,6 +107,14 @@ ul { padding: 0; list-style: none; }
   pointer-events: none;
 }
 
+/* How things arrive. There is only a "from", so each one ends in its own normal look. They use
+   translate and scale, because some of these are already positioned with transform. Put them on the
+   glass itself: fading something around it switches the blur off until the fade is done. */
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 16px; } }
+@keyframes drop-in { from { opacity: 0; translate: 0 -16px; } }
+@keyframes settle-in { from { opacity: 0; scale: 1.04; } }
+
 /* Shell: the globe fills the screen, everything else floats over it */
 .app-shell {
   position: relative;
@@ -143,6 +159,9 @@ ul { padding: 0; list-style: none; }
 /* A module's "Following ..." banner over the globe always starts right under the top bar,
    whatever its own CSS says, because the bar is taller on narrow screens. */
 .app-shell [class*='follow-banner'].glass { top: var(--topbar-height); }
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell [class*='follow-banner'].glass { animation: drop-in var(--settle) var(--spring); }
+}
 
 /* Layer toggle: one button per module in src/shared/layers/registry.js.
    .segments and .segment give any other row of choices the same look: buttons with
