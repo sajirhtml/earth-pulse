@@ -102,6 +102,7 @@ src/
     │   ├── AircraftMap.jsx         # what Air draws on the globe
     │   ├── aircraft.js             # fetching from our API + ADS-B parsing, formatters, alert rules, geo math
     │   ├── useFollow.js            # following one aircraft: polling, trail, camera
+    │   ├── glide.js, useGlide.js   # planes fly on between two reports: the maths, and when to redraw
     │   ├── useWatchlist.js, watchlist.js, watchlistApi.js
     │   ├── history.js              # recorded positions -> flights to replay
     │   ├── time.js                 # clock, day and time-range labels
@@ -190,8 +191,16 @@ src/
 1. `AirLayer` fetches the circle around the view centre (`viewQuery`, capped at 250 nm, the feeds' limit) whenever `useViewport()` changes, then refreshes every 15 s while the tab is visible. A view the last answer already covers (`queryCovers`) reuses it until it is 15 s old. Requests are at least 2 s apart, and the effect's cleanup cancels the pending or running request.
 2. On failure it keeps the last aircraft (4 demo aircraft at first) and reports `state: 'demo'` with a message.
 3. It auto-selects when nothing is selected, or when its own selection left the view (the aircraft nearest the map centre). It never takes the selection from another layer. It uses `autoSelect`, which does nothing if the selection has changed since the last render: an answer that arrives just after you press Follow can't undo it.
-4. `AircraftMap` draws with the map hooks: the SDF plane icon tinted by altitude band and rotated by heading, a halo for the selected plane, a dashed line about 10 minutes ahead (`projectedTrack`), and a `MapLabel` with callsign and altitude.
-5. While it owns the selection, it fills the HUD (`<Hud><TelemetryHud/></Hud>`).
+4. `AircraftMap` draws with the map hooks: the SDF plane icon tinted by altitude band and rotated by heading, a dashed line about 10 minutes ahead (`projectedTrack`), and for the selected plane a `TargetLock` and a `MapLabel` with callsign and altitude. The last two have the ICAO address in their `key`, so they lock on and open again for each plane.
+5. While Air owns the selection, `AircraftMap` also fills the HUD (`<Hud><TelemetryHud/></Hud>`), because its coordinates move along with the plane.
+
+### Between two reports
+
+- Planes don't wait for the next answer: `useGlide` returns the same aircraft, each where it should be by now. That is its last report, moved along its heading at its speed, for a minute at most (`glide.js`, tested in `glide.test.js`). Measured on live traffic, that is typically 25 to 40 m off after 15 s.
+- When the next report comes in, a plane closes the gap in 1.5 s. New planes, and ones more than 20 km away, are there at once. Planes on the ground, demo traffic and saved positions stay where they were reported (`live` is false or missing), and with reduced motion so does everything else.
+- It redraws when the fastest plane has moved half a pixel: every 1.6 s at the zoom the app lands on, about every 0.3 s while following, 20 times a second at most.
+- Only the map and the HUD show these estimates. The cards, the alerts and what's saved use the reported positions, and both aircraft cards say so (`estimateNote`). Screen readers get the reported position too (`spoken` in `Rolling`).
+- The server repeats an answer for up to 15 s without saying how old it is. `readAnswer` in `aircraft.js` recognises one it has had before by its text and gives back the same aircraft with their first times (`answers.test.js`). Otherwise old positions would look new and planes would fly backwards.
 
 ### Saved snapshots (the live map's database part)
 
@@ -205,7 +214,7 @@ src/
 ### Search and follow
 
 - `FlightSearch` matches part of a callsign, ICAO address or registration against the aircraft loaded for the view (`search.js`), and after a typing pause also calls `GET /api/air/search?q=…`, which finds a **complete** code anywhere in the world. The feeds can't do partial matches worldwide.
-- `useFollow` polls `GET /api/air/aircraft/:hex` every 5 s, keeps a 10-minute trail (`trail.js`) and keeps the map centred. Stop, dragging the map, or selecting something else ends it. While following, `AirLayer` never auto-selects another aircraft.
+- `useFollow` polls `GET /api/air/aircraft/:hex` every 5 s, keeps a 10-minute trail (`trail.js`) and keeps the map centred: with each report the camera moves to where the aircraft will be a second later. The trail fades out towards its oldest end (`line-gradient`) and runs on to where the plane is drawn. Stop, dragging the map, or selecting something else ends it. While following, `AirLayer` never auto-selects another aircraft.
 - The feeds don't give the country of registration; `countries.js` works it out from the ICAO address.
 - Tests: `node --test "src/features/air/*.test.js"` from the project root.
 - Recent searches: logged in, the flights picked from the search box are kept in `AirRecentSearch` (newest 3 per user) through `GET/POST/DELETE /api/air/searches` and `DELETE /api/air/searches/:id`, all behind `requireLogin` (`server/src/features/air/searchesController.js`). Logged out, `useRecentSearches` keeps them in `localStorage`. After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
@@ -372,6 +381,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Motion (shared):** the app opens in space and lands on Bangladesh, pages lift the camera to orbit, glass reacts to the mouse, and menus, pop-ups and cards arrive instead of appearing. Added digits that turn, the target lock, and stars and a compass ring behind the globe. This replaced the rule "motion only in response to the user, except the single fly-in on load". See "Motion" under "Design system", "How the shell works" and "Pages".
 
+- **Motion (Air):** planes fly on between two reports, the followed one with a fading trail. The readout and the gauge turn like instruments, chart bars grow, brackets replaced the halo around the selected plane, and planes shrink to sparks seen from orbit. The readout shows three decimals. See "Between two reports" above.
+
 - **Layer choices no longer remembered:** `App.jsx` stopped saving which layers are on in `localStorage`; every visit opens with the `defaultOn` layers. Layers can still be on together.
 
 ## Known gaps
@@ -386,6 +397,7 @@ If your layer throws, only your section shows an error card ("The Water layer st
 - The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
+- When several people look at the same area, one of them can get an answer the server already had, up to 15 s old, without knowing it. Their planes are then drawn a little behind and catch up with the next answer. Sending along when the server got the answer would solve it.
 - adsb.fi allows about 1 request a second and is for non-commercial use. adsb.lol is slower (5–25 s for a 250 nm circle).
 
 ## Git rules for this repo

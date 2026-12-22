@@ -223,6 +223,10 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 
 **How does the ring know how big the globe is on the screen?** It's a right-angled triangle: the camera, the middle of the Earth, and the point where a line from the camera just touches the globe. The camera's distance follows from its angle of view and the height of the map, the globe's radius from the zoom. The drawing and the formula are at the top of `src/shared/map/space.js`.
 
+**The feed is asked every 15 seconds. How can the planes move all the time?** Between two answers the map works out where each plane should be by now: where it was, plus its speed times the time since then, along its heading. When the next answer comes in, the plane closes the small gap in a second and a half (`glide.js`). The cards keep showing what was really reported.
+
+**Isn't that making up data?** It's an estimate, and the card says so. It never looks further than a minute ahead, planes on the ground and saved positions don't move, and nothing estimated is saved or used for an alert.
+
 **How do the icons stay sharp at every size and angle?** `sdfIcon` doesn't give MapLibre a picture of the plane or ship, but for every pixel how far it is from the outline, positive inside and negative outside. From that the graphics card can draw a smooth edge at any size, in any colour, with a dark line around it. The distances are worked out once per icon, in `src/shared/map/distances.js`.
 
 **What if someone opens and closes a page quickly, while the camera is still flying?** `orbit.js` keeps the place to come back to from the moment the camera leaves until it has landed again. Turning around halfway doesn't change it, so you always end up where you were.
