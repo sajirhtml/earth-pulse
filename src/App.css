@@ -144,6 +144,9 @@ ul { padding: 0; list-style: none; }
   position: absolute;
   inset: 0;
 }
+/* The stars, the light on the globe's edge and the ring (space.js). It comes before the globe on
+   the page, so it lies behind it, and always has the same size. */
+.space { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 
 /* Top bar: brand on the left, Home and the layer toggle in the centre, feed status on the right.
    The two outer columns share the leftover width equally, so the middle stays centred. */
@@ -566,6 +569,7 @@ ul { padding: 0; list-style: none; }
 @media (max-width: 900px) {
   .app-shell { height: auto; min-height: 100vh; overflow: visible; display: flex; flex-direction: column; }
   .globe { position: relative; inset: auto; height: 62vh; min-height: 380px; flex: none; }
+  .space { height: 62vh; min-height: 380px; }
   .hud { top: max(62vh, 380px); bottom: auto; transform: translateY(calc(-100% - 48px)); left: 16px; padding: 16px 20px 6px 16px; }
   .hud-coord-value { font-size: 24px; }
   .hud-chip { min-width: 0; padding: 10px 12px 8px; border-radius: 12px; }

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { prefersReducedMotion } from './mapContext'
+import { drawSpace } from './space'
 
 const INITIAL_CENTER = [90.4125, 23.8103] // [lng, lat], Dhaka
 const INITIAL_ZOOM = 6.2
@@ -76,11 +77,12 @@ const MAP_STYLE = {
 }
 
 /**
- * The base globe: imagery, atmosphere and camera. It draws no data itself.
+ * The base globe: imagery, atmosphere and camera, with space behind it. It draws no data itself.
  * Layers draw on it through useMap() once onReady has handed the map over.
  */
 export default function GlobeMap({ onReady, onViewportChange }) {
   const containerRef = useRef(null)
+  const spaceRef = useRef(null)
   const callbacks = useRef({ onReady, onViewportChange })
 
   useEffect(() => {
@@ -107,6 +109,7 @@ export default function GlobeMap({ onReady, onViewportChange }) {
     }
     applyPadding()
     wide.addEventListener('change', applyPadding)
+    drawSpace(spaceRef.current, map)
 
     let timer
     const reportViewport = () => {
@@ -145,5 +148,10 @@ export default function GlobeMap({ onReady, onViewportChange }) {
     }
   }, [])
 
-  return <div ref={containerRef} className="globe" role="region" aria-label="Globe with live data layers" />
+  return (
+    <>
+      <canvas ref={spaceRef} className="space" aria-hidden="true" />
+      <div ref={containerRef} className="globe" role="region" aria-label="Globe with live data layers" />
+    </>
+  )
 }
