@@ -78,12 +78,12 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `admin/` | The admin pages. `AdminPage.jsx` has the tabs and counts; `actions.js` says what an admin can do with an account. |
 | `reports/` | The "Report a problem" form, and your own reports on the account page. |
 | `nav/` | Pages with their own address, opened over the globe. `pages.js` lists them. |
-| `ui/` | Shared pieces: the pop-up, the menu, form handling and short messages. |
+| `ui/` | Shared pieces: the pop-up, the menu, form handling and short messages. `Rolling.jsx` is a number whose digits turn; `useCursorLight.js` tells the glass where the mouse is. |
 | `time.js` | Writes a date the way people read it, such as "Yesterday 23:00". |
 | `live/` | Keeps the connection to the live channel. `useLive()` runs a function when the server says something changed; `useLiveData()` loads a list and keeps it up to date. |
 | `notifications/` | The bell with its list, and the pop-up over the globe. |
 | `home/HomePage.jsx` | The home page: a tile for each module, then your own things. |
-| `map/` | The globe, and the hooks that modules draw on it with. |
+| `map/` | The globe, and the hooks that modules draw on it with. `orbit.js` flies the camera when the app opens and when a page opens or closes; `space.js` draws the stars, the light on the globe's edge and the ring. |
 | `layers/` | How the modules (Air, Water, Land) plug into the app. `registry.js` lists them; `layerContext.js` has the hooks they use to share the selection and report how they're doing. |
 
 ## What happens when someone signs up
@@ -218,5 +218,11 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 **How does a notification show up without reloading the page?** The page keeps a connection to the server open (Socket.IO). When there's something new, the server sends one word, `notifications`, and the page asks `GET /api/notifications` for the list. The data never travels over that connection, so the normal login check always applies. The page also asks every 30 seconds, in case the connection was down.
 
 **How does the home page know what each module is doing?** Each module reports it with `useReportStatus`: live or not, when, and a few words such as "49 aircraft in view". `App.jsx` keeps the latest report of each module. The top bar uses it for the coloured dots, and the home page for its tiles. Your own aircraft on that page come from Air itself, which names a component for it (`Dashboard`) in `layer.js`. So the home page works for a new module without being changed.
+
+**Which animation library do you use?** None. Things that appear, slide or fade are CSS. The camera flights are MapLibre's own `flyTo` and `easeTo`. The stars and the ring are drawn on a canvas that lies behind the map, each time the camera moves.
+
+**How does the ring know how big the globe is on the screen?** It's a right-angled triangle: the camera, the middle of the Earth, and the point where a line from the camera just touches the globe. The camera's distance follows from its angle of view and the height of the map, the globe's radius from the zoom. The drawing and the formula are at the top of `src/shared/map/space.js`.
+
+**What if someone opens and closes a page quickly, while the camera is still flying?** `orbit.js` keeps the place to come back to from the moment the camera leaves until it has landed again. Turning around halfway doesn't change it, so you always end up where you were.
 
 **Why does the server fetch the aircraft instead of the browser?** The aircraft feeds don't allow requests from web pages, and the server can share one answer between everyone looking at the same region. It rounds each view to a half-degree grid (about 50 km) and keeps the answer for 15 seconds, so the feed isn't asked once per visitor.

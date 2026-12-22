@@ -73,15 +73,19 @@ src/
 │   ├── admin/                      # the /admin pages: accounts, problem reports, announcements
 │   ├── reports/                    # the "Report a problem" form, and your own reports on the account page
 │   ├── nav/                        # pages over the globe: pages.js lists them; Page, Link, go()
-│   ├── ui/                         # Dialog, ConfirmDialog, Menu, Pager, useSubmit() for forms, useNotice() for short messages
+│   ├── ui/                         # Dialog, ConfirmDialog, Menu, Pager, Rolling (digits that turn), useSubmit() for forms, useNotice() for short messages, useCursorLight()
 │   ├── time.js                     # whenLabel() ("Yesterday 23:00") and dateLabel() ("7 Dec 2026")
 │   ├── live/                       # useLive(event, handler): the server says something changed; useLiveData() loads it again
 │   ├── notifications/              # the bell with its list, and the pop-up over the globe
 │   ├── map/
 │   │   ├── GlobeMap.jsx            # the base globe (imagery, atmosphere, camera). Draws no data.
-│   │   ├── mapContext.js           # useMap(), useViewport(), flyTo()
+│   │   ├── orbit.js                # the camera's big moves: the opening, up to orbit behind a page, back down
+│   │   ├── space.js                # behind the globe: stars, light on its edge, the compass ring
+│   │   ├── mapContext.js           # useMap(), useViewport(), flyTo(), restingPadding()
 │   │   ├── mapHooks.js             # useGeoJsonSource, useMapLayer, useMapClick, useMapImage, sdfIcon
-│   │   └── MapLabel.jsx            # pill pinned to a point on the globe
+│   │   ├── useMarker.js            # an element pinned to a point on the globe; the two below use it
+│   │   ├── MapLabel.jsx            # pill pinned to a point on the globe
+│   │   └── TargetLock.jsx          # brackets around the selected thing
 │   └── layers/
 │       ├── registry.js             # the list of modules (Air, Water, Land)
 │       ├── layerContext.js         # useSelection(), useReportStatus(), useOpenRequest()
@@ -115,13 +119,16 @@ src/
 - `App.jsx` keeps the shared state: which layers are on (any combination; not remembered between visits, so the app always opens with the `defaultOn` layers), the one selected item across all layers (`{ layer, id }`), each layer's feed status, the map and the viewport.
 - For each layer that's switched on, it renders `<layer.Component />` inside that layer's own section of the side panel. **Whatever your component returns appears in the side panel.**
 - Turning a layer off unmounts its component. Everything it added with the map hooks is removed automatically, and if it owned the selection, the selection is cleared.
-- `GlobeMap` hands the map over only after it has loaded, so layers can add sources straight away. It reports `{ bounds, center }` 350ms after each move, which layers read with `useViewport()`.
+- `GlobeMap` hands the map over only after it has loaded, so layers can add sources straight away. It reports `{ bounds, center }` 350ms after each move, which layers read with `useViewport()`. The first report is what the landing is going to show, so data is there before the camera is.
+- The app opens with the whole Earth and lands on Bangladesh. Until 1.8 s after the map has loaded, or until someone moves it, the cards and the readout are "stowed": `.map-view.is-stowed` in `App.css` hides everything over the globe. They come back one by one. An open page stows them too.
 - Each toggle button shows a status dot from `useReportStatus` (teal live, amber not live: demo or saved data, pulsing while loading, red error). A `message` shows as a notice in the top bar, and a `summary` such as "49 aircraft in view" on the home page.
 
 ### Pages
 
 - `/` is the map. A page opens over it at an address of its own, such as `/account`, so refresh, links and the back button work. The globe keeps running underneath, but can't be clicked or reached with Tab.
 - To add one: write a component that returns `<Page title="…">…</Page>` and add its path to `shared/nav/pages.js`. Open it with `<Link to="/…">` or `go('/…')`.
+- Opening a page lifts the camera to orbit, and closing it comes back to the same place (`orbit.js`, tested in `orbit.test.js`). It changes the zoom, tilt and padding but not the centre, so following goes on underneath. Meanwhile views aren't reported, so layers keep the area they had. Up to 900px wide, and with reduced motion, the globe stays where it is and the dark layer is darker.
+- The camera's padding is the part of the globe under the side panel. A flight that is cut short can leave it halfway; `GlobeMap` puts it right once the map stands still. Use the shared `flyTo()`, which takes it along.
 - On a page, pressing Air, Water or Land returns to the map with that module on.
 
 ### Home page
@@ -258,7 +265,22 @@ Altitude band colours (in `ALTITUDE_BANDS`): low `#d9a35f`, mid `#6fc2c9`, high 
 
 Spacing: cards use `--card-pad` (22px, 18px on phones) and `--radius-card` (20px), with 16px between cards. Inner tiles use `--radius-tile` (12px) and chips `--radius-chip` (8px). Buttons and toggles are capsules (999px radius) at least 36px tall.
 
-Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. A row of choices, such as a filter or a page's tabs, is `.segments` with `.segment` buttons (`aria-pressed`) or links (`aria-current`). A list of things is `.row-list` with `.row`. A button that deletes or suspends is amber (`.is-danger`). Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
+Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. A row of choices, such as a filter or a page's tabs, is `.segments` with `.segment` buttons (`aria-pressed`) or links (`aria-current`). A list of things is `.row-list` with `.row`. A button that deletes or suspends is amber (`.is-danger`). Use `:focus-visible` teal outlines.
+
+**Motion.** The interface behaves like flight instruments: something moves because live data moved it, or because someone pressed something. Nothing loops for decoration. No libraries: CSS, MapLibre's own camera and small hooks.
+
+- Tokens: `--spring` for things that arrive (a little past the end and back), `--ease-out` for fading and sliding, `--quick` (.2s) and `--settle` (.5s). Entrances: `rise-in`, `drop-in`, `settle-in` and `fade-in` in `App.css`.
+- All of it goes inside `@media (prefers-reduced-motion: no-preference)`. Without it everything still works, it just doesn't move.
+- `<Rolling text="2,949" />` is a number whose digits turn like an altimeter. `<TargetLock key={id} lngLat={…} />` snaps onto the selected thing, and `<MapLabel key={id} …>` opens again for each new one.
+- The edge of the glass lights up near the mouse (`useCursorLight.js` says where it is, the shared rim in `App.css` draws it). The chosen buttons in a row are droplets: Air, Water and Land each have one that joins its neighbour's, and `.segments` has one that slides.
+
+Things to know before you animate something here:
+
+- **Fade the glass element itself, never what's around it.** Opacity on `.side-panel`, `.layer-section`, `.hud` or a dialog switches off the blur inside until the fade is over.
+- **Animate `translate` and `scale`, not `transform`.** Banners, pop-ups and the readout on phones are positioned with `transform`.
+- **MapLibre sets `transform` and `opacity` on everything pinned to the globe.** Animate something inside it, or `clip-path`.
+- **Every redraw of the map blurs all the glass over it again.** So no endless animation in map layers.
+- **`text-shadow` is cut off inside a digit drum.** Use `filter: drop-shadow()` on what's around it.
 
 Layout: the globe fills the screen. The top bar (brand on the left, Home and the layer toggle centred; feed notices, the bell and your account on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 1340px the middle sits next to the brand, to leave room on the right; below 1020px it gets a row of its own. Below 900px the globe is 62vh on top and the cards stack underneath. Whatever starts under the top bar uses `top: var(--topbar-height)`; a module's follow banner (a `.glass` element with `follow-banner` in its class name) gets that by itself.
 
@@ -345,6 +367,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 - **Admin pages, problem reports and announcements (shared):** admins search accounts, change roles, suspend, delete, give temporary passwords, answer problem reports and send everyone a message. Added the `Report` and `Announcement` tables. See "Admin pages" and "Problem reports and announcements" above.
 
 - **Home page (shared):** a page with a tile for every module, your saved aircraft, the traffic in one of your areas and your latest notifications. Modules add their own cards with `Dashboard` in `layer.js`. The status "demo data" became "Not live", because saved positions are real, only old. Below 1020px Home and the toggle get a row of their own. See "Home page" above.
+
+- **Motion (shared):** the app opens in space and lands on Bangladesh, pages lift the camera to orbit, glass reacts to the mouse, and menus, pop-ups and cards arrive instead of appearing. Added digits that turn, the target lock, and stars and a compass ring behind the globe. This replaced the rule "motion only in response to the user, except the single fly-in on load". See "Motion" under "Design system", "How the shell works" and "Pages".
 
 - **Layer choices no longer remembered:** `App.jsx` stopped saving which layers are on in `localStorage`; every visit opens with the `defaultOn` layers. Layers can still be on together.
 

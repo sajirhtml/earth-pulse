@@ -192,7 +192,9 @@ All paths are inside `src/shared/`.
 | Draw that data | `useMapLayer(spec)` ([layer types](https://maplibre.org/maplibre-style-spec/layers/)) | `map/mapHooks` |
 | React to a click | `useMapClick(layerId, (feature) => …)` | `map/mapHooks` |
 | Add your own icon | `useMapImage(id, () => sdfIcon(svgPath))` | `map/mapHooks` |
-| Show a name tag on the map | `<MapLabel lngLat={[lng, lat]}>` | `map/MapLabel` |
+| Show a name tag on the map | `<MapLabel key={id} lngLat={[lng, lat]}>`. The `key` makes it open again for the next thing you select | `map/MapLabel` |
+| Mark the selected thing on the map | `<TargetLock key={id} lngLat={[lng, lat]} />`: four brackets that snap onto it | `map/TargetLock` |
+| Show a number that turns to its new value | `<Rolling text="12.4" />`, for example in your `<Hud>` | `ui/Rolling` |
 | Select something | `useSelection()` gives `{ selectedId, select, isFree, autoSelect }` | `layers/layerContext` |
 | Colour the dot on your button, and say how you're doing on the home page | `useReportStatus({ state, updatedAt, message, summary })` | `layers/layerContext` |
 | Fill the bottom-left readout | `<Hud>…</Hud>`, only while something of yours is selected | `layers/Hud` |
@@ -266,6 +268,8 @@ Dashboard: LandDashboard,
 Use the shared classes: `card`, `card-title`, `card-note`, `chip`, `chip-row`, `data-grid`, `dot-tag`, `details-title`, `details-subtitle`, `ghost-button`. Add `glass` to anything that floats over the globe.
 
 Use the colour variables (`var(--accent)`, `var(--warning)`, `var(--muted)`, …) from the top of `src/App.css`. Red (`--critical`) is only for emergencies. Put your own styles in a CSS file in your folder, such as `water.css`, and import it in your component.
+
+Your cards and readout already come in and go out by themselves. If you add an animation of your own, read "Motion" in [CLAUDE.md](../CLAUDE.md) first: something moves because live data moved it or because someone pressed something, nothing loops, and it all goes inside `@media (prefers-reduced-motion: no-preference)`.
 
 ```jsx
 <article className="card">
@@ -489,6 +493,8 @@ When the user deletes the thing it was about, take its notifications back with `
 - **`App.css` loads after your CSS**, so it wins ties. To override a shared class, use two classes: `.water-card.card { … }`.
 - **The lint check rejects `Date.now()` or `new Date()` while rendering.** Get the time inside an effect or an event handler and keep it in state.
 - **The map only zooms in to level 14.** Changing that is a change to `shared/`.
+- **`opacity` on something around a card switches off the card's blur.** Fade the card itself.
+- **MapLibre moves labels with `transform` and hides them with `opacity`.** Your CSS can't use those two on the label itself; animate something inside it.
 - **Don't call outside services from the browser for each visitor.** Call them from the server and keep the answer for a while, as `server/src/features/air/feeds.js` does.
 - **The server accepts at most 100 KB per request** (this matters for long recorded trips).
 - **Restart the server after editing `.env`.** It restarts by itself for code changes, but not for that.
