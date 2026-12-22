@@ -191,10 +191,14 @@ All paths are inside `src/shared/`.
 | React to a click | `useMapClick(layerId, (feature) => …)` | `map/mapHooks` |
 | Add your own icon | `useMapImage(id, () => sdfIcon(svgPath))` | `map/mapHooks` |
 | Show a name tag on the map | `<MapLabel lngLat={[lng, lat]}>` | `map/MapLabel` |
-| Select something | `useSelection()` gives `{ selectedId, select, isFree }` | `layers/layerContext` |
+| Select something | `useSelection()` gives `{ selectedId, select, isFree, autoSelect }` | `layers/layerContext` |
 | Colour the dot on your button | `useReportStatus({ state, updatedAt, message })` | `layers/layerContext` |
 | Fill the bottom-left readout | `<Hud>…</Hud>`, only while something of yours is selected | `layers/Hud` |
 | Know who is logged in | `useAuth()` gives `{ user }`, `null` when logged out | `auth/authContext` |
+| Show a short message at the bottom | `const notice = useNotice()`, then `notice('Saved')` | `ui/noticeContext` |
+| Do something when your notification is pressed | `useOpenRequest((target) => …)` ([6.6](#66-telling-a-user-something)) | `layers/layerContext` |
+
+Use `select` for what the user presses, and `autoSelect` when your layer picks something by itself. `autoSelect` does nothing if the selection has changed in the meantime, so an answer that arrives late can't undo what the user just chose.
 
 `state` is one of `'live'`, `'demo'`, `'loading'`, `'error'` or `'idle'`. A `message` shows as a notice in the top bar.
 
@@ -385,6 +389,35 @@ test('a zone with two corners is refused', async () => {
 Run all server tests with `npm test` in `server/`, or one file with `npm test -- test/water.test.js`. MySQL must be running. They use a database of their own, `earth_pulse_test`, so your accounts are safe.
 
 For a finished, bigger version of this pattern, read `server/src/features/air/watchlistController.js`, then on the browser side `watchlistApi.js`, `useWatchlist.js` and `components/WatchlistCard.jsx` in `src/features/air/`.
+
+### 6.6 Telling a user something
+
+The bell in the top bar and the pop-up over the globe work for every module. You don't need a table or a page of your own. On the server:
+
+```js
+import { notify } from '../../shared/notifications.js'
+
+await notify([zone.userId], {
+  module: 'water',
+  title: `${ship.name} entered ${zone.name}`,
+  body: 'Cargo ship, 12 knots',
+  target: ship.mmsi, // what pressing it should show
+})
+```
+
+The first argument is a list of user ids. `notify` never throws, so it can't break the job that calls it. The user sees it at once if they have the app open.
+
+Pressing it turns your module on and hands it the `target`, always as text. In your layer, say what to do with it:
+
+```jsx
+import { useOpenRequest } from '../../shared/layers/layerContext'
+
+useOpenRequest((mmsi) => select(mmsi))
+```
+
+Your layer may have been off until that moment, so it may not have loaded anything yet. If you have to ask the server first, make the function `async`, as `AirLayer.jsx` does.
+
+When the user deletes the thing it was about, take its notifications back with `removeNotifications(userId, 'water', mmsi)`.
 
 ---
 
@@ -712,7 +745,6 @@ model WaterZoneEvent {
   name    String    @default("") @db.VarChar(40)
   entered Boolean // false means it left
   at      DateTime
-  read    Boolean   @default(false) // for the notification about a watched ship
 
   @@index([zoneId, at])
 }
@@ -748,11 +780,11 @@ Add these inside `model WaterZone`:
 5. Every 5 minutes, count the ships in each zone by type and save a sample.
 6. Delete events and samples older than 7 days.
 
-**Notifications:** an unread event whose ship is on the zone owner's watchlist is a notification. Check for them every 30 seconds in the browser and show a pop-up and a list.
+**Notifications:** when a ship that enters or leaves is on the zone owner's watchlist, tell them with `notify()` ([6.6](#66-telling-a-user-something)). The bell and the pop-up already exist.
 
 **Chart:** ship counts by type over the last 24 hours, as stacked bars.
 
-Air has a working version of each piece: `server/src/features/air/recorder.js` (the timed job), `sampler.js` (counting) and `notifier.js` in the same folder; `src/features/air/traffic.js`, `components/TrafficChart.jsx`, `useNotifications.js` and `components/NotificationPopup.jsx` in the browser.
+Air has a working version of each piece: `server/src/features/air/recorder.js` (the timed job), `sampler.js` (counting) and `notifier.js` in the same folder; `src/features/air/traffic.js` and `components/TrafficChart.jsx` in the browser.
 
 **Done when:** a zone over a busy harbour collects entered and left events, a watched ship crossing it produces a pop-up, and the chart fills in over an hour or so. Start the server well before your demo: history only builds up while it runs.
 
@@ -1119,10 +1151,10 @@ The requirements list these as built together. None of them belongs to one perso
 
 | Shared feature | State |
 |---|---|
-| Profile management (change name, email, password) | Not built |
+| Profile management (change name, email, password) | Done: the `/account` page |
+| Real-time update channel (Socket.IO) | Done: `sendToUser` on the server, `useLive` in the browser. See "Live channel" in [CLAUDE.md](../CLAUDE.md) |
+| One notification center for all modules | Done: the bell and the pop-up. See [6.6](#66-telling-a-user-something) |
 | Admin screens (manage users, review shared content) | Only a list-users address (`GET /api/admin/users`), no page |
-| Real-time update channel (Socket.IO) | Not built; features check the server every few seconds instead |
-| One notification center for all modules | Not built; Air shows its own notifications in its panel |
 | Home dashboard combining the three | Not built |
 
 ---

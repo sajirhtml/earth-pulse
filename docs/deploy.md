@@ -47,6 +47,7 @@ Two free accounts: **TiDB Cloud** holds the database, **Render** runs the app. O
 - The Render log shows the migrations being applied, `Admin account ready` (from the second deployment on: `There is already an admin`), and `Earth Pulse server on ...`.
 - Your `https://....onrender.com` link opens the globe.
 - You can sign up, log out and log in again.
+- Live updates work: log in to the same account on two devices and change the password on one of them (**Your account**). The other one logs itself out within a few seconds.
 
 ## If the admin's password is lost
 
