@@ -13,6 +13,7 @@
     "demo:feeds-down": "node --env-file=.env --import ./src/features/air/demoFeedsDown.js src/index.js",
     "admin:reset": "node --env-file=.env prisma/seed.js --reset",
     "postinstall": "prisma generate",
+    "db:setup": "npm run deploy:db",
     "deploy:db": "prisma migrate deploy && prisma db seed"
   },
   "prisma": {

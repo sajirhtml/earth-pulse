@@ -61,10 +61,11 @@ npm install
 cd server
 npm install
 cp .env.example .env        # then fill it in
-npx prisma migrate dev
-npx prisma db seed
+npm run db:setup            # creates the database, its tables and the admin account
 npm run dev                 # API on http://localhost:3000
 ```
+
+Start MySQL before `npm run db:setup`. The admin account uses `ADMIN_EMAIL` and `ADMIN_PASSWORD` from your `.env`. The command is safe to run again: it only adds tables and changes you don't have yet, and keeps your data.
 
 In a second terminal, from the project folder:
 
