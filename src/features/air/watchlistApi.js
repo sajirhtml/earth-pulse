@@ -1,5 +1,5 @@
 // Requests to /api/air/watchlist.
-import { call } from './api'
+import { call } from '../../shared/api'
 
 const URL = '/api/air/watchlist'
 

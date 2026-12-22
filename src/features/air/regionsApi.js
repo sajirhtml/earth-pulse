@@ -1,5 +1,5 @@
 // Requests to /api/air/regions: the areas whose traffic is counted.
-import { call } from './api'
+import { call } from '../../shared/api'
 
 const URL = '/api/air/regions'
 

@@ -1,39 +1,13 @@
-import { useState } from 'react'
-import AuthForm from './AuthForm'
 import { useAuth } from './authContext'
+import UserMenu from './UserMenu'
 import './auth.css'
 
-// Top bar: "Log in", or your name and "Log out".
+/** Top bar: "Log in", or your name with a menu. */
 export default function AuthButton() {
-  const { user, logout } = useAuth()
-  const [formOpen, setFormOpen] = useState(false)
-  const [error, setError] = useState('')
+  const { ready, failed, user, openLogin } = useAuth()
 
-  if (user) {
-    return (
-      <div className="auth-user">
-        {error && <span className="feed-warning" role="alert">{error}</span>}
-        <span className="feed-pill auth-name">{user.name}</span>
-        <button
-          type="button"
-          className="ghost-button"
-          onClick={() => {
-            setError('')
-            logout().catch((problem) => setError(problem.message))
-          }}
-        >
-          Log out
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <>
-      <button type="button" className="ghost-button" onClick={() => setFormOpen(true)}>
-        Log in
-      </button>
-      {formOpen && <AuthForm onClose={() => setFormOpen(false)} />}
-    </>
-  )
+  // Showing "Log in" before we know would look like you had been logged out.
+  if (!ready) return failed ? <span className="feed-pill">Can’t reach the server</span> : null
+  if (user) return <UserMenu />
+  return <button type="button" className="ghost-button" onClick={openLogin}>Log in</button>
 }

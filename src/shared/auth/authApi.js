@@ -1,28 +1,18 @@
-// Talks to the server's login URLs (server/src/shared/authRoutes.js).
+// Requests to the log in URLs (server/src/shared/authRoutes.js).
+import { call } from '../api.js'
 
-const UNREACHABLE = 'Could not reach the server. Try again.'
+export const signup = async (fields) => (await call('POST', '/api/auth/signup', fields)).user
+export const login = async (fields) => (await call('POST', '/api/auth/login', fields)).user
+export const logout = () => call('POST', '/api/auth/logout')
 
-async function call(path, options) {
-  let response
+/**
+ * Who does the login cookie say we are? Returns { account }, { loggedOut, reason }, or
+ * { unknown } if the server didn't answer.
+ */
+export async function fetchMe() {
   try {
-    response = await fetch(`/api/auth/${path}`, options)
-  } catch {
-    throw new Error(UNREACHABLE) // no connection at all
+    return { account: (await call('GET', '/api/auth/me')).user }
+  } catch (error) {
+    return error.status === 401 ? { loggedOut: true, reason: error.message } : { unknown: true }
   }
-  const body = await response.json().catch(() => null) // log out sends back nothing
-  if (!response.ok) throw new Error(body?.error ?? UNREACHABLE)
-  return body
 }
-
-const send = (path, fields = {}) =>
-  call(path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(fields),
-  })
-
-// The logged-in user, or null.
-export const fetchMe = () => call('me').then((body) => body.user).catch(() => null)
-export const signup = (fields) => send('signup', fields).then((body) => body.user)
-export const login = (fields) => send('login', fields).then((body) => body.user)
-export const logout = () => send('logout')
