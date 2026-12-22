@@ -1,6 +1,7 @@
 // What happens on sign up, log in and log out.
 import bcrypt from 'bcryptjs'
 import { prisma } from '../db.js'
+import { checkPassword, tooManyTries } from './passwordCheck.js'
 import { cookieOptions, publicUser, startSession, SUSPENDED } from './session.js'
 
 // "  Ana@X.com " and "ana@x.com" are the same account.
@@ -42,15 +43,16 @@ export async function signup(req, res) {
 
 export async function login(req, res) {
   const { email, password } = req.body ?? {}
-  if (!isText(email) || !isText(password)) {
+  if (!isText(email) || !isText(password) || email.length > 190) {
     return res.status(400).json({ error: 'Enter your email and password' })
   }
 
-  const user = await prisma.user.findUnique({ where: { email: cleanEmail(email) } })
+  const address = cleanEmail(email)
+  const user = await prisma.user.findUnique({ where: { email: address } })
+  const { right, wait } = await checkPassword(req, user, address, password)
+  if (wait) return tooManyTries(res, wait)
   // Same message for both mistakes, so nobody can find out which emails have accounts.
-  if (!user || !(await bcrypt.compare(password, user.password))) {
-    return res.status(401).json({ error: 'Wrong email or password' })
-  }
+  if (!right) return res.status(401).json({ error: 'Wrong email or password' })
 
   // Only told to someone who knows the password.
   if (user.suspendedAt) return res.status(403).json({ error: SUSPENDED })
