@@ -23,7 +23,7 @@ Two free accounts: **TiDB Cloud** holds the database, **Render** runs the app. O
 
    | Setting | Value |
    |---|---|
-   | Branch | `shared/backend` for now, `main` after it is merged |
+   | Branch | `main` |
    | Region | the same as the database |
    | Build command | `npm ci --include=dev && npm run build && npm ci --prefix server && npm --prefix server run deploy:db` |
    | Start command | `npm --prefix server start` |
@@ -36,7 +36,7 @@ Two free accounts: **TiDB Cloud** holds the database, **Render** runs the app. O
    | `DATABASE_URL` | the address from step 1 |
    | `JWT_SECRET` | a new long random text (not the one on your laptop). `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` makes one |
    | `ADMIN_EMAIL` | the email you want to log in as admin with |
-   | `ADMIN_PASSWORD` | a password only the team knows |
+   | `ADMIN_PASSWORD` | the admin's first password. Change it in the app after logging in |
    | `NODE_ENV` | `production` |
    | `NODE_VERSION` | `24` |
 
@@ -44,9 +44,13 @@ Two free accounts: **TiDB Cloud** holds the database, **Render** runs the app. O
 
 ## 3. Check it works
 
-- The Render log shows the migration being applied, `Admin account ready`, and `Earth Pulse server on ...`.
+- The Render log shows the migrations being applied, `Admin account ready` (from the second deployment on: `There is already an admin`), and `Earth Pulse server on ...`.
 - Your `https://....onrender.com` link opens the globe.
 - You can sign up, log out and log in again.
+
+## If the admin's password is lost
+
+Add `ADMIN_RESET` = `true` in Render's environment and deploy. That gives the account in `ADMIN_EMAIL` the password in `ADMIN_PASSWORD`, makes it an admin and logs it out everywhere. Then **remove `ADMIN_RESET`**, or every later deployment resets the password again.
 
 ## Before a demo
 

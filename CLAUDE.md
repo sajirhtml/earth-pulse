@@ -26,11 +26,12 @@ npx prisma db seed       # creates the admin account
 
 # terminal 1, in server/
 npm run dev      # API on http://localhost:3000
-npm test         # needs MySQL running
+npm test         # needs MySQL running; uses its own database, earth_pulse_test
 
 # terminal 2, in the project root
 npm run dev      # http://localhost:5173
 npm run lint
+npm test
 npm run build
 ```
 
@@ -57,14 +58,18 @@ server/
 ├── test/                           # node:test, run with npm test
 └── src/
     ├── app.js, index.js, db.js
-    ├── shared/                     # login, roles, admin
+    ├── shared/                     # login, accounts, admin (see "Accounts" below)
     └── features/                   # air/ (live aircraft), water/ and land/ (empty routers)
 
 src/
 ├── App.jsx                         # the shell: top bar + layer toggle, globe, HUD slot, side panel
 ├── App.css                         # design tokens (:root), shell styles and shared classes
 ├── shared/                         # team code: change it through a PR all three review
-│   ├── auth/                       # useAuth(), the Log in button and form
+│   ├── api.js                      # call('GET', '/api/…'): a request to our server, with readable errors
+│   ├── auth/                       # useAuth(), the log in form, the menu under your name
+│   ├── account/                    # the /account page
+│   ├── nav/                        # pages over the globe: pages.js lists them; Page, Link, go()
+│   ├── ui/                         # Dialog, Menu, useSubmit() for forms, useNotice() for short messages
 │   ├── map/
 │   │   ├── GlobeMap.jsx            # the base globe (imagery, atmosphere, camera). Draws no data.
 │   │   ├── mapContext.js           # useMap(), useViewport(), flyTo()
@@ -86,7 +91,7 @@ src/
     │   ├── useWatchlist.js, watchlist.js, watchlistApi.js
     │   ├── history.js              # recorded positions -> flights to replay
     │   ├── traffic.js              # traffic counts -> chart bars
-    │   ├── useRegions.js, regionsApi.js, api.js
+    │   ├── useRegions.js, regionsApi.js
     │   ├── useNotifications.js, notifications.js, notificationsApi.js
     │   ├── search.js, trail.js, countries.js
     │   ├── air.css
@@ -102,6 +107,26 @@ src/
 - Turning a layer off unmounts its component. Everything it added with the map hooks is removed automatically, and if it owned the selection, the selection is cleared.
 - `GlobeMap` hands the map over only after it has loaded, so layers can add sources straight away. It reports `{ bounds, center }` 350ms after each move, which layers read with `useViewport()`.
 - Each toggle button shows a status dot from `useReportStatus` (teal live, amber demo, pulsing while loading, red error). A `message` shows as a notice in the top bar.
+
+### Pages
+
+- `/` is the map. A page opens over it at an address of its own, such as `/account`, so refresh, links and the back button work. The globe keeps running underneath, but can't be clicked or reached with Tab.
+- To add one: write a component that returns `<Page title="…">…</Page>` and add its path to `shared/nav/pages.js`. Open it with `<Link to="/…">` or `go('/…')`.
+- On a page, pressing Air, Water or Land returns to the map with that module on.
+
+### Accounts
+
+- There are two kinds of users, `USER` and `ADMIN`. Signing up always makes a `USER`.
+- The login cookie holds a signed token with the user's id and `sessionVersion`. Raising `User.sessionVersion` ends every login that account has, because the version in older tokens no longer matches. Changing the password and "Log out other devices" do that, then give this browser a new cookie.
+- `requireLogin` reads the account on every request, so a suspension, a new role or a deleted account counts at once.
+- `User.suspendedAt` blocks an account. `User.temporaryPasswordUntil` marks a temporary password: until the person chooses their own, only `/api/auth/me`, log out and `PUT /api/account/password` work.
+- Wrong passwords are limited to 5 for one account from one address, and 50 for one account from anywhere, per 15 minutes (`passwordCheck.js`).
+- There is always at least one admin. Anything that could remove one runs inside `withAdminLock` (`adminLock.js`), which locks the admin rows, so two admins leaving at the same moment can't leave none.
+- A wrong current password answers 403. 401 always means "your login has ended": the app then asks `/api/auth/me` and shows why.
+- `publicUser` in `session.js` lists the fields of an account that the browser gets.
+- In the app, `shared/auth/session.js` decides what each answer from the server does to the login (tested in `session.test.js`). A server that is down or restarting never logs anyone out.
+- `npx prisma db seed` creates the admin from `.env` only if there is no admin yet. To restore that account when its password is lost, run `npm run admin:reset` in `server/`, or set `ADMIN_RESET=true` for one deployment.
+- After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### The Air layer, as the example
 
@@ -223,7 +248,7 @@ If your layer throws, only your section shows an error card ("The Water layer st
 2. **Controller:** write `listZones(req, res)` in a `controller.js` next to it. `req.user` is `{ id, name, email, role }`.
 3. **Table:** add a model to `server/prisma/schema.prisma`, prefixed with your module (`WaterZone`). Link it to its owner with a `userId` field and a relation to `User`.
 4. **Migrate:** stop the server, run `npx prisma migrate dev --name add_water_zone` in `server/`, start it again. Commit the new migration folder. Pull before creating a migration, and never edit one that is already merged.
-5. **Client:** call `fetch('/api/water/zones')`. `const { user } = useAuth()` from `shared/auth/authContext` says whether someone is logged in.
+5. **Client:** `await call('GET', '/api/water/zones')` from `shared/api`. `const { user } = useAuth()` from `shared/auth/authContext` says whether someone is logged in.
 6. **API keys:** put them in `server/.env` (and in Render's environment settings), add the name to `server/.env.example`, read them with `process.env`.
 
 ## History
@@ -265,6 +290,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Saved snapshots (Air, Module 1):** the live map saves each feed answer in the `AirSnapshot` table and shows those real planes, with their age, when both feeds are down. See "Saved snapshots" above.
 
+- **Accounts (shared):** a page to change your name, email and password, log out other devices and delete your account; suspended accounts, temporary passwords and a limit on wrong passwords on the server; pages that open over the globe. Deployments no longer reset the admin's password. See "Pages" and "Accounts" above.
+
 - **Layer choices no longer remembered:** `App.jsx` stopped saving which layers are on in `localStorage`; every visit opens with the `defaultOn` layers. Layers can still be on together.
 
 ## Known gaps
@@ -273,8 +300,9 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - Partial search only covers the area on screen, and a registration typed without its hyphen is only found there too.
 
-- No Socket.IO, notification center, profile editing or admin screens yet. `GET /api/admin/users` exists without a page.
-- No limit on repeated login attempts.
+- No Socket.IO, notification center or admin screens yet. `GET /api/admin/users` exists without a page.
+- The login limit is kept in the server's memory. It resets when the server restarts, and assumes there is one server.
+- There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
 - Water and Land modules are empty starters.
 - The production bundle is ~1.3 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.

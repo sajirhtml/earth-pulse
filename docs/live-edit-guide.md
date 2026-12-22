@@ -29,13 +29,18 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 |---|---|
 | `prisma/schema.prisma` | Describes the database tables. |
 | `prisma/migrations/` | The SQL that Prisma wrote for each change to the tables. |
-| `prisma/seed.js` | Creates the admin account from `.env`. |
+| `prisma/seed.js` | Creates the admin account from `.env`, if there is no admin yet. |
 | `src/index.js` | Starts the server and the aircraft position recorder. |
 | `src/app.js` | Connects each group of URLs to its routes file. |
 | `src/db.js` | The connection to the database. |
 | `src/shared/authRoutes.js` | Says which function runs for each login URL. |
 | `src/shared/authController.js` | The functions themselves: sign up, log in, log out. |
+| `src/shared/session.js` | Makes and checks the login cookie, and says which fields of an account the browser gets. |
 | `src/shared/requireLogin.js` | Turns away anyone who isn't logged in, or isn't an admin. |
+| `src/shared/validation.js` | The rules for names, emails and new passwords. |
+| `src/shared/passwordCheck.js` | Compares a password, and makes people wait after too many wrong ones (`limiter.js` counts them). |
+| `src/shared/accountRoutes.js`, `accountController.js` | Your own account: change it, log out other devices, delete it. |
+| `src/shared/adminLock.js` | Makes sure one admin always stays, even if two leave at the same moment. |
 | `src/shared/adminRoutes.js` | The admin's list of users. |
 | `src/features/air/controller.js` | Fetches live aircraft (an area, one aircraft, or a search) and remembers each answer for a few seconds. |
 | `src/features/air/snapshots.js` | Saves the last feed answer for each area in `AirSnapshot`, and finds one to send when both feeds are down. |
@@ -47,19 +52,25 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/features/air/demoNotification.js` | For demos: `npm run demo:notify` makes a notification appear straight away. |
 | `src/features/air/watchlistController.js` | A user's saved aircraft: list, add, edit, delete, and where they are now. |
 
-**Website** (`src/shared/auth/`)
+**Website** (`src/shared/`)
 
 | File | What it does |
 |---|---|
-| `AuthForm.jsx` | The pop-up form for logging in and signing up. |
-| `AuthButton.jsx` | "Log in" in the top bar, or your name and "Log out". |
-| `AuthProvider.jsx` | Remembers who is logged in. |
-| `authContext.js` | `useAuth()`, so any component can ask who is logged in. |
-| `authApi.js` | Sends the requests to the server. |
+| `auth/AuthForm.jsx` | The pop-up form for logging in and signing up. |
+| `auth/AuthButton.jsx` | "Log in" in the top bar, or your name. |
+| `auth/UserMenu.jsx` | The menu that opens from your name. |
+| `auth/AuthProvider.jsx` | Remembers who is logged in. |
+| `auth/session.js` | The rules for what an answer from the server does to the login. |
+| `auth/authContext.js` | `useAuth()`, so any component can ask who is logged in. |
+| `auth/authApi.js` | Sends the log in requests to the server. |
+| `api.js` | `call()`, which every request to our server goes through. |
+| `account/AccountPage.jsx` | The page where you change your account. |
+| `nav/` | Pages with their own address, opened over the globe. `pages.js` lists them. |
+| `ui/` | Shared pieces: the pop-up, the menu, form handling and short messages. |
 
 ## What happens when someone signs up
 
-1. `AuthForm.jsx` collects every input in the form.
+1. `AuthForm.jsx` collects every input in the form (`ui/useSubmit.js` does that for all our forms).
 2. `authApi.js` sends them to `POST /api/auth/signup`.
 3. `authRoutes.js` sees that URL and calls `signup`.
 4. `authController.js` checks the input, hashes the password and calls `prisma.user.create`.
@@ -84,7 +95,7 @@ model User {
   password  String // a hash made with bcryptjs, never the password itself
   phone     String?
   role      Role     @default(USER)
-  createdAt DateTime @default(now())
+  // ... the rest stays as it is
 }
 ```
 
@@ -118,6 +129,7 @@ Save it, by adding one line to `data`:
         name: name.trim(),
         email: cleanEmail(email),
         password: await bcrypt.hash(password, 10),
+        lastLoginAt: new Date(),
         phone: phone || null,
       },
 ```
@@ -127,29 +139,27 @@ Save it, by adding one line to `data`:
 In `src/shared/auth/AuthForm.jsx`, paste this just above the Email `<label>`:
 
 ```jsx
-          {isSignup && (
-            <label>
-              Phone
-              <input name="phone" type="tel" />
-            </label>
-          )}
+        {isSignup && (
+          <label>
+            Phone
+            <input name="phone" type="tel" />
+          </label>
+        )}
 ```
 
 The `name="phone"` has to match what the server reads. Sign up with a number, then look in phpMyAdmin: it's there.
 
 ### If you're also asked to show it
 
-1. In `authController.js`, add `phone` to `publicUser`:
+1. In `server/src/shared/session.js`, add `phone` to `publicUser`, in both lists:
    ```js
-   const publicUser = ({ id, name, email, role, phone }) => ({ id, name, email, role, phone })
+   export function publicUser({ id, name, email, role, phone, temporaryPasswordUntil }) {
+     const user = { id, name, email, role, phone }
    ```
-2. In `requireLogin.js`, add it to `select`, so it's still there after a page reload:
-   ```js
-       select: { id: true, name: true, email: true, role: true, phone: true },
-   ```
-3. In `AuthButton.jsx`, show it:
+2. In `src/shared/auth/UserMenu.jsx`, show it under the email:
    ```jsx
-   <span className="feed-pill auth-name">{user.name} {user.phone}</span>
+   <small>{user.email}</small>
+   <small>{user.phone}</small>
    ```
 
 ## When something goes wrong
@@ -166,6 +176,14 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 **Why is the password hashed?** So that someone who reads the database still doesn't know anyone's password. At login, `bcrypt.compare` hashes what you typed and compares it with the stored hash.
 
 **How does the server know who I am?** At login it puts your user id in a token, signs it with `JWT_SECRET` and sends it as a cookie. The browser sends the cookie with every request. If anyone changes the token, the signature no longer matches and it's rejected.
+
+**How does changing a password log out other devices?** The token also holds a number, `sessionVersion`, and so does the user's row. Changing the password raises the number in the row. Tokens with the old number are refused from then on, and the browser that changed the password gets a new one.
+
+**What stops someone from guessing passwords?** After 5 wrong ones for an account from one address, the server makes that address wait 15 minutes. It counts a try before checking it, so sending many at once doesn't help.
+
+**Why does a wrong email give the same message as a wrong password?** So nobody can find out who has an account. For an unknown email the server compares with a made-up password, so the answer takes just as long.
+
+**Can the app end up without an admin?** No. Before the last admin could leave, the server locks the admin rows in the database (`SELECT … FOR UPDATE`), counts them and refuses. If two admins leave at the same moment, the second waits for the first and then sees they're the only one left.
 
 **Can a page script steal the cookie?** No. It's `httpOnly`, so JavaScript on the page can't read it.
 

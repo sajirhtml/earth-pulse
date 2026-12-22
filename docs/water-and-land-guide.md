@@ -324,10 +324,10 @@ export default router
 
 ### 6.4 Calling it from the browser
 
-Copy `src/features/air/api.js` into your folder. It's one function that sends a request and throws a readable error:
+`call` in `src/shared/api.js` sends a request to our server and throws a readable error:
 
 ```js
-import { call } from './api'
+import { call } from '../../shared/api'
 
 const { zones } = await call('GET', '/api/water/zones')
 await call('POST', '/api/water/zones', { name: 'Helsinki port', corners })
@@ -382,7 +382,7 @@ test('a zone with two corners is refused', async () => {
 })
 ```
 
-Run all server tests with `npm test` in `server/` (MySQL must be running).
+Run all server tests with `npm test` in `server/`, or one file with `npm test -- test/water.test.js`. MySQL must be running. They use a database of their own, `earth_pulse_test`, so your accounts are safe.
 
 For a finished, bigger version of this pattern, read `server/src/features/air/watchlistController.js`, then on the browser side `watchlistApi.js`, `useWatchlist.js` and `components/WatchlistCard.jsx` in `src/features/air/`.
 
@@ -1133,6 +1133,7 @@ In the project root:
 
 ```sh
 npm run lint
+npm test         # the tests for browser code: every *.test.js in src/
 npm run build
 ```
 
@@ -1141,8 +1142,6 @@ In `server/` (MySQL running):
 ```sh
 npm test
 ```
-
-If you wrote tests for browser code, run them with `node --test "src/features/water/*.test.js"` (or `land`).
 
 Then click through it yourself:
 
