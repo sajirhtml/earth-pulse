@@ -157,7 +157,12 @@ export default function AirLayer() {
   }, [viewport, reconcileSelection])
 
   const isLoading = viewport != null && feed.viewport !== viewport
-  useReportStatus({ state: isLoading ? 'loading' : feed.state, updatedAt: feed.updatedAt, message: feed.message })
+  useReportStatus({
+    state: isLoading ? 'loading' : feed.state,
+    updatedAt: feed.updatedAt,
+    message: feed.message,
+    summary: feed.updatedAt ? `${aircraft.length} aircraft in view` : '', // until then it's demo traffic
+  })
 
   // The followed aircraft is updated more often than the area, and may be outside it.
   const nearby = useMemo(

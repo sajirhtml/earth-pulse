@@ -12,6 +12,7 @@ import LayerToggle from './shared/layers/LayerToggle'
 import LayerErrorBoundary from './shared/layers/LayerErrorBoundary'
 import { LAYERS } from './shared/layers/registry'
 import AuthButton from './shared/auth/AuthButton'
+import HomeButton from './shared/home/HomeButton'
 import NotificationBell from './shared/notifications/NotificationBell'
 import NotificationPopup from './shared/notifications/NotificationPopup'
 import { useNotifications } from './shared/notifications/notificationsContext'
@@ -28,7 +29,8 @@ function formatUtc(time) {
   return `${new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`
 }
 
-const sameStatus = (a, b) => a?.state === b?.state && a?.updatedAt === b?.updatedAt && a?.message === b?.message
+const sameStatus = (a, b) =>
+  a?.state === b?.state && a?.updatedAt === b?.updatedAt && a?.message === b?.message && a?.summary === b?.summary
 
 function App() {
   const OpenPage = PAGES[usePath()] // undefined on the map itself
@@ -60,8 +62,10 @@ function App() {
     setSelection((current) => (current?.layer === layerId ? null : current))
     setOpenRequest((current) => (current?.layer === layerId ? null : current))
   }
-  const showOnMap = (layerId) => {
+  // Leaves the open page, if any. The layer gets the target through useOpenRequest().
+  const showOnMap = (layerId, target) => {
     turnOn(layerId)
+    setOpenRequest(target ? { layer: layerId, target } : null)
     go('/')
   }
   const pressLayer = (layerId) => {
@@ -74,10 +78,8 @@ function App() {
   // Pressing a notification opens its module, which then shows the target, or one of our pages.
   const openNotification = ({ id, module, target }) => {
     markRead([id])
-    if (module) {
-      showOnMap(module)
-      setOpenRequest(target ? { layer: module, target } : null)
-    } else if (target) go(target)
+    if (module) showOnMap(module, target)
+    else if (target) go(target)
   }
 
   const activeLayers = LAYERS.filter((layer) => activeIds.includes(layer.id))
@@ -100,7 +102,10 @@ function App() {
           </svg>
           <h1>Earth Pulse</h1>
         </div>
-        <LayerToggle layers={LAYERS} active={activeIds} statuses={statuses} onToggle={pressLayer} />
+        <div className="topbar-middle">
+          <HomeButton />
+          <LayerToggle layers={LAYERS} active={activeIds} statuses={statuses} onToggle={pressLayer} />
+        </div>
         <div className="topbar-right">
           <div className="feed-status">
             {notices.map((notice) => (
@@ -141,7 +146,7 @@ function App() {
                         {activeLayers.map((layer) => (
                           <LayerIdContext.Provider key={layer.id} value={layer.id}>
                             <section className="layer-section" aria-label={`${layer.label} layer`}>
-                              <LayerErrorBoundary label={layer.label}>
+                              <LayerErrorBoundary what={`${layer.label} layer`}>
                                 <layer.Component />
                               </LayerErrorBoundary>
                             </section>
@@ -157,7 +162,10 @@ function App() {
         </aside>
       </div>
 
-      {OpenPage && <OpenPage />}
+      {/* Only the home page uses these */}
+      {OpenPage && (
+        <OpenPage activeIds={activeIds} statuses={statuses} onShow={showOnMap} onOpenNotification={openNotification} />
+      )}
     </main>
   )
 }

@@ -116,8 +116,8 @@ ul { padding: 0; list-style: none; }
   inset: 0;
 }
 
-/* Top bar: brand on the left, layer toggle in the centre, feed status on the right.
-   The two outer columns share the leftover width equally, so the toggle stays centred. */
+/* Top bar: brand on the left, Home and the layer toggle in the centre, feed status on the right.
+   The two outer columns share the leftover width equally, so the middle stays centred. */
 .topbar {
   position: absolute;
   z-index: 4; /* above the side panel and any open page (3), so its buttons always work */
@@ -138,6 +138,11 @@ ul { padding: 0; list-style: none; }
 .brand-mark .brand-core { fill: var(--accent); stroke: none; }
 .brand h1 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .brand h1 { white-space: nowrap; }
+.topbar-middle { display: flex; align-items: center; gap: 8px; }
+
+/* A module's "Following ..." banner over the globe always starts right under the top bar,
+   whatever its own CSS says, because the bar is taller on narrow screens. */
+.app-shell [class*='follow-banner'].glass { top: var(--topbar-height); }
 
 /* Layer toggle: one button per module in src/shared/layers/registry.js.
    .segments and .segment give any other row of choices the same look: buttons with
@@ -166,7 +171,7 @@ ul { padding: 0; list-style: none; }
   transition: color .15s, background-color .15s, box-shadow .15s;
 }
 .segment { padding-inline: 16px; text-decoration: none; }
-.layer-button svg { width: 15px; height: 15px; fill: currentColor; }
+.layer-button svg, .segment svg { width: 15px; height: 15px; fill: currentColor; }
 .layer-button:hover, .segment:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
 /* The pressed button is a raised droplet of brighter glass inside the toggle */
 .layer-button[aria-pressed='true'],
@@ -179,7 +184,7 @@ ul { padding: 0; list-style: none; }
     rgba(111, 194, 201, .1);
   box-shadow: var(--glass-shadow-small);
 }
-.layer-button[aria-pressed='true'] svg { color: var(--accent); }
+.layer-button[aria-pressed='true'] svg, .segment[aria-current='page'] svg { color: var(--accent); }
 .layer-button:active, .segment:active { transform: scale(.97); }
 .layer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .layer-dot.is-live { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -333,6 +338,7 @@ ul { padding: 0; list-style: none; }
   color: var(--ink);
   font-size: 13px;
   font-weight: 500;
+  text-decoration: none; /* for links */
   cursor: pointer;
   transition: color .15s, background-color .15s, box-shadow .15s, transform .1s;
 }
@@ -373,6 +379,8 @@ ul { padding: 0; list-style: none; }
 .data-grid dt { color: var(--muted); font-size: 12px; }
 .data-grid dd { margin-top: 6px; overflow-wrap: anywhere; font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
 .card-title + .card-note { margin-top: 10px; }
+/* Two or more buttons next to each other at the bottom of a card */
+.card-actions { display: flex; flex-wrap: wrap; column-gap: 10px; }
 .card-note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .layer-error { background: linear-gradient(160deg, rgba(226, 104, 92, .16), rgba(226, 104, 92, .03) 60%), var(--glass-fill); }
 
@@ -399,9 +407,16 @@ ul { padding: 0; list-style: none; }
   }
 }
 
-/* Small laptops: the toggle moves next to the brand, which leaves the right column more room */
+/* Small laptops: the middle moves next to the brand, which leaves the right column more room */
 @media (max-width: 1340px) {
   .topbar { grid-template-columns: auto auto 1fr; }
+}
+
+/* Too narrow for one row: the middle gets a row of its own under the other two */
+@media (max-width: 1020px) {
+  :root { --topbar-height: 120px; }
+  .topbar { grid-template-columns: auto 1fr; row-gap: 12px; padding-block: 14px; }
+  .topbar-middle { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
 }
 
 /* Tablet and phone: globe on top, panels stacked below */
@@ -418,18 +433,21 @@ ul { padding: 0; list-style: none; }
   .maplibregl-ctrl-bottom-right { left: auto; right: 0; }
 }
 
-/* Too narrow for three columns: the toggle gets a row of its own under the other two */
-@media (max-width: 760px) {
-  :root { --topbar-height: 120px; }
-  .topbar { grid-template-columns: auto 1fr; gap: 12px; padding: 14px 12px; }
-  .layer-toggle { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
-}
-
 @media (max-width: 520px) {
   :root { --card-pad: 18px; --radius-card: 18px; }
+  .topbar { padding-inline: 12px; }
   .layer-toggle { padding: 4px; gap: 2px; }
   .layer-button { min-height: 34px; padding: 7px 12px 7px 10px; }
+  .home-button { padding: 4px; }
+  .home-button .segment { min-height: 34px; padding: 7px 10px; }
+  .home-button span { display: none; }
   .side-panel { padding: 16px 12px 28px; }
   .hud-coord { grid-template-columns: 28px auto; }
   .hud-chips { gap: 6px; }
+}
+
+/* The narrowest phones, and pages zoomed in to 400%: the names are enough */
+@media (max-width: 340px) {
+  .layer-button svg { display: none; }
+  .layer-button { padding-left: 12px; }
 }

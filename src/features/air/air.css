@@ -144,6 +144,9 @@
 .watch-show:not(:disabled):hover strong { color: var(--accent); }
 .watch-show strong { overflow-wrap: anywhere; font: 500 14px var(--sans); }
 .watch-show small { color: var(--muted); font: 11px var(--mono); }
+.watch-show .dot-tag { justify-self: end; }
+.watch-show .watch-reading { display: flex; gap: 12px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.watch-list + .link-button { margin-top: 12px; }
 .watch-notes { margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
 .watch-footer { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
 .watch-footer .chip-row { flex: 1; min-width: 0; gap: 6px; }

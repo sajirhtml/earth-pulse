@@ -1,27 +1,18 @@
 import { useState } from 'react'
-import { entryTitle, watchStatus } from '../watchlist'
+import { entryTitle } from '../watchlist'
+import WatchedButton from './WatchedButton'
 
 function Entry({ entry, aircraft, checked, onShow, onHistory, onEdit, onDelete }) {
-  const status = watchStatus(aircraft, checked)
   const title = entryTitle(entry)
-  // The live callsign if it's flying; otherwise what it was when saved.
-  const identity = [aircraft?.callsign ?? entry.callsign, entry.registration || entry.icao24]
-    .filter((value, index, all) => value && value !== title && all.indexOf(value) === index)
-    .join(' · ')
-
   return (
     <li className="watch-entry">
-      <button
-        type="button"
-        className="watch-show"
-        disabled={!aircraft}
-        title={aircraft ? 'Show on the globe' : undefined}
-        onClick={() => onShow(aircraft)}
-      >
-        <strong>{title}</strong>
-        <span className="dot-tag" style={{ '--dot-color': status.color }}>{status.label}</span>
-        {identity && <small>{identity}</small>}
-      </button>
+      <WatchedButton
+        entry={entry}
+        aircraft={aircraft}
+        checked={checked}
+        hint="Show on the globe"
+        onPress={() => onShow(aircraft)}
+      />
       {entry.notes && <p className="watch-notes">{entry.notes}</p>}
       <div className="watch-footer">
         <div className="chip-row">

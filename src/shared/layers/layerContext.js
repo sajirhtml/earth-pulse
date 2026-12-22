@@ -72,15 +72,16 @@ export function useOpenRequest(answer) {
  *   state:     'live' | 'demo' | 'loading' | 'error' | 'idle'
  *   updatedAt: Date of your last successful update (optional)
  *   message:   short problem description, or '' when fine (optional)
+ *   summary:   what you have to show, such as '38 ships in view', for the home page (optional)
  */
-export function useReportStatus({ state, updatedAt = null, message = '' }) {
+export function useReportStatus({ state, updatedAt = null, message = '', summary = '' }) {
   const layerId = useLayerId()
   const setStatus = useContext(StatusContext)
   const time = updatedAt?.getTime() ?? null
 
   useEffect(() => {
-    setStatus(layerId, { state, updatedAt: time, message })
-  }, [setStatus, layerId, state, time, message])
+    setStatus(layerId, { state, updatedAt: time, message, summary })
+  }, [setStatus, layerId, state, time, message, summary])
 
   useEffect(() => () => setStatus(layerId, null), [setStatus, layerId])
 }
