@@ -416,7 +416,7 @@ ul { padding: 0; list-style: none; }
   text-align: center;
 }
 .hud-chip strong { display: block; font: 500 20px var(--mono); font-variant-numeric: tabular-nums; }
-.hud-chip span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.hud-chip > span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 .hud-legend { display: flex; gap: 16px; margin-top: 16px; color: var(--muted); font-size: 11px; }
 .hud-legend li { display: flex; align-items: center; gap: 6px; }
 .hud-legend i { width: 7px; height: 7px; border-radius: 50%; }
