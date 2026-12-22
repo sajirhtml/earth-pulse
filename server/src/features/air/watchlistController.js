@@ -1,8 +1,10 @@
 // A user's saved aircraft. Every query includes userId, so people only reach their own.
 import { prisma } from '../../db.js'
+import { idFromUrl } from '../../shared/input.js'
+import { removeNotifications } from '../../shared/notifications.js'
 import { reply } from './controller.js'
 import { lookUp } from './feeds.js'
-import { idFromUrl, optionalText, readAircraft } from './input.js'
+import { optionalText, readAircraft } from './input.js'
 import { KEEP_MS } from './recorder.js'
 
 const MAX_ENTRIES = 100 // also keeps the one bulk request to the feed a sensible size
@@ -96,9 +98,10 @@ export async function updateWatchlistEntry(req, res) {
 
 export async function deleteWatchlistEntry(req, res) {
   const id = idFromUrl(req)
-  if (id === null) return notFound(res)
-  const { count } = await prisma.airWatchlist.deleteMany({ where: { id, userId: req.user.id } })
-  if (!count) return notFound(res)
+  const entry = id === null ? null : await prisma.airWatchlist.findFirst({ where: { id, userId: req.user.id } })
+  if (!entry) return notFound(res)
+  await prisma.airWatchlist.deleteMany({ where: { id } })
+  await removeNotifications(req.user.id, 'air', entry.icao24)
   res.sendStatus(204)
 }
 

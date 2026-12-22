@@ -23,6 +23,10 @@ model User {
   temporaryPasswordUntil DateTime? // set while the password is one an admin made; it stops working then
   lastLoginAt            DateTime?
 
+  notifications     Notification[]
+  reports           Report[]          @relation("sender")
+  closedReports     Report[]          @relation("closer")
+  announcements     Announcement[]
   airWatchlist      AirWatchlist[]
   airRegions        AirRegion[]
   airRecentSearches AirRecentSearch[]
@@ -31,6 +35,55 @@ model User {
 enum Role {
   USER
   ADMIN
+}
+
+// A message for one user, from any module. Shown under the bell, and deleted after a week.
+// Made by notify() in src/shared/notifications.js.
+model Notification {
+  id     Int      @id @default(autoincrement())
+  userId Int
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade) // deleted with the account
+  module String?  @db.VarChar(10) // the layer that pressing it opens: air, water or land
+  target String?  @db.VarChar(100) // what to show there, such as an aircraft's ICAO address
+  title  String   @db.VarChar(120)
+  body   String   @default("") @db.VarChar(1000)
+  read   Boolean  @default(false)
+  at     DateTime @default(now())
+
+  announcementId Int? // set if it came from an announcement, and deleted together with it
+  announcement   Announcement? @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+
+  @@index([userId, at])
+  @@index([at]) // for deleting old rows
+}
+
+// A problem that someone told the admins about. Open until an admin answers or closes it.
+model Report {
+  id         Int       @id @default(autoincrement())
+  userId     Int
+  user       User      @relation("sender", fields: [userId], references: [id], onDelete: Cascade) // deleted with the account
+  topic      String    @db.VarChar(10) // air, water, land, account or other
+  message    String    @db.VarChar(1000)
+  answer     String    @default("") @db.VarChar(1000)
+  createdAt  DateTime  @default(now())
+  closedAt   DateTime? // empty while it's open
+  closedById Int?
+  closedBy   User?     @relation("closer", fields: [closedById], references: [id], onDelete: SetNull) // the answer stays if that admin goes
+
+  @@index([userId])
+  @@index([closedAt, createdAt])
+}
+
+// A message from an admin to everyone. Each person gets it as a Notification.
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  title     String   @db.VarChar(120)
+  body      String   @default("") @db.VarChar(1000)
+  createdAt DateTime @default(now())
+  sentById  Int?
+  sentBy    User?    @relation(fields: [sentById], references: [id], onDelete: SetNull) // stays if that admin goes
+
+  notifications Notification[]
 }
 
 // Air: an aircraft someone has saved to their watchlist.
@@ -45,8 +98,6 @@ model AirWatchlist {
   notes        String   @default("") @db.VarChar(1000)
   tags         String   @default("") @db.VarChar(200) // joined with commas
   createdAt    DateTime @default(now())
-
-  notifications AirNotification[]
 
   @@unique([userId, icao24]) // each person saves an aircraft once
 }
@@ -128,17 +179,4 @@ model AirSnapshot {
 
   @@unique([latitude, longitude, radius]) // one row per area, overwritten by each new answer
   @@index([fetchedAt]) // for deleting old rows
-}
-
-// Air: "your aircraft is active". Deleted with the watchlist entry, and after a week.
-model AirNotification {
-  id       Int          @id @default(autoincrement())
-  watchId  Int
-  watch    AirWatchlist @relation(fields: [watchId], references: [id], onDelete: Cascade)
-  at       DateTime
-  onGround Boolean      @default(false) // where it was when it appeared
-  read     Boolean      @default(false)
-
-  @@index([watchId])
-  @@index([at]) // for deleting old rows
 }

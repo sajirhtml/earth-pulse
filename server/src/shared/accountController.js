@@ -2,9 +2,11 @@
 import bcrypt from 'bcryptjs'
 import { prisma } from '../db.js'
 import { withAdminLock } from './adminLock.js'
+import { isText } from './input.js'
+import { recheckUser } from './live.js'
 import { checkPassword, tooManyTries } from './passwordCheck.js'
 import { cookieOptions, publicUser, startSession } from './session.js'
-import { cleanEmail, emailProblem, isText, nameProblem, passwordProblem } from './validation.js'
+import { cleanEmail, emailProblem, nameProblem, passwordProblem } from './validation.js'
 
 const findMe = (req) => prisma.user.findUnique({ where: { id: req.user.id } })
 
@@ -68,6 +70,7 @@ export async function changePassword(req, res) {
     },
   })
   startSession(res, updated) // and starts a new one for this browser
+  recheckUser(user.id) // the other browsers find out straight away
   res.json({ user: publicUser(updated) })
 }
 
@@ -78,6 +81,7 @@ export async function logoutOthers(req, res) {
     data: { sessionVersion: { increment: 1 } },
   })
   startSession(res, updated)
+  recheckUser(updated.id)
   res.sendStatus(204)
 }
 
@@ -94,6 +98,7 @@ export async function deleteAccount(req, res) {
   if (!deleted) {
     return res.status(409).json({ error: 'You are the only admin. Make someone else an admin first.' })
   }
+  recheckUser(user.id)
   res.clearCookie('token', cookieOptions)
   res.sendStatus(204)
 }

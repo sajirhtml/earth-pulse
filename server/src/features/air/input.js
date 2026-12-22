@@ -3,9 +3,6 @@
 /** An ICAO address, in capitals. */
 export const isHexAddress = (text) => /^[0-9A-F]{6}$/.test(text)
 
-/** The :id in the URL, or null if it isn't a whole number. */
-export const idFromUrl = (req) => (/^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : null)
-
 /** Optional text, trimmed. Null if it isn't text or is too long. */
 export function optionalText(value, maxLength) {
   if (value === undefined) return ''

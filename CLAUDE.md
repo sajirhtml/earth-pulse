@@ -4,10 +4,10 @@ Live Air, Water and Land tracking platform (CSE471 group project). Three members
 
 | Member | Module | Status |
 |---|---|---|
-| Member 1 | Air: live aircraft | Live map + mission-control UI built |
-| All | Backend, login and roles | Built (`server/`) |
-| Member 2 | Water: live ships | Not started |
-| Member 3 | Land: own location, road traffic | Not started |
+| All | Shared: globe, accounts and roles, admin pages, notifications, live channel, home page | Built |
+| Member 1 | Air: live aircraft | Modules 1 to 3 built |
+| Member 2 | Water: live ships | Module 1 built (live map, ships from Open Waters). Modules 2 and 3 open |
+| Member 3 | Land: own location, road traffic | Module 1 built (location, address, follow mode). Modules 2 and 3 open |
 
 Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan is in `docs/team-plan.md`, and `docs/live-edit-guide.md` explains the backend file by file. Each member is graded on their own commits, so keep work inside your own module's files where possible.
 
@@ -49,6 +49,7 @@ Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and ad
 - Fonts: Geist (UI text) and Geist Mono (numbers), from Google Fonts
 - Server: Express 5 + Prisma 6 (stay on 6; 7 is not set up for XAMPP) + MySQL. XAMPP's MariaDB locally, TiDB Cloud online
 - Login: bcryptjs password hashes, a signed token (JWT) in an httpOnly cookie
+- Live updates: Socket.IO, on the same address as the API
 
 ## File map
 
@@ -58,18 +59,24 @@ server/
 ├── test/                           # node:test, run with npm test
 └── src/
     ├── app.js, index.js, db.js
-    ├── shared/                     # login, accounts, admin (see "Accounts" below)
-    └── features/                   # air/ (live aircraft; feeds.js asks the feeds, input.js checks requests), water/ and land/ (empty routers)
+    ├── shared/                     # login, accounts, admin pages, reports, notifications, live channel (each has a section below)
+    └── features/                   # air/ (live aircraft; feeds.js asks the feeds, input.js checks requests), water/ (live ships), land/ (the address of a place)
 
 src/
-├── App.jsx                         # the shell: top bar + layer toggle, globe, HUD slot, side panel
+├── App.jsx                         # the shell: top bar + layer toggle, globe, HUD slot, side panel, open page
 ├── App.css                         # design tokens (:root), shell styles and shared classes
 ├── shared/                         # team code: change it through a PR all three review
 │   ├── api.js                      # call('GET', '/api/…'): a request to our server, with readable errors
 │   ├── auth/                       # useAuth(), the log in form, the menu under your name
+│   ├── home/                       # the /home page and its button in the top bar
 │   ├── account/                    # the /account page
+│   ├── admin/                      # the /admin pages: accounts, problem reports, announcements
+│   ├── reports/                    # the "Report a problem" form, and your own reports on the account page
 │   ├── nav/                        # pages over the globe: pages.js lists them; Page, Link, go()
-│   ├── ui/                         # Dialog, Menu, useSubmit() for forms, useNotice() for short messages
+│   ├── ui/                         # Dialog, ConfirmDialog, Menu, Pager, useSubmit() for forms, useNotice() for short messages
+│   ├── time.js                     # whenLabel() ("Yesterday 23:00") and dateLabel() ("7 Dec 2026")
+│   ├── live/                       # useLive(event, handler): the server says something changed; useLiveData() loads it again
+│   ├── notifications/              # the bell with its list, and the pop-up over the globe
 │   ├── map/
 │   │   ├── GlobeMap.jsx            # the base globe (imagery, atmosphere, camera). Draws no data.
 │   │   ├── mapContext.js           # useMap(), useViewport(), flyTo()
@@ -77,14 +84,16 @@ src/
 │   │   └── MapLabel.jsx            # pill pinned to a point on the globe
 │   └── layers/
 │       ├── registry.js             # the list of modules (Air, Water, Land)
-│       ├── layerContext.js         # useSelection(), useReportStatus()
+│       ├── layerContext.js         # useSelection(), useReportStatus(), useOpenRequest()
+│       ├── status.js               # what each feed status is called ("Live data", "Not live")
 │       ├── Hud.jsx                 # put content in the bottom-left readout
 │       ├── LayerToggle.jsx         # the Air / Water / Land buttons
-│       └── LayerErrorBoundary.jsx  # a crashing layer shows an error card instead of a blank page
+│       └── LayerErrorBoundary.jsx  # a part that crashes shows an error card instead of a blank page
 └── features/                       # one folder per member; only you edit yours
     ├── air/                        # Member 1: working, use it as the reference
-    │   ├── layer.js                # id, label, icon, defaultOn, Component
+    │   ├── layer.js                # id, label, icon, defaultOn, Component, Dashboard
     │   ├── AirLayer.jsx            # state + fetching + side-panel cards
+    │   ├── AirDashboard.jsx        # Air's cards on the home page
     │   ├── AircraftMap.jsx         # what Air draws on the globe
     │   ├── aircraft.js             # fetching from our API + ADS-B parsing, formatters, alert rules, geo math
     │   ├── useFollow.js            # following one aircraft: polling, trail, camera
@@ -94,12 +103,11 @@ src/
     │   ├── showGlobeOnPhones.js    # scrolls up to the globe on phones
     │   ├── traffic.js              # traffic counts -> chart bars
     │   ├── useRegions.js, regionsApi.js
-    │   ├── useNotifications.js, notifications.js, notificationsApi.js
     │   ├── search.js, trail.js, countries.js
     │   ├── air.css
-    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchDialog, FlightReplay, TrafficCard, TrafficChart, NotificationsCard, NotificationPopup
-    ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
-    └── land/                       # Member 3: empty starter (layer.js + LandLayer.jsx)
+    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchedButton, WatchDialog, FlightReplay, TrafficCard, TrafficChart
+    ├── water/                      # Member 2: live ships and the selected ship's card (WaterLayer.jsx)
+    └── land/                       # Member 3: your location, its address and follow mode (LandLayer.jsx and its hooks)
 ```
 
 ### How the shell works
@@ -108,7 +116,7 @@ src/
 - For each layer that's switched on, it renders `<layer.Component />` inside that layer's own section of the side panel. **Whatever your component returns appears in the side panel.**
 - Turning a layer off unmounts its component. Everything it added with the map hooks is removed automatically, and if it owned the selection, the selection is cleared.
 - `GlobeMap` hands the map over only after it has loaded, so layers can add sources straight away. It reports `{ bounds, center }` 350ms after each move, which layers read with `useViewport()`.
-- Each toggle button shows a status dot from `useReportStatus` (teal live, amber demo, pulsing while loading, red error). A `message` shows as a notice in the top bar.
+- Each toggle button shows a status dot from `useReportStatus` (teal live, amber not live: demo or saved data, pulsing while loading, red error). A `message` shows as a notice in the top bar, and a `summary` such as "49 aircraft in view" on the home page.
 
 ### Pages
 
@@ -116,13 +124,21 @@ src/
 - To add one: write a component that returns `<Page title="…">…</Page>` and add its path to `shared/nav/pages.js`. Open it with `<Link to="/…">` or `go('/…')`.
 - On a page, pressing Air, Water or Land returns to the map with that module on.
 
+### Home page
+
+- `/home` opens from the button next to Air, Water and Land. It has a tile for each module, and once you're logged in, your own things from all of them. Visitors see the tiles and a log in button.
+- A tile shows what the module last reported with `useReportStatus`: its status, its `summary` ("On" if it doesn't give one) and its `message`. `App.jsx` keeps those reports and hands them to the page. Pressing a tile turns the module on and shows the map.
+- The cards underneath come from the modules themselves: `Dashboard` in `layer.js` is a component that gets `onOpen(target)`. Calling that opens the map with the module on and hands it the `target`, exactly like pressing a notification (`useOpenRequest`). Air's is `AirDashboard.jsx`.
+- A `Dashboard` shows while its module is off too, and sits outside the map. So it loads its own data and can't use `useMap`, `useViewport`, `useSelection` or `useReportStatus`. If it crashes, only that part of the page shows an error.
+- Admins also see open problem reports and how many accounts there are, from `GET /api/admin/stats`.
+
 ### Accounts
 
 - There are two kinds of users, `USER` and `ADMIN`. Signing up always makes a `USER`.
 - The login cookie holds a signed token with the user's id and `sessionVersion`. Raising `User.sessionVersion` ends every login that account has, because the version in older tokens no longer matches. Changing the password and "Log out other devices" do that, then give this browser a new cookie.
 - `requireLogin` reads the account on every request, so a suspension, a new role or a deleted account counts at once.
 - `User.suspendedAt` blocks an account. `User.temporaryPasswordUntil` marks a temporary password: until the person chooses their own, only `/api/auth/me`, log out and `PUT /api/account/password` work.
-- Wrong passwords are limited to 5 for one account from one address, and 50 for one account from anywhere, per 15 minutes (`passwordCheck.js`).
+- Wrong passwords are limited to 5 for one account from one address, and 50 for one account from anywhere, per 15 minutes (`passwordCheck.js`). Tries are counted for the password as it is now, so a new password starts with new tries.
 - There is always at least one admin. Anything that could remove one runs inside `withAdminLock` (`adminLock.js`), which locks the admin rows, so two admins leaving at the same moment can't leave none.
 - A wrong current password answers 403. 401 always means "your login has ended": the app then asks `/api/auth/me` and shows why.
 - `publicUser` in `session.js` lists the fields of an account that the browser gets.
@@ -130,11 +146,42 @@ src/
 - `npx prisma db seed` creates the admin from `.env` only if there is no admin yet. To restore that account when its password is lost, run `npm run admin:reset` in `server/`, or set `ADMIN_RESET=true` for one deployment.
 - After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
+### Live channel
+
+- The server only ever sends the name of what changed, such as `notifications`. The page then fetches it from the normal address. So a missed message loses nothing, and the `/api` routes alone decide who may see what.
+- On the server (`server/src/shared/live.js`): `sendToUser(userId, event)`, `sendToAdmins(event)`, `onlineUserIds()` and `recheckUser(userId)`. In the app: `useLive(event, handler)`, which also runs the handler after every connection, in case something was missed before it.
+- `useLiveData(load, event)` does the usual job in one line: it runs `load()`, runs it again when `event` arrives and every 30 s, and keeps the old data if a request fails.
+- Call `recheckUser` after changing an account's role, password or access. It closes that person's connections. Their pages then ask `/api/auth/me` and connect again, so the change shows within about a second.
+- Only people who are logged in are connected. A command such as `npm run demo:notify` runs outside the server and can't send live messages, so the app also asks for notifications every 30 s.
+
+### Notifications
+
+- Table `Notification` serves every module. `title` and `body` are what it says, `module` and `target` what pressing it opens. They're kept 7 days. Routes: `GET /api/notifications` and `POST /api/notifications/read`.
+- To send one, on the server: `await notify([userId], { module: 'water', title: 'EVER GIVEN has arrived', body: 'Port of Suez', target: mmsi })` (`server/src/shared/notifications.js`). It never throws. `removeNotifications(userId, module, target)` takes them back when what they were about is deleted.
+- To answer one, in your layer: `useOpenRequest((target, signal) => …)` from `layerContext.js`. Pressing a notification turns its module on and hands it the `target`. Without a module, `target` can be one of our pages, such as `/account`. Without either, pressing it only marks it as read.
+- The pop-up shows the newest unread one from the last 10 minutes, on the map only. The bell lists the newest 50.
+- After pulling this, run `npm install` in both folders and `npx prisma migrate dev` in `server/` (with the server stopped).
+
+### Admin pages
+
+- `/admin` (accounts), `/admin/reports` and `/admin/announcements` are one component, `shared/admin/AdminPage.jsx`, so the counts on top stay put while you switch. Anyone else who opens them gets a message, but what keeps them out is the server: `adminRoutes.js` puts `requireLogin` and `requireAdmin` before every address.
+- Every change to someone's account goes through `changeAccount` (`adminController.js`). Inside `withAdminLock` it checks that the person making the change is still an admin and that it isn't their own account. All an admin can do to another admin is take away their admin rights. Once it's saved, `recheckUser` makes the person's open pages follow within about a second.
+- `actions.js` lists what the Manage dialog offers for an account (tested in `actions.test.js`). The server has the same rules, and decides.
+- Admins see how many things someone has saved, never what they are. To count a table of yours too, add a line to `SAVED` in `adminController.js`, such as `waterZones: 'Zones'` (the name of the list on `User` in `schema.prisma`).
+- A temporary password is shown once, to the admin who made it, and works for 24 hours. The database only has its hash.
+
+### Problem reports and announcements
+
+- Table `Report`: a topic, what someone wrote (up to 1,000 characters) and an admin's answer. Five open ones per person. Routes: `GET/POST /api/reports` for your own, and for admins `GET /api/admin/reports` and `POST /api/admin/reports/:id/close`. A report closes once: if two admins answer at the same moment, the first answer stays and the second admin is told.
+- Table `Announcement`: sending one gives everyone who isn't suspended a `Notification` with its `announcementId`. Deleting it deletes those too, so it disappears from everyone's bell.
+- Admins get a notification for each new report, and the sender gets one when it's answered. Live events: `users`, `reports` and `announcements`.
+- After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
+
 ### The Air layer, as the example
 
 1. `AirLayer` fetches the circle around the view centre (`viewQuery`, capped at 250 nm, the feeds' limit) whenever `useViewport()` changes, then refreshes every 15 s while the tab is visible. A view the last answer already covers (`queryCovers`) reuses it until it is 15 s old. Requests are at least 2 s apart, and the effect's cleanup cancels the pending or running request.
 2. On failure it keeps the last aircraft (4 demo aircraft at first) and reports `state: 'demo'` with a message.
-3. It auto-selects when nothing is selected, or when its own selection left the view (the aircraft nearest the map centre). It never takes the selection from another layer.
+3. It auto-selects when nothing is selected, or when its own selection left the view (the aircraft nearest the map centre). It never takes the selection from another layer. It uses `autoSelect`, which does nothing if the selection has changed since the last render: an answer that arrives just after you press Follow can't undo it.
 4. `AircraftMap` draws with the map hooks: the SDF plane icon tinted by altitude band and rotated by heading, a halo for the selected plane, a dashed line about 10 minutes ahead (`projectedTrack`), and a `MapLabel` with callsign and altitude.
 5. While it owns the selection, it fills the HUD (`<Hud><TelemetryHud/></Hud>`).
 
@@ -176,14 +223,12 @@ src/
 - On the client, `traffic.js` averages the counts into hourly bars (24 hours) or 6-hour bars (7 days), and `TrafficChart` draws them as stacked bars in SVG, no chart library.
 - After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
-### Notifications
+### When a watched aircraft becomes active
 
 - "Active" means an aircraft starts broadcasting after at least 20 minutes of silence, in the air or on the ground. `server/src/features/air/notifier.js` checks this during the recorder's once-a-minute round, without extra requests to the feeds.
 - It keeps what it last heard in memory, and silence only counts while it was checking. So after the server starts, or after 5 minutes without a successful check, nothing can become active for 20 minutes.
-- Table `AirNotification`, one row per watcher, tied to the watchlist entry (deleted with it, or after 7 days). Routes: `GET /api/air/notifications` and `POST /api/air/notifications/read`, behind `requireLogin`.
-- On the client, `useNotifications` polls every 30 s. `NotificationPopup` shows an unread one from the last 10 minutes over the globe, and `NotificationsCard` lists them all. There's no shared notification center yet; this lives in the Air panel.
-- To show one without waiting for a real aircraft, run `npm run demo:notify` in `server/`. It uses the aircraft saved most recently (or add `-- email` to pick whose).
-- After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
+- Everyone who watches it gets a notification (see "Notifications"). Pressing it asks where the aircraft is now and follows it, or says that it isn't broadcasting. Removing the aircraft from the watchlist removes its notifications.
+- To show one without waiting for a real aircraft, run `npm run demo:notify` in `server/`. It uses the aircraft saved most recently (or add `-- email` to pick whose), and shows in the app within 30 seconds.
 
 ### Alert rules (`deriveAlert` in `features/air/aircraft.js`)
 
@@ -213,9 +258,9 @@ Altitude band colours (in `ALTITUDE_BANDS`): low `#d9a35f`, mid `#6fc2c9`, high 
 
 Spacing: cards use `--card-pad` (22px, 18px on phones) and `--radius-card` (20px), with 16px between cards. Inner tiles use `--radius-tile` (12px) and chips `--radius-chip` (8px). Buttons and toggles are capsules (999px radius) at least 36px tall.
 
-Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
+Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. A row of choices, such as a filter or a page's tabs, is `.segments` with `.segment` buttons (`aria-pressed`) or links (`aria-current`). A list of things is `.row-list` with `.row`. A button that deletes or suspends is amber (`.is-danger`). Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
 
-Layout: the globe fills the screen. The top bar (brand on the left, layer toggle centred, notices on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 900px the globe is 62vh on top and the cards stack underneath; below 520px the brand and toggle stack, both centred.
+Layout: the globe fills the screen. The top bar (brand on the left, Home and the layer toggle centred; feed notices, the bell and your account on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 1340px the middle sits next to the brand, to leave room on the right; below 1020px it gets a row of its own. Below 900px the globe is 62vh on top and the cards stack underneath. Whatever starts under the top bar uses `top: var(--topbar-height)`; a module's follow banner (a `.glass` element with `follow-banner` in its class name) gets that by itself.
 
 ## Adding your module (Water or Land)
 
@@ -223,7 +268,7 @@ Layout: the globe fills the screen. The top bar (brand on the left, layer toggle
 
 Your folder already exists and is registered, so the toggle button works. All your work goes in `src/features/<your module>/`; you shouldn't need to edit `App.jsx` or anything in `shared/`.
 
-1. **Open your starter:** `features/water/WaterLayer.jsx` or `features/land/LandLayer.jsx`. It's mounted while your toggle is on, and what it returns shows in the side panel.
+1. **Your component** is `features/water/WaterLayer.jsx` or `features/land/LandLayer.jsx`. It's mounted while your toggle is on, and what it returns shows in the side panel.
 2. **Data:** put fetching and parsing in a plain JS file in your folder (like `air/aircraft.js`). Refetch on `useViewport()` changes if your data depends on the visible area; Land can use `navigator.geolocation.watchPosition` instead. For an external API or anything saved in the database, add a server route (see "Adding your server side" below). Never put API keys in client code.
 3. **Draw on the globe** with the hooks, in this order. Prefix every id with your module name (`water-ships`, `land-traffic`):
 
@@ -235,12 +280,13 @@ Your folder already exists and is registered, so the toggle button works. All yo
    ```
 
    Pass `useMapLayer` a constant defined outside your component; it reads the spec once. For a location dot with an accuracy ring, use `type: 'circle'` layers. For a traffic tile overlay, call `map.addSource`/`map.addLayer` yourself inside a `useEffect` with the map from `useMap()`, and remove them in its cleanup.
-4. **Selection:** `const { selectedId, select, isFree } = useSelection()`. Show your details and `<MapLabel>` only for your own `selectedId`.
+4. **Selection:** `const { selectedId, select, isFree, autoSelect } = useSelection()`. Show your details and `<MapLabel>` only for your own `selectedId`. Use `select` for what the user presses, and `autoSelect` when your layer picks something by itself.
 5. **HUD:** while you own the selection, wrap your readout in `<Hud>`. Reuse the `.hud-coord` / `.hud-chip` classes for the same look.
-6. **Status:** call `useReportStatus({ state: 'live', updatedAt, message })` so your toggle shows a dot.
+6. **Status:** call `useReportStatus({ state: 'live', updatedAt, message, summary })` so your toggle shows a dot, and your tile on the home page says something like "12 ships in view".
 7. **Panels:** build them from the shared classes in `App.css`: `.card`, `.card-title`, `.card-note`, `.chip`, `.data-grid`, `.dot-tag`, `.details-title`, `.details-subtitle`, `.ghost-button`. Put your own styles in a CSS file in your folder (like `air/air.css`).
-8. **Flip `defaultOn` to `true`** in your `layer.js` when your module is ready to show on load.
-9. Run `npm run lint` and `npm run build` before you push.
+8. **Home page:** once you save things for a user, show them there too: write a component that returns `.card`s and add it to your `layer.js` as `Dashboard` (see "Home page").
+9. **Flip `defaultOn` to `true`** in your `layer.js` when your module is ready to show on load.
+10. Run `npm run lint`, `npm test` and `npm run build` before you push.
 
 If your layer throws, only your section shows an error card ("The Water layer stopped working"); the rest of the app keeps running.
 
@@ -288,11 +334,17 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Air traffic charts (Air, Module 3):** users save areas, and a chart shows how many planes were flying there over time, by altitude. Added the `AirRegion` and `AirTrafficSample` tables. See "Air traffic charts" above.
 
-- **Watchlist notifications (Air, Module 3):** a pop-up and a list when a watched aircraft becomes active. Added the `AirNotification` table. See "Notifications" above.
+- **Watchlist notifications (Air, Module 3):** a pop-up and a list when a watched aircraft becomes active. Added the `AirNotification` table. See "When a watched aircraft becomes active" above.
 
 - **Saved snapshots (Air, Module 1):** the live map saves each feed answer in the `AirSnapshot` table and shows those real planes, with their age, when both feeds are down. See "Saved snapshots" above.
 
 - **Accounts (shared):** a page to change your name, email and password, log out other devices and delete your account; suspended accounts, temporary passwords and a limit on wrong passwords on the server; pages that open over the globe. Deployments no longer reset the admin's password. See "Pages" and "Accounts" above.
+
+- **Live channel and notifications for every module (shared):** Socket.IO tells open pages what changed; a bell and a pop-up show notifications from any module. The `Notification` table replaced `AirNotification`, and its rows were copied over. See "Live channel" and "Notifications" above.
+
+- **Admin pages, problem reports and announcements (shared):** admins search accounts, change roles, suspend, delete, give temporary passwords, answer problem reports and send everyone a message. Added the `Report` and `Announcement` tables. See "Admin pages" and "Problem reports and announcements" above.
+
+- **Home page (shared):** a page with a tile for every module, your saved aircraft, the traffic in one of your areas and your latest notifications. Modules add their own cards with `Dashboard` in `layer.js`. The status "demo data" became "Not live", because saved positions are real, only old. Below 1020px Home and the toggle get a row of their own. See "Home page" above.
 
 - **Layer choices no longer remembered:** `App.jsx` stopped saving which layers are on in `localStorage`; every visit opens with the `defaultOn` layers. Layers can still be on together.
 
@@ -302,11 +354,10 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - Partial search only covers the area on screen, and a registration typed without its hyphen is only found there too.
 
-- No Socket.IO, notification center or admin screens yet. `GET /api/admin/users` exists without a page.
-- The login limit is kept in the server's memory. It resets when the server restarts, and assumes there is one server.
+- The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
-- Water and Land modules are empty starters.
-- The production bundle is ~1.3 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
+- Water and Land have their first feature each. Still open: search and follow, zones and a watchlist, events and charts (Water); traffic, places with routes and trips, and location sharing (Land).
+- The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
 - adsb.fi allows about 1 request a second and is for non-commercial use. adsb.lol is slower (5–25 s for a 250 nm circle).

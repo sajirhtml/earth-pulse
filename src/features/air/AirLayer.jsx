@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
-import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
+import { useOpenRequest, useReportStatus, useSelection } from '../../shared/layers/layerContext'
 import Hud from '../../shared/layers/Hud'
+import { useNotice } from '../../shared/ui/noticeContext'
 import AircraftMap from './AircraftMap'
 import TelemetryHud from './components/TelemetryHud'
 import AlertCard from './components/AlertCard'
@@ -14,18 +15,15 @@ import WatchlistCard from './components/WatchlistCard'
 import WatchDialog from './components/WatchDialog'
 import FlightReplay from './components/FlightReplay'
 import TrafficCard from './components/TrafficCard'
-import NotificationsCard from './components/NotificationsCard'
-import NotificationPopup from './components/NotificationPopup'
 import useFollow from './useFollow'
-import useNotifications from './useNotifications'
 import useWatchlist from './useWatchlist'
-import { popupFor } from './notifications'
 import { showGlobeOnPhones } from './showGlobeOnPhones'
 import { addMissing, entryTitle } from './watchlist'
 import {
   DEMO_AIRCRAFT,
   deriveAlert,
   fetchAircraft,
+  fetchOneAircraft,
   knownCallsign,
   nearestAircraft,
   queryCovers,
@@ -44,7 +42,7 @@ const MIN_GAP_MS = 2000
 export default function AirLayer() {
   const map = useMap()
   const viewport = useViewport()
-  const { selectedId, isFree, select } = useSelection()
+  const { selectedId, isFree, select, autoSelect } = useSelection()
   const [feed, setFeed] = useState({
     viewport: null,
     aircraft: DEMO_AIRCRAFT,
@@ -57,8 +55,7 @@ export default function AirLayer() {
   const { followed, follow, stopFollowing } = useFollow(map, selectedId, select)
   const isFollowing = followed != null
   const watchlist = useWatchlist()
-  const notifications = useNotifications()
-  const popup = popupFor(notifications.list, notifications.at)
+  const notice = useNotice()
   // The aircraft being saved or edited in the pop-up: { entry } or { aircraft }, else null.
   const [editing, setEditing] = useState(null)
   // The saved aircraft whose history is open. Found by id, so deleting it or logging out closes it.
@@ -66,27 +63,26 @@ export default function AirLayer() {
   const replaying = watchlist.entries.find((entry) => entry.id === replayId) ?? null
 
   // Latest values for use inside async callbacks.
-  const latest = useRef({ selectedId, isFree, aircraft, isFollowing, watched: watchlist.aircraft })
+  const latest = useRef({ selectedId, isFree, autoSelect, aircraft, isFollowing, watched: watchlist.aircraft })
   useEffect(() => {
-    latest.current = { selectedId, isFree, aircraft, isFollowing, watched: watchlist.aircraft }
+    latest.current = { selectedId, isFree, autoSelect, aircraft, isFollowing, watched: watchlist.aircraft }
   })
 
   // Auto-select when nothing is selected, or when our selected aircraft has left the view.
   // Never while following: the followed aircraft stays selected wherever it is.
-  const reconcileSelection = useCallback(
-    (list, center) => {
-      const { selectedId: current, isFree: free, isFollowing: following, watched } = latest.current
-      if (following) return
-      // Saved aircraft are on the map wherever they are, so they don't count as gone.
-      const missing = current && ![...list, ...watched].some((item) => item.icao24 === current)
-      if (free || missing) select(nearestAircraft(list, [center.lng, center.lat])?.icao24 ?? null)
-    },
-    [select],
-  )
+  const reconcileSelection = useCallback((list, center) => {
+    const { selectedId: current, isFree: free, isFollowing: following, watched } = latest.current
+    if (following) return
+    // Saved aircraft are on the map wherever they are, so they don't count as gone.
+    const missing = current && ![...list, ...watched].some((item) => item.icao24 === current)
+    // This may run just after the user picked an aircraft to follow, and before React has
+    // rendered that. autoSelect leaves their choice alone.
+    if (free || missing) latest.current.autoSelect(nearestAircraft(list, [center.lng, center.lat])?.icao24 ?? null)
+  }, [])
 
   useEffect(() => {
-    if (latest.current.isFree) select(DEMO_AIRCRAFT[0].icao24)
-  }, [select])
+    if (latest.current.isFree) latest.current.autoSelect(DEMO_AIRCRAFT[0].icao24)
+  }, [])
 
   // The last successful query and when it answered, and when the last request started.
   const lastAnswer = useRef(null)
@@ -160,7 +156,12 @@ export default function AirLayer() {
   }, [viewport, reconcileSelection])
 
   const isLoading = viewport != null && feed.viewport !== viewport
-  useReportStatus({ state: isLoading ? 'loading' : feed.state, updatedAt: feed.updatedAt, message: feed.message })
+  useReportStatus({
+    state: isLoading ? 'loading' : feed.state,
+    updatedAt: feed.updatedAt,
+    message: feed.message,
+    summary: feed.updatedAt ? `${aircraft.length} aircraft in view` : '', // until then it's demo traffic
+  })
 
   // The followed aircraft is updated more often than the area, and may be outside it.
   const nearby = useMemo(
@@ -194,16 +195,18 @@ export default function AirLayer() {
     follow(target)
   }
 
-  // Pressing a notification: it's been seen, and if the aircraft is still broadcasting, go to it.
-  const whereIs = (notification) => shown.find((item) => item.icao24 === notification.icao24)
-  const openNotification = (notification) => {
-    notifications.markRead([notification.id])
-    const target = whereIs(notification)
-    if (!target) return
+  // Someone pressed "Dad's flight is active": follow it, if it's still broadcasting. Asking where
+  // it is works even when Air was off until now and hasn't loaded anything yet.
+  useOpenRequest(async (icao24, signal) => {
     setReplayId(null)
-    showOnGlobe(target)
-    showGlobeOnPhones()
-  }
+    try {
+      const { aircraft: [found] } = await fetchOneAircraft(icao24, signal)
+      if (found) follow(found)
+      else notice('That aircraft isn’t broadcasting right now.')
+    } catch {
+      if (!signal.aborted) notice('Can’t find that aircraft while the live air feed is unavailable. Try again in a moment.')
+    }
+  })
 
   // Saving is only offered when logged in.
   const savedEntry = (icao24) => watchlist.entries.find((entry) => entry.icao24 === icao24)
@@ -244,14 +247,6 @@ export default function AirLayer() {
         </Hud>
       )}
       {followed && <FollowBanner callsign={followed.aircraft.callsign} onStop={stopFollowing} />}
-      {popup && (
-        <NotificationPopup
-          notification={popup}
-          lower={isFollowing}
-          onShow={whereIs(popup) ? () => openNotification(popup) : undefined}
-          onDismiss={() => notifications.markRead([popup.id])}
-        />
-      )}
       <FlightSearch aircraft={aircraft} onPick={followFromSearch}>
         {replaying ? (
           <FlightReplay key={replaying.id} entry={replaying} onClose={() => setReplayId(null)} />
@@ -276,9 +271,6 @@ export default function AirLayer() {
                 saved={watchlist.watchedIds.has(selected?.icao24)}
                 onWatch={openWatch}
               />
-            )}
-            {notifications.loggedIn && (
-              <NotificationsCard notifications={notifications} onOpen={openNotification} />
             )}
             <WatchlistCard
               watchlist={watchlist}

@@ -21,9 +21,10 @@ test('the demo command notifies about the aircraft you saved last', async () => 
 
   assert.deepEqual(await createDemoNotification(EMAIL), { aircraft: 'Saved last', owner: EMAIL })
 
-  const { notifications } = (await send('GET', '/notifications')).body
+  const { notifications } = (await request(server.url, 'GET', '/api/notifications', undefined, cookie)).body
   assert.equal(notifications.length, 1)
-  assert.equal(notifications[0].icao24, 'FFC002')
+  assert.equal(notifications[0].title, 'Saved last is active')
+  assert.equal(notifications[0].target, 'FFC002')
   assert.equal(notifications[0].read, false)
   assert.ok(Date.now() - Date.parse(notifications[0].at) < 30000, 'recent enough to pop up')
 })

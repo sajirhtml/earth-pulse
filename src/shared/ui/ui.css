@@ -68,10 +68,45 @@
 .form-error { color: var(--critical); font-size: 13px; line-height: 1.5; }
 .form-hint { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
-/* Menu under a button (Menu.jsx sets top and right) */
+/* A list of things: accounts, reports, announcements. Each row is a recessed glass tile. */
+.row-list { display: grid; gap: 8px; margin-top: 16px; }
+.row-list:empty { display: none; }
+.row {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid rgba(210, 240, 243, .08);
+  border-radius: var(--radius-tile);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  font-size: 13px;
+  line-height: 1.5;
+}
+.row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.row-head strong { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.row-head time { flex: none; color: var(--muted); font: 11px var(--mono); }
+.row-text { max-width: 80ch; overflow-wrap: anywhere; white-space: pre-line; } /* keeps the line breaks people type */
+.row-head + .row-text { margin-top: 10px; }
+.row-note { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.row-text + .row-note { margin-top: 6px; }
+.row-answer { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--accent); }
+.row-answer .row-text { margin-top: 2px; }
+.row .ghost-button { margin-top: 12px; }
+.account-row .ghost-button { margin-top: 0; }
+/* A row that is one big button */
+.row-button { display: block; width: 100%; color: var(--ink); font-family: var(--sans); text-align: left; cursor: pointer; }
+.row-button:hover { border-color: var(--line-strong); background: var(--accent-soft); }
+.row-button strong { display: block; font-size: 14px; font-weight: 500; }
+.row-button.is-danger strong { color: var(--warning); }
+.row-button small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+.row-list + .link-button { margin-top: 12px; }
+
+.pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 18px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pager .ghost-button { min-width: 104px; margin-top: 0; }
+.pager .ghost-button:disabled { cursor: default; }
+
+/* Menu under a button (Menu.jsx sets the two variables) */
 .menu.glass {
   position: fixed;
-  inset: auto;
+  inset: var(--menu-top) var(--menu-right) auto auto;
   width: max-content;
   min-width: 220px;
   max-width: calc(100vw - 24px);
@@ -129,6 +164,10 @@
   .dialog > .card, .menu.glass, .notice.glass { background-color: var(--panel-solid); }
 }
 
+@media (max-width: 600px) {
+  /* A wide menu under a button in the middle would run off the left side */
+  .menu.glass { right: 12px; }
+}
 @media (max-width: 520px) {
   /* iPhones zoom the page in when a smaller field gets the keyboard */
   .form input, .form select, .form textarea { font-size: 16px; }

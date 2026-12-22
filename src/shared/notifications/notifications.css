@@ -1,0 +1,85 @@
+/* The bell in the top bar */
+.ghost-button.bell-button { position: relative; width: 38px; padding: 0; }
+.bell-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.bell-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 19px;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #06292c;
+  font: 600 11px/15px var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.bell-panel { width: min(344px, calc(100vw - 42px)); padding: 8px; }
+.bell-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+
+/* The list, in the bell's menu and on pages */
+.notify-list { display: grid; gap: 8px; margin-top: 12px; }
+.notify-item {
+  display: grid;
+  grid-template-columns: 7px 1fr auto;
+  align-items: start;
+  column-gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(210, 240, 243, .08);
+  border-radius: var(--radius-tile);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+  color: var(--ink);
+  font: 13px/1.4 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.notify-item:hover { border-color: var(--line-strong); background: var(--accent-soft); }
+/* The dot marks unread ones; the word "New" says the same without colour */
+.notify-item::before { content: ''; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; }
+.notify-item.is-unread::before { background: var(--accent); }
+.notify-item strong { overflow-wrap: anywhere; font-weight: 500; }
+.notify-item small { grid-column: 2 / -1; margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; white-space: pre-line; }
+.notify-item small:empty { display: none; }
+.notify-item time { margin-top: 2px; color: var(--muted); font: 11px var(--mono); white-space: nowrap; }
+
+/* The pop-up over the globe, centred in the space left of the side panel */
+.notify-popup-area {
+  position: absolute;
+  z-index: 1;
+  top: var(--topbar-height);
+  left: calc((100% - var(--panel-width) - 20px) / 2);
+  max-width: min(520px, calc(100% - var(--panel-width) - 44px));
+  transform: translateX(-50%);
+}
+/* A "Following ..." banner of any module takes the first place */
+.app-shell:has([class*='follow-banner']) .notify-popup-area { top: calc(var(--topbar-height) + 56px); }
+.notify-popup.glass {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 7px 7px 20px;
+  border-radius: 26px;
+  background: var(--glass-sheen), var(--glass-fill-strong);
+  box-shadow: var(--glass-shadow);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.notify-popup > span { min-width: 0; padding: 3px 0; }
+.notify-popup strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
+/* Long messages are cut off here; the bell shows all of it */
+.notify-popup small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+  font-size: 12px;
+}
+.notify-popup .ghost-button { flex: none; min-height: 34px; margin-top: 0; padding: 6px 16px; }
+
+@media (max-width: 900px) {
+  .notify-popup-area { left: 50%; width: max-content; max-width: calc(100% - 24px); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .notify-popup.glass { background-color: var(--panel-solid); }
+}

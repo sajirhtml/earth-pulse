@@ -4,6 +4,7 @@ import { MapContext, ViewportContext } from './shared/map/mapContext'
 import {
   HudSlotContext,
   LayerIdContext,
+  OpenRequestContext,
   SelectionContext,
   StatusContext,
 } from './shared/layers/layerContext'
@@ -11,6 +12,10 @@ import LayerToggle from './shared/layers/LayerToggle'
 import LayerErrorBoundary from './shared/layers/LayerErrorBoundary'
 import { LAYERS } from './shared/layers/registry'
 import AuthButton from './shared/auth/AuthButton'
+import HomeButton from './shared/home/HomeButton'
+import NotificationBell from './shared/notifications/NotificationBell'
+import NotificationPopup from './shared/notifications/NotificationPopup'
+import { useNotifications } from './shared/notifications/notificationsContext'
 import { PAGES } from './shared/nav/pages'
 import { go, usePath } from './shared/nav/path'
 import './App.css'
@@ -24,7 +29,8 @@ function formatUtc(time) {
   return `${new Date(time).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`
 }
 
-const sameStatus = (a, b) => a?.state === b?.state && a?.updatedAt === b?.updatedAt && a?.message === b?.message
+const sameStatus = (a, b) =>
+  a?.state === b?.state && a?.updatedAt === b?.updatedAt && a?.message === b?.message && a?.summary === b?.summary
 
 function App() {
   const OpenPage = PAGES[usePath()] // undefined on the map itself
@@ -32,8 +38,10 @@ function App() {
   const [viewport, setViewport] = useState(null)
   const [activeIds, setActiveIds] = useState(defaultLayers)
   const [selection, setSelection] = useState(null)
+  const [openRequest, setOpenRequest] = useState(null) // { layer, target }: see useOpenRequest()
   const [statuses, setStatuses] = useState({})
   const [hudSlot, setHudSlot] = useState(null)
+  const { markRead } = useNotifications()
 
   const setStatus = useCallback((layerId, status) => {
     setStatuses((previous) => {
@@ -52,18 +60,31 @@ function App() {
   const turnOff = (layerId) => {
     setActiveIds((current) => current.filter((id) => id !== layerId))
     setSelection((current) => (current?.layer === layerId ? null : current))
+    setOpenRequest((current) => (current?.layer === layerId ? null : current))
+  }
+  // Leaves the open page, if any. The layer gets the target through useOpenRequest().
+  const showOnMap = (layerId, target) => {
+    turnOn(layerId)
+    setOpenRequest(target ? { layer: layerId, target } : null)
+    go('/')
   }
   const pressLayer = (layerId) => {
-    if (OpenPage) {
-      // On a page, a module's button means "show me this on the map", so it never turns it off.
-      turnOn(layerId)
-      go('/')
-    } else if (activeIds.includes(layerId)) turnOff(layerId)
+    // On a page, a module's button means "show me this on the map", so it never turns it off.
+    if (OpenPage) showOnMap(layerId)
+    else if (activeIds.includes(layerId)) turnOff(layerId)
     else turnOn(layerId)
+  }
+
+  // Pressing a notification opens its module, which then shows the target, or one of our pages.
+  const openNotification = ({ id, module, target }) => {
+    markRead([id])
+    if (module) showOnMap(module, target)
+    else if (target) go(target)
   }
 
   const activeLayers = LAYERS.filter((layer) => activeIds.includes(layer.id))
   const selectionValue = useMemo(() => ({ selection, setSelection }), [selection])
+  const openRequestValue = useMemo(() => ({ openRequest, setOpenRequest }), [openRequest])
 
   const activeStatuses = activeIds.map((id) => statuses[id]).filter(Boolean)
   const notices = activeStatuses.map((status) => status.message).filter(Boolean)
@@ -81,18 +102,22 @@ function App() {
           </svg>
           <h1>Earth Pulse</h1>
         </div>
-        <LayerToggle layers={LAYERS} active={activeIds} statuses={statuses} onToggle={pressLayer} />
+        <div className="topbar-middle">
+          <HomeButton />
+          <LayerToggle layers={LAYERS} active={activeIds} statuses={statuses} onToggle={pressLayer} />
+        </div>
         <div className="topbar-right">
           <div className="feed-status">
             {notices.map((notice) => (
-              <span key={notice} className="feed-warning" role="status">{notice}</span>
+              <span key={notice} className="feed-warning" role="status" title={notice}><span>{notice}</span></span>
             ))}
-            {lastUpdated && (
+            {!notices.length && lastUpdated && (
               <span className="feed-pill">
                 Updated <span className="feed-time">{formatUtc(lastUpdated)}</span>
               </span>
             )}
           </div>
+          <NotificationBell onOpen={openNotification} />
           <AuthButton />
         </div>
       </header>
@@ -100,6 +125,7 @@ function App() {
       {/* The map keeps running under an open page, but can't be clicked or reached with Tab */}
       <div className="map-view" inert={Boolean(OpenPage)}>
         <GlobeMap onReady={setMap} onViewportChange={setViewport} />
+        <NotificationPopup onOpen={openNotification} />
 
         <div className="hud" ref={setHudSlot} aria-live="polite" />
 
@@ -114,19 +140,21 @@ function App() {
             <MapContext.Provider value={map}>
               <ViewportContext.Provider value={viewport}>
                 <SelectionContext.Provider value={selectionValue}>
-                  <StatusContext.Provider value={setStatus}>
-                    <HudSlotContext.Provider value={hudSlot}>
-                      {activeLayers.map((layer) => (
-                        <LayerIdContext.Provider key={layer.id} value={layer.id}>
-                          <section className="layer-section" aria-label={`${layer.label} layer`}>
-                            <LayerErrorBoundary label={layer.label}>
-                              <layer.Component />
-                            </LayerErrorBoundary>
-                          </section>
-                        </LayerIdContext.Provider>
-                      ))}
-                    </HudSlotContext.Provider>
-                  </StatusContext.Provider>
+                  <OpenRequestContext.Provider value={openRequestValue}>
+                    <StatusContext.Provider value={setStatus}>
+                      <HudSlotContext.Provider value={hudSlot}>
+                        {activeLayers.map((layer) => (
+                          <LayerIdContext.Provider key={layer.id} value={layer.id}>
+                            <section className="layer-section" aria-label={`${layer.label} layer`}>
+                              <LayerErrorBoundary what={`${layer.label} layer`}>
+                                <layer.Component />
+                              </LayerErrorBoundary>
+                            </section>
+                          </LayerIdContext.Provider>
+                        ))}
+                      </HudSlotContext.Provider>
+                    </StatusContext.Provider>
+                  </OpenRequestContext.Provider>
                 </SelectionContext.Provider>
               </ViewportContext.Provider>
             </MapContext.Provider>
@@ -134,7 +162,10 @@ function App() {
         </aside>
       </div>
 
-      {OpenPage && <OpenPage />}
+      {/* Only the home page uses these */}
+      {OpenPage && (
+        <OpenPage activeIds={activeIds} statuses={statuses} onShow={showOnMap} onOpenNotification={openNotification} />
+      )}
     </main>
   )
 }

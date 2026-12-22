@@ -2,7 +2,7 @@
 // so people only reach their own.
 import { prisma } from '../../db.js'
 import { MAX_RADIUS_NM, sharedCircle } from './feeds.js'
-import { idFromUrl } from './input.js'
+import { idFromUrl } from '../../shared/input.js'
 import { KEEP_MS } from './sampler.js'
 
 const MAX_REGIONS = 5 // each one costs a request to the feed every five minutes

@@ -30,7 +30,7 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `prisma/schema.prisma` | Describes the database tables. |
 | `prisma/migrations/` | The SQL that Prisma wrote for each change to the tables. |
 | `prisma/seed.js` | Creates the admin account from `.env`, if there is no admin yet. |
-| `src/index.js` | Starts the server and the aircraft position recorder. |
+| `src/index.js` | Starts the server, the live channel and the jobs that run on a timer. |
 | `src/app.js` | Connects each group of URLs to its routes file. |
 | `src/db.js` | The connection to the database. |
 | `src/shared/authRoutes.js` | Says which function runs for each login URL. |
@@ -41,7 +41,14 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/shared/passwordCheck.js` | Compares a password, and makes people wait after too many wrong ones (`limiter.js` counts them). |
 | `src/shared/accountRoutes.js`, `accountController.js` | Your own account: change it, log out other devices, delete it. |
 | `src/shared/adminLock.js` | Makes sure one admin always stays, even if two leave at the same moment. |
-| `src/shared/adminRoutes.js` | The admin's list of users. |
+| `src/shared/adminRoutes.js` | The addresses that only admins can use. |
+| `src/shared/adminController.js` | Managing accounts: search, change a role, suspend, delete, give a temporary password. |
+| `src/shared/reportsRoutes.js`, `reportsController.js` | Problem reports: people send them, admins answer and close them. |
+| `src/shared/announcementsController.js` | A message from an admin to everyone. |
+| `src/shared/input.js` | Small helpers for what the browser sends: is it text, which id, which page of a long list. |
+| `src/shared/live.js` | Tells open pages that something changed, so they fetch it again (Socket.IO). |
+| `src/shared/notifications.js` | `notify()`, which any module calls to tell a user something. Also deletes old notifications. |
+| `src/shared/notificationsRoutes.js`, `notificationsController.js` | A user's notifications: list them and mark them read. |
 | `src/features/air/controller.js` | Answers the live aircraft URLs: an area, one aircraft, or a search. |
 | `src/features/air/feeds.js` | Asks adsb.fi and adsb.lol for aircraft, and remembers each answer for a few seconds. |
 | `src/features/air/input.js` | Checks what the browser sent, for all the Air controllers. |
@@ -49,10 +56,11 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/features/air/recorder.js` | Once a minute, saves where watched aircraft are, for replaying later. |
 | `src/features/air/sampler.js` | Every five minutes, counts the planes flying in each saved area, for the charts. |
 | `src/features/air/regionsController.js` | A user's saved areas: list, add, delete, and their traffic counts. |
-| `src/features/air/notifier.js` | Notices when a watched aircraft becomes active and saves a notification. |
-| `src/features/air/notificationsController.js` | A user's notifications: list them and mark them read. |
+| `src/features/air/notifier.js` | Notices when a watched aircraft becomes active and notifies the people watching it. |
 | `src/features/air/demoNotification.js` | For demos: `npm run demo:notify` makes a notification appear straight away. |
 | `src/features/air/watchlistController.js` | A user's saved aircraft: list, add, edit, delete, and where they are now. |
+| `src/features/water/controller.js` | Fetches live ships in an area, or one ship's details, from Open Waters. |
+| `src/features/land/controller.js` | Finds the address of a place, from OpenStreetMap. |
 
 **Website** (`src/shared/`)
 
@@ -67,8 +75,16 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `auth/authApi.js` | Sends the log in requests to the server. |
 | `api.js` | `call()`, which every request to our server goes through. |
 | `account/AccountPage.jsx` | The page where you change your account. |
+| `admin/` | The admin pages. `AdminPage.jsx` has the tabs and counts; `actions.js` says what an admin can do with an account. |
+| `reports/` | The "Report a problem" form, and your own reports on the account page. |
 | `nav/` | Pages with their own address, opened over the globe. `pages.js` lists them. |
 | `ui/` | Shared pieces: the pop-up, the menu, form handling and short messages. |
+| `time.js` | Writes a date the way people read it, such as "Yesterday 23:00". |
+| `live/` | Keeps the connection to the live channel. `useLive()` runs a function when the server says something changed; `useLiveData()` loads a list and keeps it up to date. |
+| `notifications/` | The bell with its list, and the pop-up over the globe. |
+| `home/HomePage.jsx` | The home page: a tile for each module, then your own things. |
+| `map/` | The globe, and the hooks that modules draw on it with. |
+| `layers/` | How the modules (Air, Water, Land) plug into the app. `registry.js` lists them; `layerContext.js` has the hooks they use to share the selection and report how they're doing. |
 
 ## What happens when someone signs up
 
@@ -193,6 +209,14 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 
 **What is a migration?** A saved SQL file for one change to the tables. Running the same files in order gives every computer, and the online database, the same tables.
 
-**How is an admin page protected?** Two checks run before it: `requireLogin` (who are you?) and `requireAdmin` (is your role `ADMIN`?). Not logged in gets 401; logged in but not an admin gets 403.
+**How is an admin page protected?** Two checks run before it: `requireLogin` (who are you?) and `requireAdmin` (is your role `ADMIN`?). Not logged in gets 401; logged in but not an admin gets 403. The page also shows other people a message instead of its content, but anyone can change a page in their own browser. The check on the server is the one that counts.
+
+**What can an admin do, and what not?** Make someone an admin or take that away, suspend, delete, and give a temporary password. They can't do any of it to their own account there, and all they can do to another admin is take away the admin rights. They see how many aircraft someone saved, not which ones, and nobody's password.
+
+**Two admins answer the same report at the same moment. What happens?** The update only touches a report that is still open (`where: { id, closedAt: null }`). The database does one first. The second finds nothing left to change, so that admin is told it's already closed, and the first answer stays.
+
+**How does a notification show up without reloading the page?** The page keeps a connection to the server open (Socket.IO). When there's something new, the server sends one word, `notifications`, and the page asks `GET /api/notifications` for the list. The data never travels over that connection, so the normal login check always applies. The page also asks every 30 seconds, in case the connection was down.
+
+**How does the home page know what each module is doing?** Each module reports it with `useReportStatus`: live or not, when, and a few words such as "49 aircraft in view". `App.jsx` keeps the latest report of each module. The top bar uses it for the coloured dots, and the home page for its tiles. Your own aircraft on that page come from Air itself, which names a component for it (`Dashboard`) in `layer.js`. So the home page works for a new module without being changed.
 
 **Why does the server fetch the aircraft instead of the browser?** The aircraft feeds don't allow requests from web pages, and the server can share one answer between everyone looking at the same region. It rounds each view to a half-degree grid (about 50 km) and keeps the answer for 15 seconds, so the feed isn't asked once per visitor.

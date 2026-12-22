@@ -1,10 +1,10 @@
 // Tells people when an aircraft on their watchlist becomes active: starts broadcasting
 // after being silent. Fed by the recorder's once-a-minute check (recorder.js).
 import { prisma } from '../../db.js'
+import { notify } from '../../shared/notifications.js'
 
 const QUIET_MS = 20 * 60 * 1000 // shorter gaps are usually just a weak signal
 const LOST_TRACK_MS = 5 * 60 * 1000 // not checked for this long: we can't say what changed
-const KEEP_MS = 7 * 24 * 60 * 60 * 1000
 
 // Per aircraft: when we last checked, and since when it has been quiet (the last time
 // it was heard, or when we started looking if it hasn't been).
@@ -23,9 +23,18 @@ export function becameActive(icao24, broadcasting, now) {
   return wasWatching && broadcasting && now - quietSince >= QUIET_MS
 }
 
+/** Notifies the owner of a watchlist entry that its aircraft is active. Pressing it follows the aircraft. */
+export const notifyActive = (entry, onGround) =>
+  notify([entry.userId], {
+    module: 'air',
+    target: entry.icao24,
+    title: `${entry.nickname || entry.callsign || entry.registration || entry.icao24} is active`,
+    body: onGround ? 'On the ground' : 'In the air',
+  })
+
 /**
  * `asked` is the addresses the feed was just asked about, `positions` the ones it
- * reported. Saves a notification for everyone watching an aircraft that became active.
+ * reported. Notifies everyone watching an aircraft that became active.
  */
 export async function announceActive(asked, positions, now) {
   const reported = new Map(positions.map((position) => [position.icao24, position]))
@@ -33,18 +42,6 @@ export async function announceActive(asked, positions, now) {
   const started = asked.filter((icao24) => becameActive(icao24, reported.has(icao24), now))
   if (!started.length) return
 
-  const watching = await prisma.airWatchlist.findMany({
-    where: { icao24: { in: started } },
-    select: { id: true, icao24: true },
-  })
-  await prisma.airNotification.createMany({
-    data: watching.map(({ id, icao24 }) => ({
-      watchId: id,
-      at: new Date(now),
-      onGround: reported.get(icao24).onGround,
-    })),
-  })
+  const watching = await prisma.airWatchlist.findMany({ where: { icao24: { in: started } } })
+  for (const entry of watching) await notifyActive(entry, reported.get(entry.icao24).onGround)
 }
-
-export const deleteOldNotifications = () =>
-  prisma.airNotification.deleteMany({ where: { at: { lt: new Date(Date.now() - KEEP_MS) } } })

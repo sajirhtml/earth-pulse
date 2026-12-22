@@ -1,7 +1,8 @@
 // A user's recent searches: the flights they picked from the search box.
 // Every query includes userId, so people only reach their own.
 import { prisma } from '../../db.js'
-import { idFromUrl, readAircraft } from './input.js'
+import { idFromUrl } from '../../shared/input.js'
+import { readAircraft } from './input.js'
 
 const MAX_SEARCHES = 3
 

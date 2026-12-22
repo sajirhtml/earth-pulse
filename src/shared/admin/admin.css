@@ -1,0 +1,55 @@
+/* The admin pages. Rows, switches and forms use the shared styles in App.css and ui/ui.css. */
+.data-grid.admin-counts { grid-template-columns: repeat(5, 1fr); margin: 16px 0; }
+.data-grid.admin-counts dd { font-size: 20px; }
+
+.admin-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-tools input {
+  flex: 1 1 240px;
+  max-width: 420px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .25);
+  color: var(--ink);
+  font: 14px var(--sans);
+}
+.admin-tools input::placeholder { color: var(--muted); }
+
+.row.account-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 24px;
+}
+.account-row .ghost-button { min-width: 118px; }
+.account-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.account-name strong { margin-right: 2px; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.account-count { font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
+
+.manage-email { overflow-wrap: anywhere; }
+.temporary-password {
+  margin: 16px 0 12px;
+  padding: 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tile);
+  background: rgba(0, 0, 0, .25);
+  font: 500 20px var(--mono);
+  text-align: center;
+  user-select: all; /* one click selects all of it */
+}
+.row.announcement-draft { margin-top: 16px; }
+
+@media (max-width: 900px) {
+  .row.account-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .account-row > :first-child { grid-column: 1 / -1; }
+  .account-row .ghost-button { grid-column: 1 / -1; justify-self: start; }
+}
+@media (max-width: 520px) {
+  /* Two tiles, then three */
+  .data-grid.admin-counts { grid-template-columns: repeat(6, 1fr); }
+  .admin-counts > div { grid-column: span 2; padding: 10px 12px; }
+  .admin-counts > div:nth-child(-n + 2) { grid-column: span 3; }
+  .admin-tools input { flex-basis: 100%; max-width: none; font-size: 16px; }
+}

@@ -1,0 +1,37 @@
+/* The home page: a tile for each module, and your own things under them */
+.home-tiles, .home-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.home-columns, .home-tiles + .page-prompt { margin-top: 16px; }
+.home-columns { align-items: start; }
+/* The modules' cards take two of the three columns, your messages the third */
+.home-modules { grid-column: span 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+
+.card.module-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .15s;
+}
+.module-tile:hover { background-color: rgba(60, 98, 104, .42); }
+.module-name { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 28px; font-size: 13px; font-weight: 500; }
+.module-name svg { width: 17px; height: 17px; fill: var(--muted); }
+.module-name .chip { margin-left: auto; font-weight: 400; }
+.module-tile strong { margin: 14px 0 6px; color: var(--muted); font: 500 20px/1.3 var(--mono); letter-spacing: -.02em; }
+.module-tile.is-on strong { color: var(--ink); }
+.module-tile.is-on svg { fill: var(--accent); }
+/* The action goes next to the description, or under it where that doesn't fit */
+.module-note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; width: 100%; margin-top: auto; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.module-action { color: var(--accent); }
+
+@media (max-width: 1000px) {
+  .home-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-modules { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .home-tiles, .home-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.module-tile { transition: none; }
+}

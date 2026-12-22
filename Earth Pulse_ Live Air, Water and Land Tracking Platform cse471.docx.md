@@ -29,7 +29,7 @@
 
 * **Authentication:** Hashed passwords (bcrypt) and a signed login token (JWT) in an httpOnly cookie
 
-* **Live updates:** The browser asks the server for new data every 5 to 30 seconds; a shared Socket.IO channel is planned
+* **Live updates:** The browser asks the server for new positions every 5 to 30 seconds; a shared Socket.IO channel tells open pages at once when notifications, accounts or reports change
 
 * **Version control:** GitHub with individual commit history per member
 
