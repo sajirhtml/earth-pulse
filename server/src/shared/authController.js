@@ -1,31 +1,12 @@
 // What happens on sign up, log in and log out.
 import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
 import { prisma } from '../db.js'
-
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000
-
-// The login cookie. The same settings are used to set it and to clear it.
-const cookieOptions = {
-  httpOnly: true, // scripts on the page can't read it
-  sameSite: 'lax', // other websites can't send requests with it
-  secure: process.env.NODE_ENV === 'production', // HTTPS only when deployed
-  path: '/',
-}
-
-// Never send the password hash back to the browser.
-const publicUser = ({ id, name, email, role }) => ({ id, name, email, role })
+import { cookieOptions, publicUser, startSession, SUSPENDED } from './session.js'
 
 // "  Ana@X.com " and "ana@x.com" are the same account.
 const cleanEmail = (email) => email.trim().toLowerCase()
 
 const isText = (value) => typeof value === 'string'
-
-// Puts a signed token with the user's id in a cookie. This is what "logged in" means.
-function startSession(res, user) {
-  const token = jwt.sign({ userId: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' })
-  res.cookie('token', token, { ...cookieOptions, maxAge: WEEK_MS })
-}
 
 export async function signup(req, res) {
   const { name, email, password } = req.body ?? {}
@@ -47,6 +28,7 @@ export async function signup(req, res) {
         name: name.trim(),
         email: cleanEmail(email),
         password: await bcrypt.hash(password, 10),
+        lastLoginAt: new Date(),
       },
     })
     startSession(res, user)
@@ -70,6 +52,15 @@ export async function login(req, res) {
     return res.status(401).json({ error: 'Wrong email or password' })
   }
 
+  // Only told to someone who knows the password.
+  if (user.suspendedAt) return res.status(403).json({ error: SUSPENDED })
+  if (user.temporaryPasswordUntil && user.temporaryPasswordUntil < new Date()) {
+    return res.status(403).json({ error: 'This temporary password has expired. Ask an admin for a new one.' })
+  }
+
+  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+  // Uses the account as it was when the password was checked. If the password was changed
+  // since, this login belongs to the old one and is already over.
   startSession(res, user)
   res.json({ user: publicUser(user) })
 }
@@ -79,7 +70,7 @@ export function logout(req, res) {
   res.sendStatus(204)
 }
 
-// requireLogin has already put the user on the request.
+// `identify` has already put the user on the request.
 export function me(req, res) {
   res.json({ user: req.user })
 }

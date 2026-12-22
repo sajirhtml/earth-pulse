@@ -18,6 +18,11 @@ model User {
   role      Role     @default(USER)
   createdAt DateTime @default(now())
 
+  sessionVersion         Int       @default(0) // goes up to end every login this account has
+  suspendedAt            DateTime? // set while an admin has suspended the account
+  temporaryPasswordUntil DateTime? // set while the password is one an admin made; it stops working then
+  lastLoginAt            DateTime?
+
   airWatchlist      AirWatchlist[]
   airRegions        AirRegion[]
   airRecentSearches AirRecentSearch[]
