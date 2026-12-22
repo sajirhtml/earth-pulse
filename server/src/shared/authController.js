@@ -3,24 +3,12 @@ import bcrypt from 'bcryptjs'
 import { prisma } from '../db.js'
 import { checkPassword, tooManyTries } from './passwordCheck.js'
 import { cookieOptions, publicUser, startSession, SUSPENDED } from './session.js'
-
-// "  Ana@X.com " and "ana@x.com" are the same account.
-const cleanEmail = (email) => email.trim().toLowerCase()
-
-const isText = (value) => typeof value === 'string'
+import { cleanEmail, emailProblem, isText, MAX_EMAIL, nameProblem, passwordProblem } from './validation.js'
 
 export async function signup(req, res) {
   const { name, email, password } = req.body ?? {}
-
-  if (!isText(name) || !name.trim() || name.length > 100) {
-    return res.status(400).json({ error: 'Enter your name (up to 100 characters)' })
-  }
-  if (!isText(email) || !email.includes('@') || email.length > 190) {
-    return res.status(400).json({ error: 'Enter a valid email address' })
-  }
-  if (!isText(password) || password.length < 8) {
-    return res.status(400).json({ error: 'Use a password of at least 8 characters' })
-  }
+  const problem = nameProblem(name) ?? emailProblem(email) ?? passwordProblem(password)
+  if (problem) return res.status(400).json({ error: problem })
 
   try {
     // Fields are listed one by one, so nobody can send "role": "ADMIN" and get it.
@@ -43,7 +31,7 @@ export async function signup(req, res) {
 
 export async function login(req, res) {
   const { email, password } = req.body ?? {}
-  if (!isText(email) || !isText(password) || email.length > 190) {
+  if (!isText(email) || !isText(password) || email.length > MAX_EMAIL) {
     return res.status(400).json({ error: 'Enter your email and password' })
   }
 

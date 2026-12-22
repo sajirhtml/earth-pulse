@@ -29,6 +29,7 @@ test('bad input gets 400', async () => {
   const bads = [
     { password: '1234567' }, { name: '  ' }, { email: 'nope' }, { email: 123 },
     { name: 'x'.repeat(192) }, // longer than the database column
+    { password: 'x'.repeat(73) }, // bcrypt would ignore the end of it
   ]
   for (const bad of bads) {
     const res = await post('/api/auth/signup', { ...ana, email: 'bad@test.local', ...bad })
