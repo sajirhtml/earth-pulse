@@ -355,7 +355,7 @@ If your layer throws, only your section shows an error card ("The Water layer st
 - The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
 - Water and Land have their first feature each. Still open: search and follow, zones and a watchlist, events and charts (Water); traffic, places with routes and trips, and location sharing (Land).
-- The production bundle is ~1.3 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
+- The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
 - adsb.fi allows about 1 request a second and is for non-commercial use. adsb.lol is slower (5–25 s for a 250 nm circle).
