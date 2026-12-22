@@ -41,7 +41,11 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/shared/passwordCheck.js` | Compares a password, and makes people wait after too many wrong ones (`limiter.js` counts them). |
 | `src/shared/accountRoutes.js`, `accountController.js` | Your own account: change it, log out other devices, delete it. |
 | `src/shared/adminLock.js` | Makes sure one admin always stays, even if two leave at the same moment. |
-| `src/shared/adminRoutes.js` | The admin's list of users. |
+| `src/shared/adminRoutes.js` | The addresses that only admins can use. |
+| `src/shared/adminController.js` | Managing accounts: search, change a role, suspend, delete, give a temporary password. |
+| `src/shared/reportsRoutes.js`, `reportsController.js` | Problem reports: people send them, admins answer and close them. |
+| `src/shared/announcementsController.js` | A message from an admin to everyone. |
+| `src/shared/input.js` | Small helpers for what the browser sends: is it text, which id, which page of a long list. |
 | `src/shared/live.js` | Tells open pages that something changed, so they fetch it again (Socket.IO). |
 | `src/shared/notifications.js` | `notify()`, which any module calls to tell a user something. Also deletes old notifications. |
 | `src/shared/notificationsRoutes.js`, `notificationsController.js` | A user's notifications: list them and mark them read. |
@@ -67,9 +71,12 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `auth/authApi.js` | Sends the log in requests to the server. |
 | `api.js` | `call()`, which every request to our server goes through. |
 | `account/AccountPage.jsx` | The page where you change your account. |
+| `admin/` | The admin pages. `AdminPage.jsx` has the tabs and counts; `actions.js` says what an admin can do with an account. |
+| `reports/` | The "Report a problem" form, and your own reports on the account page. |
 | `nav/` | Pages with their own address, opened over the globe. `pages.js` lists them. |
 | `ui/` | Shared pieces: the pop-up, the menu, form handling and short messages. |
-| `live/` | Keeps the connection to the live channel. `useLive()` runs a function when the server says something changed. |
+| `time.js` | Writes a date the way people read it, such as "Yesterday 23:00". |
+| `live/` | Keeps the connection to the live channel. `useLive()` runs a function when the server says something changed; `useLiveData()` loads a list and keeps it up to date. |
 | `notifications/` | The bell with its list, and the pop-up over the globe. |
 
 ## What happens when someone signs up
@@ -195,7 +202,11 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 
 **What is a migration?** A saved SQL file for one change to the tables. Running the same files in order gives every computer, and the online database, the same tables.
 
-**How is an admin page protected?** Two checks run before it: `requireLogin` (who are you?) and `requireAdmin` (is your role `ADMIN`?). Not logged in gets 401; logged in but not an admin gets 403.
+**How is an admin page protected?** Two checks run before it: `requireLogin` (who are you?) and `requireAdmin` (is your role `ADMIN`?). Not logged in gets 401; logged in but not an admin gets 403. The page also shows other people a message instead of its content, but anyone can change a page in their own browser. The check on the server is the one that counts.
+
+**What can an admin do, and what not?** Make someone an admin or take that away, suspend, delete, and give a temporary password. They can't do any of it to their own account there, and all they can do to another admin is take away the admin rights. They see how many aircraft someone saved, not which ones, and nobody's password.
+
+**Two admins answer the same report at the same moment. What happens?** The update only touches a report that is still open (`where: { id, closedAt: null }`). The database does one first. The second finds nothing left to change, so that admin is told it's already closed, and the first answer stays.
 
 **How does a notification show up without reloading the page?** The page keeps a connection to the server open (Socket.IO). When there's something new, the server sends one word, `notifications`, and the page asks `GET /api/notifications` for the list. The data never travels over that connection, so the normal login check always applies. The page also asks every 30 seconds, in case the connection was down.
 
