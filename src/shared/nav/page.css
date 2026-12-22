@@ -19,9 +19,13 @@
   pointer-events: none;
 }
 .app-shell:has(> .page) > .scrim { opacity: 1; visibility: visible; }
-/* Only the globe shows through. The panels, readouts and banners would be clutter behind the page. */
-.map-view[inert] > :not(.globe, .space),
-.map-view[inert] > .globe > .glass { visibility: hidden; }
+/* Where the camera goes up to orbit (orbit.js), the globe shows through. The light on its edge is
+   the brightest thing text can lie over, so grey text gets lighter and bare tiles a dark base. */
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .scrim { background: rgba(9, 14, 15, .56); }
+  .page { --muted: #98a8aa; }
+  .page-content > .data-grid div { background-color: rgba(9, 14, 15, .4); }
+}
 
 /* On phones the map view is longer than the screen and scrolls away with its top bar */
 .app-shell:has(> .page) > .topbar { position: fixed; }

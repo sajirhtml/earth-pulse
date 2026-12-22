@@ -388,9 +388,16 @@ ul { padding: 0; list-style: none; }
   bottom: 52px;
   padding: 28px 36px 8px 28px;
   margin: 0 0 0 -28px;
+  pointer-events: none;
+}
+/* The shade under the numbers */
+.hud::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
   border-radius: 40px;
   background: radial-gradient(ellipse at 35% 55%, rgba(11, 17, 18, .78) 0, rgba(11, 17, 18, .5) 45%, transparent 72%);
-  pointer-events: none;
 }
 .hud-coord { display: grid; grid-template-columns: 34px auto; align-items: baseline; }
 .hud-coord-label { color: var(--muted); font-size: 12px; }
@@ -529,6 +536,29 @@ ul { padding: 0; list-style: none; }
 .card-actions { display: flex; flex-wrap: wrap; column-gap: 10px; }
 .card-note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .layer-error { background: linear-gradient(160deg, rgba(226, 104, 92, .16), rgba(226, 104, 92, .03) 60%), var(--glass-fill); }
+
+/* Stowed: while a page is open, and until the opening has come close to Earth, only the globe shows.
+   What floats over it sinks a little and fades, and comes back one piece after the other. The
+   pieces themselves fade, not what's around them (see "How things arrive"). */
+.is-stowed > :is(.side-panel, .hud) { visibility: hidden; }
+/* These are taken away at once. Without an animation now, theirs starts over when they come back. */
+.map-view.is-stowed :is(.globe > .glass, .notify-popup, .maplibregl-marker, .maplibregl-marker *) { visibility: hidden; animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .side-panel, .hud { transition: visibility .3s; }
+  .layer-section > *, .side-panel > .card, .hud::before, .hud-coord, .hud-chip, .hud-legend {
+    transition: opacity var(--settle) var(--ease-out), translate var(--settle) var(--spring);
+    transition-delay: calc(sibling-index() * 50ms);
+  }
+  .hud-chip, .hud-legend { transition-delay: calc((sibling-index() + 2) * 50ms); } /* after the position */
+  .is-stowed .hud::before,
+  .is-stowed :is(.layer-section > *, .side-panel > .card, .hud-coord, .hud-chip, .hud-legend) {
+    opacity: 0;
+    translate: 0 24px;
+    transition-duration: .3s;
+    transition-timing-function: var(--ease-out);
+    transition-delay: 0s;
+  }
+}
 
 /* MapLibre chrome */
 .maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(11, 17, 18, .7) !important; color: var(--muted); }

@@ -37,6 +37,7 @@ function App() {
   const OpenPage = PAGES[usePath()] // undefined on the map itself
   const [map, setMap] = useState(null)
   const [viewport, setViewport] = useState(null)
+  const [hasArrived, setHasArrived] = useState(false) // the opening has brought us close to Earth
   const [activeIds, setActiveIds] = useState(defaultLayers)
   const [selection, setSelection] = useState(null)
   const [openRequest, setOpenRequest] = useState(null) // { layer, target }: see useOpenRequest()
@@ -126,9 +127,15 @@ function App() {
         </div>
       </header>
 
-      {/* The map keeps running under an open page, but can't be clicked or reached with Tab */}
-      <div className="map-view" inert={Boolean(OpenPage)}>
-        <GlobeMap onReady={setMap} onViewportChange={setViewport} />
+      {/* The map keeps running under an open page, but can't be clicked or reached with Tab.
+          "Stowed" hides everything on it except the globe. */}
+      <div className={OpenPage || !hasArrived ? 'map-view is-stowed' : 'map-view'} inert={Boolean(OpenPage)}>
+        <GlobeMap
+          inOrbit={Boolean(OpenPage)}
+          onReady={setMap}
+          onArrive={() => setHasArrived(true)}
+          onViewportChange={setViewport}
+        />
         <NotificationPopup onOpen={openNotification} />
 
         <div className="hud" ref={setHudSlot} aria-live="polite" />
