@@ -1,8 +1,10 @@
 import { altitudeBand, formatVerticalRate } from '../aircraft'
+import { estimateNote } from '../useGlide'
 
 function sourceNote(source, live) {
   if (!source) return 'Demo traffic, not live data'
-  return live ? `Live ADS-B data from ${source}` : `Last data from ${source}. The feed is not answering right now.`
+  if (!live) return `Last data from ${source}. The feed is not answering right now.`
+  return `Live ADS-B data from ${source}. ${estimateNote()}`
 }
 
 export default function AircraftDetails({ aircraft, source, live, onFollow, saved, onWatch }) {

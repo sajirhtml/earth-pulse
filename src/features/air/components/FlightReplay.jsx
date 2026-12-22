@@ -8,7 +8,7 @@ import { entryTitle } from '../watchlist'
 import { fetchHistory } from '../watchlistApi'
 
 const PLAY_SECONDS = 20 // a whole flight plays in this long, however long it took
-const TICK_MS = 100
+const TICK_MS = 40
 
 // The whole flight faintly, the part already replayed brightly, and a plane at that moment.
 const WHOLE_LAYER = {
