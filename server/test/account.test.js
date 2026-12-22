@@ -1,27 +1,18 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import bcrypt from 'bcryptjs'
-import { startServer, request } from './helpers.js'
+import { addAccount as add, PASSWORD, request, startServer } from './helpers.js'
 import { prisma } from '../src/db.js'
 
 let server
 before(async () => { server = await startServer() })
 after(() => server.close())
 
-const PASSWORD = 'password123'
 const HOUR = 60 * 60 * 1000
 const send = (method, path, body, cookie) => request(server.url, method, path, body, cookie)
 const login = async (email, password = PASSWORD) => send('POST', '/api/auth/login', { email, password })
 const me = (cookie) => send('GET', '/api/auth/me', null, cookie)
 const saved = (person) => prisma.user.findUnique({ where: { id: person.id } })
-
-// Makes an account and logs it in. `extra` can set a role or a temporary password.
-async function addAccount(name, extra = {}) {
-  const email = `${name}-account@test.local`
-  const password = await bcrypt.hash(PASSWORD, 4) // a quick hash, so the tests are quick
-  const { id } = await prisma.user.create({ data: { name, email, password, ...extra } })
-  return { id, name, email, cookie: (await login(email)).cookie }
-}
+const addAccount = (name, extra) => add(server, name, extra)
 
 test('every account address needs a login', async () => {
   const addresses = [
@@ -130,9 +121,13 @@ test('other devices can be logged out without changing the password', async () =
 
 test('the current password can not be guessed over and over', async () => {
   const kim = await addAccount('kim')
-  const guess = () => send('PUT', '/api/account/password', { currentPassword: 'wrong', newPassword: 'a-new-password' }, kim.cookie)
+  const guess = (cookie = kim.cookie) => send('PUT', '/api/account/password', { currentPassword: 'wrong', newPassword: 'a-new-password' }, cookie)
   for (let i = 0; i < 5; i += 1) assert.equal((await guess()).status, 403)
   assert.equal((await guess()).status, 429)
+
+  // At an unlocked laptop, "Log out other devices" needs no password. It must not give new tries.
+  const { cookie } = await send('POST', '/api/account/logout-others', null, kim.cookie)
+  assert.equal((await guess(cookie)).status, 429)
 })
 
 test('deleting an account needs the password, and removes what the person saved', async () => {

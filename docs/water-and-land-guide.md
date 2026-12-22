@@ -197,6 +197,9 @@ All paths are inside `src/shared/`.
 | Know who is logged in | `useAuth()` gives `{ user }`, `null` when logged out | `auth/authContext` |
 | Show a short message at the bottom | `const notice = useNotice()`, then `notice('Saved')` | `ui/noticeContext` |
 | Do something when your notification is pressed | `useOpenRequest((target) => …)` ([6.6](#66-telling-a-user-something)) | `layers/layerContext` |
+| Load a list and keep it up to date | `const { data, error, reload } = useLiveData(load, event)`. `load` is a function outside your component, or wrapped in `useCallback` | `live/useLiveData` |
+| Ask "are you sure?" first | `<ConfirmDialog title confirm action onClose>…</ConfirmDialog>` | `ui/ConfirmDialog` |
+| Show a date or time | `whenLabel(time, now)`, `dateLabel(time)` | `time.js` |
 
 Use `select` for what the user presses, and `autoSelect` when your layer picks something by itself. `autoSelect` does nothing if the selection has changed in the meantime, so an answer that arrives late can't undo what the user just chose.
 
@@ -257,6 +260,8 @@ npm run dev
 ```
 
 This creates a folder in `server/prisma/migrations/`. **Commit it.** Never edit a migration that's already on `main`, and `git pull` before creating a new one.
+
+The admin page shows how many things each person has saved. To count your table too, add `waterZones: 'Zones'` to `SAVED` in `server/src/shared/adminController.js`. Admins only ever see the number.
 
 ### 6.2 The functions
 
@@ -1154,7 +1159,7 @@ The requirements list these as built together. None of them belongs to one perso
 | Profile management (change name, email, password) | Done: the `/account` page |
 | Real-time update channel (Socket.IO) | Done: `sendToUser` on the server, `useLive` in the browser. See "Live channel" in [CLAUDE.md](../CLAUDE.md) |
 | One notification center for all modules | Done: the bell and the pop-up. See [6.6](#66-telling-a-user-something) |
-| Admin screens (manage users, review shared content) | Only a list-users address (`GET /api/admin/users`), no page |
+| Admin screens (manage users, review shared content) | Done: the `/admin` pages. People report problems about Air, Water, Land or their account, and admins answer them |
 | Home dashboard combining the three | Not built |
 
 ---

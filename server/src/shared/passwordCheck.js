@@ -17,8 +17,9 @@ const NOBODYS_PASSWORD = bcrypt.hash('nobody has this', 10)
  */
 export async function checkPassword(req, user, email, password) {
   // Counted by account, not by what was typed. To the database "ána@x.com" is ana@x.com, so
-  // every spelling would get its own tries.
-  const account = user ? `account ${user.id}` : `email ${email}`
+  // every spelling would get its own tries. The hash is there so that a new password starts
+  // with new tries: someone who guessed wrong too often can use a temporary one right away.
+  const account = user ? `account ${user.id} ${user.password}` : `email ${email}`
   const here = `${account} from ${req.ip}`
 
   // Counted before the check, so guesses sent at the same moment can't slip through. A try

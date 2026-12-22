@@ -10,6 +10,7 @@ import accountRoutes from './shared/accountRoutes.js'
 import adminRoutes from './shared/adminRoutes.js'
 import authRoutes from './shared/authRoutes.js'
 import notificationsRoutes from './shared/notificationsRoutes.js'
+import reportsRoutes from './shared/reportsRoutes.js'
 
 export const app = express()
 
@@ -21,6 +22,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/account', accountRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/notifications', notificationsRoutes)
+app.use('/api/reports', reportsRoutes)
 app.use('/api/air', airRoutes)
 app.use('/api/water', waterRoutes)
 app.use('/api/land', landRoutes)

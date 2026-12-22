@@ -2,7 +2,7 @@ import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { io } from 'socket.io-client'
-import { startServer, request } from './helpers.js'
+import { addAccount, request, startServer } from './helpers.js'
 import { prisma } from '../src/db.js'
 import { deleteOldNotifications, notify, removeNotifications } from '../src/shared/notifications.js'
 
@@ -12,16 +12,11 @@ let ana
 let ben
 const send = (method, path, body, cookie) => request(server.url, method, `/api/notifications${path}`, body, cookie)
 const listOf = async (person) => (await send('GET', '', undefined, person.cookie)).body.notifications
-async function addAccount(name) {
-  const email = `${name}-notes@test.local`
-  const answer = await request(server.url, 'POST', '/api/auth/signup', { name, email, password: 'password123' })
-  return { id: answer.body.user.id, cookie: answer.cookie }
-}
 
 before(async () => {
   server = await startServer()
-  ana = await addAccount('ana')
-  ben = await addAccount('ben')
+  ana = await addAccount(server, 'ana')
+  ben = await addAccount(server, 'ben')
 })
 beforeEach(() => prisma.notification.deleteMany({ where: { userId: { in: [ana.id, ben.id] } } }))
 after(() => server.close())
@@ -75,6 +70,15 @@ test('a number as the target and a text that is too long arrive too', async () =
   await prisma.notification.deleteMany({ where: { userId: ana.id, module: null } })
   await removeNotifications(ana.id, 'water', 230123456)
   assert.deepEqual(await listOf(ana), [])
+})
+
+test('a text cut in the middle of an emoji arrives without that emoji', async () => {
+  // An emoji counts as two characters, and the database refuses to store half of one.
+  await notify([ana.id], { title: `${'x'.repeat(119)}😀`, body: `${'y'.repeat(998)}😀😀` })
+  const [note] = await listOf(ana)
+  assert.equal(note?.title, 'x'.repeat(119))
+  assert.equal(note.body, `${'y'.repeat(998)}😀`)
+  await prisma.notification.deleteMany({ where: { id: note.id } })
 })
 
 test('you can mark your own read, and nobody else’s', async () => {

@@ -59,7 +59,7 @@ server/
 ├── test/                           # node:test, run with npm test
 └── src/
     ├── app.js, index.js, db.js
-    ├── shared/                     # login, accounts, admin, notifications, live channel (each has a section below)
+    ├── shared/                     # login, accounts, admin pages, reports, notifications, live channel (each has a section below)
     └── features/                   # air/ (live aircraft), water/ and land/ (empty routers)
 
 src/
@@ -69,9 +69,12 @@ src/
 │   ├── api.js                      # call('GET', '/api/…'): a request to our server, with readable errors
 │   ├── auth/                       # useAuth(), the log in form, the menu under your name
 │   ├── account/                    # the /account page
+│   ├── admin/                      # the /admin pages: accounts, problem reports, announcements
+│   ├── reports/                    # the "Report a problem" form, and your own reports on the account page
 │   ├── nav/                        # pages over the globe: pages.js lists them; Page, Link, go()
-│   ├── ui/                         # Dialog, Menu, useSubmit() for forms, useNotice() for short messages
-│   ├── live/                       # useLive(event, handler): the server says something changed
+│   ├── ui/                         # Dialog, ConfirmDialog, Menu, Pager, useSubmit() for forms, useNotice() for short messages
+│   ├── time.js                     # whenLabel() ("Yesterday 23:00") and dateLabel() ("7 Dec 2026")
+│   ├── live/                       # useLive(event, handler): the server says something changed; useLiveData() loads it again
 │   ├── notifications/              # the bell with its list, and the pop-up over the globe
 │   ├── map/
 │   │   ├── GlobeMap.jsx            # the base globe (imagery, atmosphere, camera). Draws no data.
@@ -122,7 +125,7 @@ src/
 - The login cookie holds a signed token with the user's id and `sessionVersion`. Raising `User.sessionVersion` ends every login that account has, because the version in older tokens no longer matches. Changing the password and "Log out other devices" do that, then give this browser a new cookie.
 - `requireLogin` reads the account on every request, so a suspension, a new role or a deleted account counts at once.
 - `User.suspendedAt` blocks an account. `User.temporaryPasswordUntil` marks a temporary password: until the person chooses their own, only `/api/auth/me`, log out and `PUT /api/account/password` work.
-- Wrong passwords are limited to 5 for one account from one address, and 50 for one account from anywhere, per 15 minutes (`passwordCheck.js`).
+- Wrong passwords are limited to 5 for one account from one address, and 50 for one account from anywhere, per 15 minutes (`passwordCheck.js`). Tries are counted for the password as it is now, so a new password starts with new tries.
 - There is always at least one admin. Anything that could remove one runs inside `withAdminLock` (`adminLock.js`), which locks the admin rows, so two admins leaving at the same moment can't leave none.
 - A wrong current password answers 403. 401 always means "your login has ended": the app then asks `/api/auth/me` and shows why.
 - `publicUser` in `session.js` lists the fields of an account that the browser gets.
@@ -134,6 +137,7 @@ src/
 
 - The server only ever sends the name of what changed, such as `notifications`. The page then fetches it from the normal address. So a missed message loses nothing, and the `/api` routes alone decide who may see what.
 - On the server (`server/src/shared/live.js`): `sendToUser(userId, event)`, `sendToAdmins(event)`, `onlineUserIds()` and `recheckUser(userId)`. In the app: `useLive(event, handler)`, which also runs the handler after every connection, in case something was missed before it.
+- `useLiveData(load, event)` does the usual job in one line: it runs `load()`, runs it again when `event` arrives and every 30 s, and keeps the old data if a request fails.
 - Call `recheckUser` after changing an account's role, password or access. It closes that person's connections. Their pages then ask `/api/auth/me` and connect again, so the change shows within about a second.
 - Only people who are logged in are connected. A command such as `npm run demo:notify` runs outside the server and can't send live messages, so the app also asks for notifications every 30 s.
 
@@ -144,6 +148,21 @@ src/
 - To answer one, in your layer: `useOpenRequest((target, signal) => …)` from `layerContext.js`. Pressing a notification turns its module on and hands it the `target`. Without a module, `target` can be one of our pages, such as `/account`. Without either, pressing it only marks it as read.
 - The pop-up shows the newest unread one from the last 10 minutes, on the map only. The bell lists the newest 50.
 - After pulling this, run `npm install` in both folders and `npx prisma migrate dev` in `server/` (with the server stopped).
+
+### Admin pages
+
+- `/admin` (accounts), `/admin/reports` and `/admin/announcements` are one component, `shared/admin/AdminPage.jsx`, so the counts on top stay put while you switch. Anyone else who opens them gets a message, but what keeps them out is the server: `adminRoutes.js` puts `requireLogin` and `requireAdmin` before every address.
+- Every change to someone's account goes through `changeAccount` (`adminController.js`). Inside `withAdminLock` it checks that the person making the change is still an admin and that it isn't their own account. All an admin can do to another admin is take away their admin rights. Once it's saved, `recheckUser` makes the person's open pages follow within about a second.
+- `actions.js` lists what the Manage dialog offers for an account (tested in `actions.test.js`). The server has the same rules, and decides.
+- Admins see how many things someone has saved, never what they are. To count a table of yours too, add a line to `SAVED` in `adminController.js`, such as `waterZones: 'Zones'` (the name of the list on `User` in `schema.prisma`).
+- A temporary password is shown once, to the admin who made it, and works for 24 hours. The database only has its hash.
+
+### Problem reports and announcements
+
+- Table `Report`: a topic, what someone wrote (up to 1,000 characters) and an admin's answer. Five open ones per person. Routes: `GET/POST /api/reports` for your own, and for admins `GET /api/admin/reports` and `POST /api/admin/reports/:id/close`. A report closes once: if two admins answer at the same moment, the first answer stays and the second admin is told.
+- Table `Announcement`: sending one gives everyone who isn't suspended a `Notification` with its `announcementId`. Deleting it deletes those too, so it disappears from everyone's bell.
+- Admins get a notification for each new report, and the sender gets one when it's answered. Live events: `users`, `reports` and `announcements`.
+- After pulling this, run `npx prisma migrate dev` in `server/` (with the server stopped).
 
 ### The Air layer, as the example
 
@@ -226,7 +245,7 @@ Altitude band colours (in `ALTITUDE_BANDS`): low `#d9a35f`, mid `#6fc2c9`, high 
 
 Spacing: cards use `--card-pad` (22px, 18px on phones) and `--radius-card` (20px), with 16px between cards. Inner tiles use `--radius-tile` (12px) and chips `--radius-chip` (8px). Buttons and toggles are capsules (999px radius) at least 36px tall.
 
-Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
+Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. A row of choices, such as a filter or a page's tabs, is `.segments` with `.segment` buttons (`aria-pressed`) or links (`aria-current`). A list of things is `.row-list` with `.row`. A button that deletes or suspends is amber (`.is-danger`). Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
 
 Layout: the globe fills the screen. The top bar (brand on the left, layer toggle centred; feed notices, the bell and your account on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 1340px the toggle sits next to the brand, to leave room on the right. Below 900px the globe is 62vh on top and the cards stack underneath; below 760px the toggle gets a row of its own. Whatever starts under the top bar uses `top: var(--topbar-height)`.
 
@@ -309,6 +328,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Live channel and notifications for every module (shared):** Socket.IO tells open pages what changed; a bell and a pop-up show notifications from any module. The `Notification` table replaced `AirNotification`, and its rows were copied over. See "Live channel" and "Notifications" above.
 
+- **Admin pages, problem reports and announcements (shared):** admins search accounts, change roles, suspend, delete, give temporary passwords, answer problem reports and send everyone a message. Added the `Report` and `Announcement` tables. See "Admin pages" and "Problem reports and announcements" above.
+
 - **Layer choices no longer remembered:** `App.jsx` stopped saving which layers are on in `localStorage`; every visit opens with the `defaultOn` layers. Layers can still be on together.
 
 ## Known gaps
@@ -317,7 +338,7 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - Partial search only covers the area on screen, and a registration typed without its hyphen is only found there too.
 
-- No admin screens or home page yet. `GET /api/admin/users` exists without a page.
+- No home page yet.
 - The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
 - Water and Land modules are empty starters.

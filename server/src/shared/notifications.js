@@ -1,6 +1,7 @@
 // The notification center: messages for a user, from any module. They show under the bell in
 // the top bar and are kept for a week.
 import { prisma } from '../db.js'
+import { cutText } from './input.js'
 import { sendToUser } from './live.js'
 
 const KEEP_MS = 7 * 24 * 60 * 60 * 1000
@@ -19,8 +20,8 @@ const CLEAN_UP_MS = 60 * 60 * 1000
 export async function notify(userIds, { module = null, title, body = '', target = null }) {
   const message = {
     module,
-    title: String(title).slice(0, 120), // no longer than the table allows
-    body: String(body).slice(0, 1000),
+    title: cutText(title, 120), // no longer than the table allows
+    body: cutText(body, 1000),
     target: target == null ? null : String(target),
   }
   // One insert each, so an account deleted a moment ago doesn't cost everybody else the message.

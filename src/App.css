@@ -51,7 +51,7 @@ body {
 }
 
 button { font: inherit; }
-h1, h2, p, dl, dd, ul { margin: 0; }
+h1, h2, h3, p, dl, dd, ul { margin: 0; }
 ul { padding: 0; list-style: none; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -61,6 +61,7 @@ ul { padding: 0; list-style: none; }
 .glass,
 .card,
 .layer-toggle,
+.segments,
 .feed-pill,
 .feed-warning,
 .globe-label,
@@ -79,6 +80,7 @@ ul { padding: 0; list-style: none; }
 .glass::before,
 .card::before,
 .layer-toggle::before,
+.segments::before,
 .feed-pill::before,
 .feed-warning::before,
 .globe-label::before,
@@ -137,14 +139,19 @@ ul { padding: 0; list-style: none; }
 .brand h1 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .brand h1 { white-space: nowrap; }
 
-/* Layer toggle: one button per module in src/shared/layers/registry.js */
-.layer-toggle {
+/* Layer toggle: one button per module in src/shared/layers/registry.js.
+   .segments and .segment give any other row of choices the same look: buttons with
+   aria-pressed, or links with aria-current. */
+.layer-toggle, .segments {
   display: flex;
   gap: 4px;
   padding: 5px;
   border-radius: 999px;
 }
-.layer-button {
+.segments { width: max-content; max-width: 100%; }
+/* Inside a card: lighter, with no blur of its own */
+.card .segments { padding: 4px; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.layer-button, .segment {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -158,10 +165,13 @@ ul { padding: 0; list-style: none; }
   cursor: pointer;
   transition: color .15s, background-color .15s, box-shadow .15s;
 }
+.segment { padding-inline: 16px; text-decoration: none; }
 .layer-button svg { width: 15px; height: 15px; fill: currentColor; }
-.layer-button:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
+.layer-button:hover, .segment:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
 /* The pressed button is a raised droplet of brighter glass inside the toggle */
-.layer-button[aria-pressed='true'] {
+.layer-button[aria-pressed='true'],
+.segment[aria-pressed='true'],
+.segment[aria-current='page'] {
   color: var(--ink);
   border-color: rgba(220, 245, 247, .16);
   background:
@@ -170,7 +180,7 @@ ul { padding: 0; list-style: none; }
   box-shadow: var(--glass-shadow-small);
 }
 .layer-button[aria-pressed='true'] svg { color: var(--accent); }
-.layer-button:active { transform: scale(.97); }
+.layer-button:active, .segment:active { transform: scale(.97); }
 .layer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .layer-dot.is-live { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .layer-dot.is-demo { background: var(--warning); }
@@ -376,13 +386,13 @@ ul { padding: 0; list-style: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .layer-dot.is-loading { animation: none; }
-  .layer-button, .ghost-button { transition: none; }
-  .layer-button:active, .ghost-button:active { transform: none; }
+  .layer-button, .segment, .ghost-button { transition: none; }
+  .layer-button:active, .segment:active, .ghost-button:active { transform: none; }
 }
 
 /* People who ask for less transparency get the same shapes on solid panels */
 @media (prefers-reduced-transparency: reduce) {
-  .glass, .card, .layer-toggle, .feed-pill, .feed-warning, .globe-label, .hud-chip, .ghost-button {
+  .glass, .card, .layer-toggle, .segments, .feed-pill, .feed-warning, .globe-label, .hud-chip, .ghost-button {
     background-color: var(--panel-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
