@@ -22,3 +22,6 @@ export function passwordProblem(password) {
   if (bcrypt.truncates(password)) return 'That password is too long. Use up to 72 English letters or 24 Bangla ones.'
   return null
 }
+
+/** The :id in the URL, or null if it isn't a whole number. */
+export const idFromUrl = (req) => (/^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : null)

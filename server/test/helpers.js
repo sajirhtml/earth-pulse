@@ -1,6 +1,7 @@
 // Shared by the tests: start the app on a spare port and send requests to it.
 import { once } from 'node:events'
 import { createServer } from 'node:http'
+import bcrypt from 'bcryptjs'
 import { app } from '../src/app.js'
 import { prisma } from '../src/db.js'
 import { startLive, stopLive } from '../src/shared/live.js'
@@ -27,6 +28,17 @@ export async function startServer() {
       await prisma.$disconnect()
     },
   }
+}
+
+export const PASSWORD = 'password123'
+
+/** Makes an account and logs it in: { id, name, email, cookie }. `extra` can set its role, for example. */
+export async function addAccount(server, name, extra = {}) {
+  const email = `${name}@test.local`
+  const password = await bcrypt.hash(PASSWORD, 4) // a quick hash, so the tests are quick
+  const { id } = await prisma.user.create({ data: { name, email, password, ...extra } })
+  const { cookie } = await request(server.url, 'POST', '/api/auth/login', { email, password: PASSWORD })
+  return { id, name, email, cookie }
 }
 
 // Sends one request. Returns the status, the JSON body (or null) and the login cookie, if any.
