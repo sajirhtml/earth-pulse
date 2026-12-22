@@ -101,6 +101,8 @@ function App() {
             <circle cx="16" cy="16" r="13" />
             <ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" />
             <circle cx="16" cy="16" r="2.5" className="brand-core" />
+            {/* One pulse for every update: a new key makes it a new circle, which starts over */}
+            <circle key={lastUpdated} cx="16" cy="16" r="13" className="brand-pulse" />
           </svg>
           <h1>Earth Pulse</h1>
         </div>

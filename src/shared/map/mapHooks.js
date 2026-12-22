@@ -17,12 +17,15 @@ function quietly(fn) {
 /**
  * Add a GeoJSON source and keep its data in sync.
  * Prefix ids with your module name ('ships', 'land-traffic') so they never clash.
+ * `options` is for anything else MapLibre lets you set on the source, such as { lineMetrics: true }.
+ * It's read once.
  */
-export function useGeoJsonSource(id, data) {
+export function useGeoJsonSource(id, data, options) {
   const map = useMap()
+  const optionsRef = useRef(options)
 
   useEffect(() => {
-    map.addSource(id, { type: 'geojson', data: EMPTY_COLLECTION })
+    map.addSource(id, { ...optionsRef.current, type: 'geojson', data: EMPTY_COLLECTION })
     return () =>
       quietly(() => {
         for (const layer of map.getStyle().layers) {

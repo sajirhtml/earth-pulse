@@ -30,6 +30,30 @@
 }
 .icon-button:hover { color: var(--ink); background: rgba(255, 255, 255, .07); }
 
+/* Read out by screen readers, but not on screen */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Numbers that turn like an altimeter (Rolling.jsx). A drum is a window of one line with all the
+   digits in a column behind it. The column moves up by --turn lines. mod() starts over after 9,
+   where the column has a second 0, so it can turn on without end. */
+@property --turn { syntax: '<number>'; inherits: true; initial-value: 0; }
+.rolling { position: relative; white-space: nowrap; }
+.drum {
+  display: inline-flex; /* not inline-block, whose baseline would be that of the last digit */
+  height: 1lh;
+  overflow: clip;
+  mask: linear-gradient(transparent, #000 14% 86%, transparent);
+}
+.drum::before {
+  content: '0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9\a 0';
+  height: max-content;
+  white-space: pre;
+  translate: 0 calc(var(--digit) * -1lh);
+}
+@supports (scale: mod(3, 2)) {
+  .drum::before { translate: 0 calc(mod(var(--turn), 10) * -1lh); }
+}
+
 /* Pop-up (Dialog.jsx) */
 .dialog {
   width: min(400px, calc(100vw - 32px));
@@ -164,6 +188,8 @@
   /* These only arrive: React takes them off the page the moment they close */
   dialog > .card, .notice.glass { animation: rise-in var(--settle) var(--spring); }
   dialog::backdrop { animation: fade-in var(--quick) var(--ease-out); }
+
+  .drum { transition: --turn .7s var(--ease-out); }
 
   /* A closed menu stays on the page, so it can move both ways, out of the corner under its button.
      @starting-style is what it opens from. allow-discrete keeps it on screen, and on top, until it

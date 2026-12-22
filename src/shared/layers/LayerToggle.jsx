@@ -20,7 +20,8 @@ export default function LayerToggle({ layers, active, statuses, onToggle }) {
               <path d={layer.iconPath} fillRule="evenodd" />
             </svg>
             {layer.label}
-            {feed && <span className={`layer-dot is-${status.state}`} aria-hidden="true" />}
+            {/* A new key makes it a new dot, so it beats once for every update */}
+            {feed && <span key={status.updatedAt} className={`layer-dot is-${status.state}`} aria-hidden="true" />}
           </button>
         )
       })}
