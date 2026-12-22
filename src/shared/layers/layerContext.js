@@ -40,8 +40,9 @@ export function useSelection() {
 }
 
 /**
- * Runs `answer(target, signal)` when someone presses one of your module's notifications. `target`
- * is what you gave notify() on the server (server/src/shared/notifications.js):
+ * Runs `answer(target, signal)` when someone presses one of your module's notifications, or something
+ * of yours on the home page. `target` is what you gave notify() on the server
+ * (server/src/shared/notifications.js), or onOpen() in your Dashboard:
  *   useOpenRequest((mmsi) => select(mmsi))
  * Your layer may have been turned on for this, so nothing may be loaded yet. `answer` can be
  * async; `signal` is aborted if the layer is turned off before it's done.
@@ -72,15 +73,16 @@ export function useOpenRequest(answer) {
  *   state:     'live' | 'demo' | 'loading' | 'error' | 'idle'
  *   updatedAt: Date of your last successful update (optional)
  *   message:   short problem description, or '' when fine (optional)
+ *   summary:   what you have to show, such as '38 ships in view', for the home page (optional)
  */
-export function useReportStatus({ state, updatedAt = null, message = '' }) {
+export function useReportStatus({ state, updatedAt = null, message = '', summary = '' }) {
   const layerId = useLayerId()
   const setStatus = useContext(StatusContext)
   const time = updatedAt?.getTime() ?? null
 
   useEffect(() => {
-    setStatus(layerId, { state, updatedAt: time, message })
-  }, [setStatus, layerId, state, time, message])
+    setStatus(layerId, { state, updatedAt: time, message, summary })
+  }, [setStatus, layerId, state, time, message, summary])
 
   useEffect(() => () => setStatus(layerId, null), [setStatus, layerId])
 }

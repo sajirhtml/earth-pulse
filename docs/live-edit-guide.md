@@ -57,6 +57,8 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `src/features/air/notifier.js` | Notices when a watched aircraft becomes active and notifies the people watching it. |
 | `src/features/air/demoNotification.js` | For demos: `npm run demo:notify` makes a notification appear straight away. |
 | `src/features/air/watchlistController.js` | A user's saved aircraft: list, add, edit, delete, and where they are now. |
+| `src/features/water/controller.js` | Fetches live ships in an area, or one ship's details, from Open Waters. |
+| `src/features/land/controller.js` | Finds the address of a place, from OpenStreetMap. |
 
 **Website** (`src/shared/`)
 
@@ -78,6 +80,9 @@ To see the database, press **Admin** next to MySQL in XAMPP and open `earth_puls
 | `time.js` | Writes a date the way people read it, such as "Yesterday 23:00". |
 | `live/` | Keeps the connection to the live channel. `useLive()` runs a function when the server says something changed; `useLiveData()` loads a list and keeps it up to date. |
 | `notifications/` | The bell with its list, and the pop-up over the globe. |
+| `home/HomePage.jsx` | The home page: a tile for each module, then your own things. |
+| `map/` | The globe, and the hooks that modules draw on it with. |
+| `layers/` | How the modules (Air, Water, Land) plug into the app. `registry.js` lists them; `layerContext.js` has the hooks they use to share the selection and report how they're doing. |
 
 ## What happens when someone signs up
 
@@ -209,5 +214,7 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 **Two admins answer the same report at the same moment. What happens?** The update only touches a report that is still open (`where: { id, closedAt: null }`). The database does one first. The second finds nothing left to change, so that admin is told it's already closed, and the first answer stays.
 
 **How does a notification show up without reloading the page?** The page keeps a connection to the server open (Socket.IO). When there's something new, the server sends one word, `notifications`, and the page asks `GET /api/notifications` for the list. The data never travels over that connection, so the normal login check always applies. The page also asks every 30 seconds, in case the connection was down.
+
+**How does the home page know what each module is doing?** Each module reports it with `useReportStatus`: live or not, when, and a few words such as "49 aircraft in view". `App.jsx` keeps the latest report of each module. The top bar uses it for the coloured dots, and the home page for its tiles. Your own aircraft on that page come from Air itself, which names a component for it (`Dashboard`) in `layer.js`. So the home page works for a new module without being changed.
 
 **Why does the server fetch the aircraft instead of the browser?** The aircraft feeds don't allow requests from web pages, and the server can share one answer between everyone looking at the same region. It rounds each view to a half-degree grid (about 50 km) and keeps the answer for 15 seconds, so the feed isn't asked once per visitor.

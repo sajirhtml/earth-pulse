@@ -122,8 +122,11 @@ function AreaForm({ viewport, onSave, onCancel }) {
   )
 }
 
-/** How busy your saved areas have been. `viewport` is what "Track this area" saves. */
-export default function TrafficCard({ viewport }) {
+/**
+ * How busy your saved areas have been. `viewport` is what "Track this area" saves. On the home
+ * page it's `readOnly`: adding and removing areas needs the map.
+ */
+export default function TrafficCard({ viewport, readOnly = false }) {
   const { loggedIn, loaded, error, regions, add, remove } = useRegions()
   const [chosenId, setChosenId] = useState(null)
   const [hours, setHours] = useState(24)
@@ -147,6 +150,7 @@ export default function TrafficCard({ viewport }) {
   if (!loggedIn) note = 'Log in to track how busy an area is over time.'
   else if (!loaded) note = 'Loading your areas…'
   else if (error) note = error
+  else if (!regions.length && readOnly) note = 'No areas yet. On the map, move to a place and press Track this area to count the planes there.'
   else if (!regions.length && !adding) note = 'Move the map over a place, then press Track this area to count the planes there.'
 
   return (
@@ -160,15 +164,17 @@ export default function TrafficCard({ viewport }) {
             <select aria-label="Area" value={region.id} onChange={(event) => setChosenId(Number(event.target.value))}>
               {regions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
-            <button type="button" className="watch-action" aria-label={`Remove ${region.name}`} onClick={confirmRemove}>
-              Remove
-            </button>
+            {!readOnly && (
+              <button type="button" className="watch-action" aria-label={`Remove ${region.name}`} onClick={confirmRemove}>
+                Remove
+              </button>
+            )}
           </div>
           <p className="traffic-hint">Within {areaKm(region.radius)} km of {coordinates(region)}</p>
           <Traffic key={region.id} regionId={region.id} hours={hours} onHours={setHours} />
         </>
       )}
-      {loggedIn && loaded && !error && (adding ? (
+      {!readOnly && loggedIn && loaded && !error && (adding ? (
         <AreaForm viewport={viewport} onSave={save} onCancel={() => setAdding(false)} />
       ) : (
         <button type="button" className="ghost-button watch-button traffic-add" onClick={() => setAdding(true)}>

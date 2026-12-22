@@ -1,13 +1,11 @@
 import { useAuth } from '../auth/authContext'
 import LoginPrompt from '../auth/LoginPrompt'
-import { useLive } from '../live/liveContext'
-import useLiveData from '../live/useLiveData'
 import Link from '../nav/Link'
 import Page from '../nav/Page'
 import { usePath } from '../nav/path'
-import { fetchStats } from './adminApi'
 import Announcements from './Announcements'
 import Reports from './Reports'
+import useStats from './useStats'
 import Users from './Users'
 import './admin.css'
 
@@ -25,14 +23,13 @@ const COUNTS = [
 ]
 
 function Counts() {
-  const { data, reload } = useLiveData(fetchStats, 'users')
-  useLive('reports', reload)
+  const stats = useStats()
   return (
     <dl className="data-grid admin-counts">
       {COUNTS.map(([key, label]) => (
         <div key={key}>
           <dt>{label}</dt>
-          <dd>{data ? data[key] : '–'}</dd>
+          <dd>{stats?.[key] ?? '–'}</dd>
         </div>
       ))}
     </dl>

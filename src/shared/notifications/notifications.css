@@ -22,7 +22,7 @@
   display: grid;
   grid-template-columns: 7px 1fr auto;
   align-items: start;
-  gap: 10px;
+  column-gap: 10px;
   width: 100%;
   padding: 10px 12px;
   border: 1px solid rgba(210, 240, 243, .08);
@@ -38,7 +38,7 @@
 .notify-item::before { content: ''; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; }
 .notify-item.is-unread::before { background: var(--accent); }
 .notify-item strong { overflow-wrap: anywhere; font-weight: 500; }
-.notify-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; white-space: pre-line; }
+.notify-item small { grid-column: 2 / -1; margin-top: 3px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; white-space: pre-line; }
 .notify-item small:empty { display: none; }
 .notify-item time { margin-top: 2px; color: var(--muted); font: 11px var(--mono); white-space: nowrap; }
 
@@ -79,10 +79,6 @@
 
 @media (max-width: 900px) {
   .notify-popup-area { left: 50%; width: max-content; max-width: calc(100% - 24px); }
-}
-@media (max-width: 520px) {
-  /* Land's banner is lower than Air's here */
-  .app-shell:has(.land-follow-banner) .notify-popup-area { top: 220px; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .notify-popup.glass { background-color: var(--panel-solid); }

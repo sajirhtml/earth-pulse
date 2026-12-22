@@ -4,10 +4,10 @@ Live Air, Water and Land tracking platform (CSE471 group project). Three members
 
 | Member | Module | Status |
 |---|---|---|
-| Member 1 | Air: live aircraft | Live map + mission-control UI built |
-| All | Backend, login and roles | Built (`server/`) |
-| Member 2 | Water: live ships | Not started |
-| Member 3 | Land: own location, road traffic | Not started |
+| All | Shared: globe, accounts and roles, admin pages, notifications, live channel, home page | Built |
+| Member 1 | Air: live aircraft | Modules 1 to 3 built |
+| Member 2 | Water: live ships | Module 1 built (live map, ships from Open Waters). Modules 2 and 3 open |
+| Member 3 | Land: own location, road traffic | Module 1 built (location, address, follow mode). Modules 2 and 3 open |
 
 Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan is in `docs/team-plan.md`, and `docs/live-edit-guide.md` explains the backend file by file. Each member is graded on their own commits, so keep work inside your own module's files where possible.
 
@@ -60,14 +60,15 @@ server/
 └── src/
     ├── app.js, index.js, db.js
     ├── shared/                     # login, accounts, admin pages, reports, notifications, live channel (each has a section below)
-    └── features/                   # air/ (live aircraft), water/ and land/ (empty routers)
+    └── features/                   # air/ (live aircraft), water/ (live ships), land/ (the address of a place)
 
 src/
-├── App.jsx                         # the shell: top bar + layer toggle, globe, HUD slot, side panel
+├── App.jsx                         # the shell: top bar + layer toggle, globe, HUD slot, side panel, open page
 ├── App.css                         # design tokens (:root), shell styles and shared classes
 ├── shared/                         # team code: change it through a PR all three review
 │   ├── api.js                      # call('GET', '/api/…'): a request to our server, with readable errors
 │   ├── auth/                       # useAuth(), the log in form, the menu under your name
+│   ├── home/                       # the /home page and its button in the top bar
 │   ├── account/                    # the /account page
 │   ├── admin/                      # the /admin pages: accounts, problem reports, announcements
 │   ├── reports/                    # the "Report a problem" form, and your own reports on the account page
@@ -84,13 +85,15 @@ src/
 │   └── layers/
 │       ├── registry.js             # the list of modules (Air, Water, Land)
 │       ├── layerContext.js         # useSelection(), useReportStatus(), useOpenRequest()
+│       ├── status.js               # what each feed status is called ("Live data", "Not live")
 │       ├── Hud.jsx                 # put content in the bottom-left readout
 │       ├── LayerToggle.jsx         # the Air / Water / Land buttons
-│       └── LayerErrorBoundary.jsx  # a crashing layer shows an error card instead of a blank page
+│       └── LayerErrorBoundary.jsx  # a part that crashes shows an error card instead of a blank page
 └── features/                       # one folder per member; only you edit yours
     ├── air/                        # Member 1: working, use it as the reference
-    │   ├── layer.js                # id, label, icon, defaultOn, Component
+    │   ├── layer.js                # id, label, icon, defaultOn, Component, Dashboard
     │   ├── AirLayer.jsx            # state + fetching + side-panel cards
+    │   ├── AirDashboard.jsx        # Air's cards on the home page
     │   ├── AircraftMap.jsx         # what Air draws on the globe
     │   ├── aircraft.js             # fetching from our API + ADS-B parsing, formatters, alert rules, geo math
     │   ├── useFollow.js            # following one aircraft: polling, trail, camera
@@ -100,9 +103,9 @@ src/
     │   ├── useRegions.js, regionsApi.js
     │   ├── search.js, trail.js, countries.js
     │   ├── air.css
-    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchDialog, FlightReplay, TrafficCard, TrafficChart
-    ├── water/                      # Member 2: empty starter (layer.js + WaterLayer.jsx)
-    └── land/                       # Member 3: empty starter (layer.js + LandLayer.jsx)
+    │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchedButton, WatchDialog, FlightReplay, TrafficCard, TrafficChart
+    ├── water/                      # Member 2: live ships and the selected ship's card (WaterLayer.jsx)
+    └── land/                       # Member 3: your location, its address and follow mode (LandLayer.jsx and its hooks)
 ```
 
 ### How the shell works
@@ -111,13 +114,21 @@ src/
 - For each layer that's switched on, it renders `<layer.Component />` inside that layer's own section of the side panel. **Whatever your component returns appears in the side panel.**
 - Turning a layer off unmounts its component. Everything it added with the map hooks is removed automatically, and if it owned the selection, the selection is cleared.
 - `GlobeMap` hands the map over only after it has loaded, so layers can add sources straight away. It reports `{ bounds, center }` 350ms after each move, which layers read with `useViewport()`.
-- Each toggle button shows a status dot from `useReportStatus` (teal live, amber demo, pulsing while loading, red error). A `message` shows as a notice in the top bar.
+- Each toggle button shows a status dot from `useReportStatus` (teal live, amber not live: demo or saved data, pulsing while loading, red error). A `message` shows as a notice in the top bar, and a `summary` such as "49 aircraft in view" on the home page.
 
 ### Pages
 
 - `/` is the map. A page opens over it at an address of its own, such as `/account`, so refresh, links and the back button work. The globe keeps running underneath, but can't be clicked or reached with Tab.
 - To add one: write a component that returns `<Page title="…">…</Page>` and add its path to `shared/nav/pages.js`. Open it with `<Link to="/…">` or `go('/…')`.
 - On a page, pressing Air, Water or Land returns to the map with that module on.
+
+### Home page
+
+- `/home` opens from the button next to Air, Water and Land. It has a tile for each module, and once you're logged in, your own things from all of them. Visitors see the tiles and a log in button.
+- A tile shows what the module last reported with `useReportStatus`: its status, its `summary` ("On" if it doesn't give one) and its `message`. `App.jsx` keeps those reports and hands them to the page. Pressing a tile turns the module on and shows the map.
+- The cards underneath come from the modules themselves: `Dashboard` in `layer.js` is a component that gets `onOpen(target)`. Calling that opens the map with the module on and hands it the `target`, exactly like pressing a notification (`useOpenRequest`). Air's is `AirDashboard.jsx`.
+- A `Dashboard` shows while its module is off too, and sits outside the map. So it loads its own data and can't use `useMap`, `useViewport`, `useSelection` or `useReportStatus`. If it crashes, only that part of the page shows an error.
+- Admins also see open problem reports and how many accounts there are, from `GET /api/admin/stats`.
 
 ### Accounts
 
@@ -247,7 +258,7 @@ Spacing: cards use `--card-pad` (22px, 18px on phones) and `--radius-card` (20px
 
 Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` class, small tags use `.chip`, numbers use `--mono` with `tabular-nums`. A row of choices, such as a filter or a page's tabs, is `.segments` with `.segment` buttons (`aria-pressed`) or links (`aria-current`). A list of things is `.row-list` with `.row`. A button that deletes or suspends is amber (`.is-danger`). Use `:focus-visible` teal outlines. Motion only in response to the user, except the single fly-in on load.
 
-Layout: the globe fills the screen. The top bar (brand on the left, layer toggle centred; feed notices, the bell and your account on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 1340px the toggle sits next to the brand, to leave room on the right. Below 900px the globe is 62vh on top and the cards stack underneath; below 760px the toggle gets a row of its own. Whatever starts under the top bar uses `top: var(--topbar-height)`.
+Layout: the globe fills the screen. The top bar (brand on the left, Home and the layer toggle centred; feed notices, the bell and your account on the right), HUD (bottom-left) and side panel (right, 384px) float over it. Below 1340px the middle sits next to the brand, to leave room on the right; below 1020px it gets a row of its own. Below 900px the globe is 62vh on top and the cards stack underneath. Whatever starts under the top bar uses `top: var(--topbar-height)`; a module's follow banner (a `.glass` element with `follow-banner` in its class name) gets that by itself.
 
 ## Adding your module (Water or Land)
 
@@ -255,7 +266,7 @@ Layout: the globe fills the screen. The top bar (brand on the left, layer toggle
 
 Your folder already exists and is registered, so the toggle button works. All your work goes in `src/features/<your module>/`; you shouldn't need to edit `App.jsx` or anything in `shared/`.
 
-1. **Open your starter:** `features/water/WaterLayer.jsx` or `features/land/LandLayer.jsx`. It's mounted while your toggle is on, and what it returns shows in the side panel.
+1. **Your component** is `features/water/WaterLayer.jsx` or `features/land/LandLayer.jsx`. It's mounted while your toggle is on, and what it returns shows in the side panel.
 2. **Data:** put fetching and parsing in a plain JS file in your folder (like `air/aircraft.js`). Refetch on `useViewport()` changes if your data depends on the visible area; Land can use `navigator.geolocation.watchPosition` instead. For an external API or anything saved in the database, add a server route (see "Adding your server side" below). Never put API keys in client code.
 3. **Draw on the globe** with the hooks, in this order. Prefix every id with your module name (`water-ships`, `land-traffic`):
 
@@ -269,10 +280,11 @@ Your folder already exists and is registered, so the toggle button works. All yo
    Pass `useMapLayer` a constant defined outside your component; it reads the spec once. For a location dot with an accuracy ring, use `type: 'circle'` layers. For a traffic tile overlay, call `map.addSource`/`map.addLayer` yourself inside a `useEffect` with the map from `useMap()`, and remove them in its cleanup.
 4. **Selection:** `const { selectedId, select, isFree, autoSelect } = useSelection()`. Show your details and `<MapLabel>` only for your own `selectedId`. Use `select` for what the user presses, and `autoSelect` when your layer picks something by itself.
 5. **HUD:** while you own the selection, wrap your readout in `<Hud>`. Reuse the `.hud-coord` / `.hud-chip` classes for the same look.
-6. **Status:** call `useReportStatus({ state: 'live', updatedAt, message })` so your toggle shows a dot.
+6. **Status:** call `useReportStatus({ state: 'live', updatedAt, message, summary })` so your toggle shows a dot, and your tile on the home page says something like "12 ships in view".
 7. **Panels:** build them from the shared classes in `App.css`: `.card`, `.card-title`, `.card-note`, `.chip`, `.data-grid`, `.dot-tag`, `.details-title`, `.details-subtitle`, `.ghost-button`. Put your own styles in a CSS file in your folder (like `air/air.css`).
-8. **Flip `defaultOn` to `true`** in your `layer.js` when your module is ready to show on load.
-9. Run `npm run lint` and `npm run build` before you push.
+8. **Home page:** once you save things for a user, show them there too: write a component that returns `.card`s and add it to your `layer.js` as `Dashboard` (see "Home page").
+9. **Flip `defaultOn` to `true`** in your `layer.js` when your module is ready to show on load.
+10. Run `npm run lint`, `npm test` and `npm run build` before you push.
 
 If your layer throws, only your section shows an error card ("The Water layer stopped working"); the rest of the app keeps running.
 
@@ -330,6 +342,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - **Admin pages, problem reports and announcements (shared):** admins search accounts, change roles, suspend, delete, give temporary passwords, answer problem reports and send everyone a message. Added the `Report` and `Announcement` tables. See "Admin pages" and "Problem reports and announcements" above.
 
+- **Home page (shared):** a page with a tile for every module, your saved aircraft, the traffic in one of your areas and your latest notifications. Modules add their own cards with `Dashboard` in `layer.js`. The status "demo data" became "Not live", because saved positions are real, only old. Below 1020px Home and the toggle get a row of their own. See "Home page" above.
+
 - **Layer choices no longer remembered:** `App.jsx` stopped saving which layers are on in `localStorage`; every visit opens with the `defaultOn` layers. Layers can still be on together.
 
 ## Known gaps
@@ -338,11 +352,10 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - Partial search only covers the area on screen, and a registration typed without its hyphen is only found there too.
 
-- No home page yet.
 - The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
-- Water and Land modules are empty starters.
-- The production bundle is ~1.3 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
+- Water and Land have their first feature each. Still open: search and follow, zones and a watchlist, events and charts (Water); traffic, places with routes and trips, and location sharing (Land).
+- The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
 - adsb.fi allows about 1 request a second and is for non-commercial use. adsb.lol is slower (5–25 s for a 250 nm circle).

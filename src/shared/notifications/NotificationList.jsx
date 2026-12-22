@@ -3,8 +3,8 @@ import { leadsSomewhere } from './notifications'
 import { useNotifications } from './notificationsContext'
 import './notifications.css'
 
-/** The messages, newest first. Pressing one runs `onOpen` with it. */
-export default function NotificationList({ onOpen }) {
+/** The messages, newest first, up to `limit` of them. Pressing one runs `onOpen` with it. */
+export default function NotificationList({ onOpen, limit }) {
   const { loaded, error, list, at } = useNotifications()
 
   if (error && !list.length) return <p className="card-note">{error}</p>
@@ -14,7 +14,7 @@ export default function NotificationList({ onOpen }) {
   }
   return (
     <ul className="notify-list">
-      {list.map((item) => (
+      {list.slice(0, limit).map((item) => (
         <li key={item.id}>
           <button
             type="button"
@@ -23,11 +23,9 @@ export default function NotificationList({ onOpen }) {
             // One that leads nowhere is only marked as read, so the bell's menu stays open.
             data-stay-open={leadsSomewhere(item) ? undefined : ''}
           >
-            <span>
-              <strong>{item.title}</strong>
-              <small>{item.read ? '' : 'New. '}{item.body}</small>
-            </span>
+            <strong>{item.title}</strong>
             <time dateTime={item.at}>{whenLabel(item.at, at)}</time>
+            <small>{item.read ? '' : 'New. '}{item.body}</small>
           </button>
         </li>
       ))}
