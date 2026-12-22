@@ -1,6 +1,6 @@
 # Water and Land: how to pick up your module
 
-This guide is for **Member 2 (Water, live ships)** and **Member 3 (Land, your location and road traffic)**, and for the AI assistant you work with. It takes you from a fresh laptop to a finished module.
+This guide is for **Member 2 (Water, live ships)** and **Member 3 (Land, your location and road traffic)**, and for the AI assistant you work with. It takes you from a fresh laptop to a finished module. Your first features are built, so [Water](#8-member-2-water) and [Land](#9-member-3-land) say where to continue.
 
 The Air module is finished, so almost everything you need to do has already been done once in this project. When you're stuck, look at how Air did it.
 
@@ -17,7 +17,7 @@ Facts about outside services (ship data, traffic data, addresses) were checked o
 7. [Things that will trip you up](#7-things-that-will-trip-you-up)
 8. [Member 2: Water](#8-member-2-water)
 9. [Member 3: Land](#9-member-3-land)
-10. [Team work that is still open](#10-team-work-that-is-still-open)
+10. [Shared features](#10-shared-features)
 11. [Before you push](#11-before-you-push)
 
 ---
@@ -29,11 +29,12 @@ Facts about outside services (ship data, traffic data, addresses) were checked o
 | Part | State |
 |---|---|
 | The 3D globe, top bar, Air / Water / Land buttons, side panel | Done |
-| Sign up, log in, log out, User and Admin roles | Done |
+| Sign up, log in, log out, User and Admin roles, account page, admin pages | Done |
 | Express server, MySQL database, deployment steps | Done |
+| Notifications and live updates for every module, home page | Done |
 | Air module: live map, search and follow, watchlist, history replay, charts, notifications | Done |
-| **Water module** | An empty card. Yours to build. |
-| **Land module** | An empty card. Yours to build. |
+| **Water module** | Module 1 done: live ships on the map. Modules 2 and 3 are yours to build. |
+| **Land module** | Module 1 done: your location, its address and follow mode. Modules 2 and 3 are yours to build. |
 
 Your button, your folder and your server address already exist:
 
@@ -45,12 +46,13 @@ Your button, your folder and your server address already exist:
 | Database tables start with | `Water` | `Land` |
 | Branch names like | `water/live-map` | `land/location` |
 
-### The shortest path to something on screen
+### Before your next feature
 
-1. Ask the repository owner (Member 1) to add you as a collaborator on GitHub, so you can push.
-2. [Set up your laptop](#3-set-up-your-laptop).
-3. Paste your starter code ([Water](#step-1-put-two-demo-ships-on-the-map) or [Land](#step-1-put-your-location-on-the-map)). It has been run, and it works as written.
-4. Commit it. You now have a working module to build on.
+1. Pull `main` and [bring your laptop up to date](#3-set-up-your-laptop): `npm install` in both folders, then `npx prisma migrate dev` in `server/`.
+2. Check that your module still works, on its own and with the other two on.
+3. Start a [new branch](#4-working-with-git) for the feature.
+
+The numbered steps at the start of sections 8 and 9 are the starter code your module grew from. They're still there to look things up.
 
 ### If you're using an AI assistant
 
@@ -60,7 +62,7 @@ Open the project folder in your editor and give it this, with your own module fi
 >
 > Follow the rules in section 2 of the guide. Only change my own folders, plus my models in server/prisma/schema.prisma and my own test files. Ask me before changing anything in src/shared/, server/src/shared/ or the Air module.
 >
-> Let's do one feature at a time, starting with step 1. Tell me how to check it works, and explain the code so I can explain it myself.
+> Module 1 is built. Let's do one feature at a time, starting with Module 2. Tell me how to check it works, and explain the code so I can explain it myself.
 
 (Member 3: say "I'm Member 3 and I own the Land module".)
 
@@ -192,7 +194,7 @@ All paths are inside `src/shared/`.
 | Add your own icon | `useMapImage(id, () => sdfIcon(svgPath))` | `map/mapHooks` |
 | Show a name tag on the map | `<MapLabel lngLat={[lng, lat]}>` | `map/MapLabel` |
 | Select something | `useSelection()` gives `{ selectedId, select, isFree, autoSelect }` | `layers/layerContext` |
-| Colour the dot on your button | `useReportStatus({ state, updatedAt, message })` | `layers/layerContext` |
+| Colour the dot on your button, and say how you're doing on the home page | `useReportStatus({ state, updatedAt, message, summary })` | `layers/layerContext` |
 | Fill the bottom-left readout | `<Hud>…</Hud>`, only while something of yours is selected | `layers/Hud` |
 | Know who is logged in | `useAuth()` gives `{ user }`, `null` when logged out | `auth/authContext` |
 | Show a short message at the bottom | `const notice = useNotice()`, then `notice('Saved')` | `ui/noticeContext` |
@@ -203,9 +205,61 @@ All paths are inside `src/shared/`.
 
 Use `select` for what the user presses, and `autoSelect` when your layer picks something by itself. `autoSelect` does nothing if the selection has changed in the meantime, so an answer that arrives late can't undo what the user just chose.
 
-`state` is one of `'live'`, `'demo'`, `'loading'`, `'error'` or `'idle'`. A `message` shows as a notice in the top bar.
+`state` is one of `'live'`, `'demo'` (shown as "Not live"), `'loading'`, `'error'` or `'idle'`. A `message` shows as a notice in the top bar.
 
 **Coordinates are always `[longitude, latitude]`** on the map, in that order. Getting them backwards is the most common map bug.
+
+### Your part of the home page
+
+The home page has a tile for each module. Yours says "On" until your module sends a `summary`: a few words that make sense by themselves. These lines have been tried, and they work as written.
+
+Water, in `WaterLayer.jsx`:
+
+```jsx
+useReportStatus({
+  state: feed.state,
+  updatedAt: feed.updatedAt,
+  message: feed.message,
+  summary: feed.updatedAt ? `${feed.features.length} ships in view` : '',
+})
+```
+
+Land, in `LandLayer.jsx`, is one more line inside the `useReportStatus({ … })` that is already there:
+
+```jsx
+summary: addressInfo.locality,
+```
+
+Once you save things for a user (a watchlist, zones, places), show them there as well. Write a component and name it in your `layer.js`:
+
+```jsx
+// features/land/LandDashboard.jsx
+import useLiveData from '../../shared/live/useLiveData'
+import { loadPlaces } from './placesApi' // your own: () => call('GET', '/api/land/places')
+
+export default function LandDashboard({ onOpen }) {
+  // Loads them again when your server calls sendToUser(userId, 'places'), and every 30 seconds
+  const { data: places, error } = useLiveData(loadPlaces, 'places')
+  return (
+    <article className="card">
+      <h3 className="card-title">Your places</h3>
+      {error && <p className="card-note">{error}</p>}
+      {places?.map((place) => (
+        <button key={place.id} type="button" className="ghost-button" onClick={() => onOpen(String(place.id))}>
+          {place.name}
+        </button>
+      ))}
+    </article>
+  )
+}
+
+// features/land/layer.js: import it, and add one line to the object
+Dashboard: LandDashboard,
+```
+
+- `onOpen(target)` opens the map with your module on, and your layer gets the target through `useOpenRequest`, just like when a notification is pressed ([6.6](#66-telling-a-user-something)).
+- It shows to people who are logged in, also while your module is off. So it loads its own data and can't use `useMap`, `useViewport`, `useSelection` or `useReportStatus`.
+- `src/features/air/AirDashboard.jsx` is a finished one.
 
 ### Making it look like the rest of the app
 
@@ -456,6 +510,15 @@ Copied from the requirements document:
 | 3 | "The system logs when vessels enter or leave a saved zone and notifies users about watched vessels. Users can view charts of vessel counts by type in a zone over time." |
 
 MMSI is a ship's nine-digit radio ID. AIS is the radio system ships use to broadcast their position.
+
+### Where you are
+
+**Module 1 is built. Continue with [Module 2](#module-2-search-and-follow).** Your ships come from [Open Waters](https://openwaters.io/ais/) instead of Digitraffic, which the rest of this section was written for. What that changes:
+
+- It covers much more than Finnish waters, and it includes fishing vessels, so the two limits below are gone. On 23 December 2026 it had about 5,600 ships around Rotterdam and 1,700 around Singapore.
+- **It had only one ship near Bangladesh, where the globe opens.** A button that flies to a busy port, such as Singapore, still helps. If your instructor expects ships near Bangladesh, check with them early.
+- Your browser only has the ships in the visible area, not every ship, so searching that list by name finds only those. To look up one ship anywhere by its MMSI, there is your own `GET /api/water/vessels/:mmsi`.
+- Your ships are GeoJSON features (`feature.properties.mmsi`, `sog`, `cog`), so the field names in the examples below differ from yours.
 
 ### Read this first: where ship data comes from
 
@@ -808,6 +871,10 @@ Copied from the requirements document:
 | 3 | "Users can save places such as home or campus, plan traffic-aware routes between saved places with an estimated travel time, and record, view and delete their own trips with distance and average speed." |
 | 3 | "Users can generate an expiring share link that lets others watch their live location in real time, and can revoke the link at any time. Location sharing is opt-in only." |
 
+### Where you are
+
+**Module 1 is built. Continue with [Module 2](#module-2-road-traffic).** Step 1 and "Module 1" below describe what you already have.
+
 ### Step 1: put your location on the map
 
 Replace everything in `src/features/land/LandLayer.jsx` with:
@@ -1150,9 +1217,9 @@ Add `landShares LandShare[]` inside `model User`.
 
 ---
 
-## 10. Team work that is still open
+## 10. Shared features
 
-The requirements list these as built together. None of them belongs to one person yet, so agree who does what:
+The requirements list these as built together. All of them work, and every module can use them:
 
 | Shared feature | State |
 |---|---|
@@ -1160,7 +1227,7 @@ The requirements list these as built together. None of them belongs to one perso
 | Real-time update channel (Socket.IO) | Done: `sendToUser` on the server, `useLive` in the browser. See "Live channel" in [CLAUDE.md](../CLAUDE.md) |
 | One notification center for all modules | Done: the bell and the pop-up. See [6.6](#66-telling-a-user-something) |
 | Admin screens (manage users, review shared content) | Done: the `/admin` pages. People report problems about Air, Water, Land or their account, and admins answer them |
-| Home dashboard combining the three | Not built |
+| Home dashboard combining the three | Done: the `/home` page. [Add your part](#your-part-of-the-home-page) |
 
 ---
 

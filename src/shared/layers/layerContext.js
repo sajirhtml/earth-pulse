@@ -40,8 +40,9 @@ export function useSelection() {
 }
 
 /**
- * Runs `answer(target, signal)` when someone presses one of your module's notifications. `target`
- * is what you gave notify() on the server (server/src/shared/notifications.js):
+ * Runs `answer(target, signal)` when someone presses one of your module's notifications, or something
+ * of yours on the home page. `target` is what you gave notify() on the server
+ * (server/src/shared/notifications.js), or onOpen() in your Dashboard:
  *   useOpenRequest((mmsi) => select(mmsi))
  * Your layer may have been turned on for this, so nothing may be loaded yet. `answer` can be
  * async; `signal` is aborted if the layer is turned off before it's done.

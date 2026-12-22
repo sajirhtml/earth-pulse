@@ -2,7 +2,7 @@
 
 # Earth Pulse
 
-**Live air traffic on a 3D globe, built to take water and land layers next.**
+**Live aircraft, ships and your own location on one 3D globe.**
 
 ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
 ![MapLibre](https://img.shields.io/badge/MapLibre_GL-396CB2?logo=maplibre&logoColor=white)
@@ -21,21 +21,27 @@
 - **Watchlist:** save aircraft with nicknames, notes and tags
 - **Replay:** see where a watched aircraft has been
 - **Traffic charts:** counts by altitude band for areas you save
-- **Notifications:** get told when a watched aircraft becomes active
-- **Accounts:** sign up and log in, with user and admin roles
 - **Live ship positions:** AIS vessels shown on the globe with type colours and reported voyage details
+- **Your location:** where you are, with its accuracy and address, and a mode that keeps the map on you
+- **Home page:** what every layer is doing, your aircraft, the traffic in your areas and your latest notifications
+- **Notifications:** a bell and a pop-up, for example when a watched aircraft becomes active
+- **Accounts:** change your name, email or password, log out other devices, delete your account
+- **Admin pages:** manage accounts, answer problem reports and send everyone a message
 
 ## How it's built
 
 ```
-React + MapLibre  ──/api──▶  Express  ──▶  public ADS-B feeds
-                                │
-                                └──▶  Prisma ──▶  MySQL
+React + MapLibre  ──/api──────▶  Express  ──▶  public ADS-B, AIS and address services
+        ▲                           │
+        └──────── Socket.IO ────────┤
+          "something changed"       └──▶  Prisma ──▶  MySQL
 ```
 
 - The server remembers each feed answer for a few seconds, so visitors looking at the same region share one upstream request.
 - Each map layer (Air, Water, Land) is a self-contained module that registers itself with the shared map.
 - Background jobs record watched aircraft once a minute and count regional traffic every five minutes.
+- Over Socket.IO the server only says that something changed. The page then asks the normal API for it, so there is one place that decides who may see what.
+- There are two kinds of users. Everyone who signs up is a user; an admin can make someone else an admin. The server checks the role on every admin request.
 
 ## Team
 
