@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { roll } from './rolling'
+import { roll } from './drums'
 import './ui.css'
 
 /**

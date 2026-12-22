@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { roll } from './rolling.js'
+import { roll } from './drums.js'
 
 // The drums as they stand, left to right: where each digit has turned to, and the other characters.
 const drums = ({ cells }) => cells.map(({ char, turn }) => turn ?? char)
