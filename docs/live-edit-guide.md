@@ -223,6 +223,8 @@ The `name="phone"` has to match what the server reads. Sign up with a number, th
 
 **How does the ring know how big the globe is on the screen?** It's a right-angled triangle: the camera, the middle of the Earth, and the point where a line from the camera just touches the globe. The camera's distance follows from its angle of view and the height of the map, the globe's radius from the zoom. The drawing and the formula are at the top of `src/shared/map/space.js`.
 
+**How do the icons stay sharp at every size and angle?** `sdfIcon` doesn't give MapLibre a picture of the plane or ship, but for every pixel how far it is from the outline, positive inside and negative outside. From that the graphics card can draw a smooth edge at any size, in any colour, with a dark line around it. The distances are worked out once per icon, in `src/shared/map/distances.js`.
+
 **What if someone opens and closes a page quickly, while the camera is still flying?** `orbit.js` keeps the place to come back to from the moment the camera leaves until it has landed again. Turning around halfway doesn't change it, so you always end up where you were.
 
 **Why does the server fetch the aircraft instead of the browser?** The aircraft feeds don't allow requests from web pages, and the server can share one answer between everyone looking at the same region. It rounds each view to a half-degree grid (about 50 km) and keeps the answer for 15 seconds, so the feed isn't asked once per visitor.

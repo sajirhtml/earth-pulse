@@ -83,6 +83,7 @@ src/
 │   │   ├── space.js                # behind the globe: stars, light on its edge, the compass ring
 │   │   ├── mapContext.js           # useMap(), useViewport(), flyTo(), restingPadding()
 │   │   ├── mapHooks.js             # useGeoJsonSource, useMapLayer, useMapClick, useMapImage, sdfIcon
+│   │   ├── distances.js            # for sdfIcon: how far each pixel is from an icon's outline
 │   │   ├── useMarker.js            # an element pinned to a point on the globe; the two below use it
 │   │   ├── MapLabel.jsx            # pill pinned to a point on the globe
 │   │   └── TargetLock.jsx          # brackets around the selected thing
