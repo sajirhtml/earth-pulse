@@ -34,6 +34,9 @@
     inset 0 1px 0 rgba(255, 255, 255, .16),
     inset 0 -1px 0 rgba(0, 0, 0, .16),
     0 8px 18px -8px rgba(0, 0, 0, .55);
+  /* The chosen button in a row: a raised droplet of brighter glass */
+  --droplet-fill: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 55%, rgba(111, 194, 201, .1)), rgba(111, 194, 201, .1);
+  --droplet-line: 1px solid rgba(220, 245, 247, .16);
 
   /* Motion: something moves because live data moved it, or because someone pressed something.
      Nothing loops for decoration. --spring runs a little past the end and settles back; the
@@ -48,6 +51,11 @@
   --radius-chip: 8px;
   --card-pad: 22px;
 }
+
+/* Where the mouse is, measured from the corner of each piece of glass (useCursorLight.js). They
+   don't inherit, so a button doesn't light up at the place that was meant for its card. */
+@property --light-x { syntax: '<length>'; inherits: false; initial-value: -999px; }
+@property --light-y { syntax: '<length>'; inherits: false; initial-value: -999px; }
 
 * { box-sizing: border-box; }
 
@@ -65,7 +73,8 @@ ul { padding: 0; list-style: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* Liquid glass recipe, shared by every card, button and pill below.
-   ::before draws the light-catching rim (a gradient border cut out with a mask). */
+   ::before draws the light-catching rim (a gradient border cut out with a mask), and on top of
+   it the light of the mouse. */
 .glass,
 .card,
 .layer-toggle,
@@ -100,7 +109,11 @@ ul { padding: 0; list-style: none; }
   inset: -1px;
   padding: 1px;
   border-radius: inherit;
-  background: var(--glass-rim);
+  --light-x: inherit;
+  --light-y: inherit;
+  background:
+    radial-gradient(circle 260px at var(--light-x) var(--light-y), rgba(236, 252, 253, .95), rgba(111, 194, 201, .5) 45%, transparent),
+    var(--glass-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
@@ -167,8 +180,9 @@ ul { padding: 0; list-style: none; }
    .segments and .segment give any other row of choices the same look: buttons with
    aria-pressed, or links with aria-current. */
 .layer-toggle, .segments {
+  --gap: 4px;
   display: flex;
-  gap: 4px;
+  gap: var(--gap);
   padding: 5px;
   border-radius: 999px;
 }
@@ -176,6 +190,7 @@ ul { padding: 0; list-style: none; }
 /* Inside a card: lighter, with no blur of its own */
 .card .segments { padding: 4px; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .layer-button, .segment {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -192,16 +207,90 @@ ul { padding: 0; list-style: none; }
 .segment { padding-inline: 16px; text-decoration: none; }
 .layer-button svg, .segment svg { width: 15px; height: 15px; fill: currentColor; }
 .layer-button:hover, .segment:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
-/* The pressed button is a raised droplet of brighter glass inside the toggle */
+.layer-button[aria-pressed='true']:hover { background: none; } /* its droplet lights up instead */
 .layer-button[aria-pressed='true'],
 .segment[aria-pressed='true'],
-.segment[aria-current='page'] {
-  color: var(--ink);
-  border-color: rgba(220, 245, 247, .16);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 55%, rgba(111, 194, 201, .1)),
-    rgba(111, 194, 201, .1);
+.segment[aria-current='page'] { color: var(--ink); }
+
+/* Air, Water and Land: any of them can be on, so each has a droplet of its own. Where two
+   neighbours are both on, the droplets reach over the gap and run into each other. */
+.layer-button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border: var(--droplet-line);
+  border-radius: 19px;
+  background: var(--droplet-fill);
   box-shadow: var(--glass-shadow-small);
+  opacity: 0;
+  scale: .5 .7;
+}
+.layer-button[aria-pressed='true']::before { opacity: 1; scale: 1; }
+.layer-button[aria-pressed='true']:hover::before { background-color: rgba(111, 194, 201, .2); }
+.layer-button[aria-pressed='true']:has(+ [aria-pressed='true'])::before {
+  right: calc(-1px - var(--gap) / 2);
+  border-right-color: transparent;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+.layer-button[aria-pressed='true'] + [aria-pressed='true']::before {
+  left: calc(-1px - var(--gap) / 2);
+  border-left-color: transparent;
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+/* Segments: only one is chosen, so there is one droplet and it slides to the chosen one.
+   anchor-name marks that one, and anchor() reads its edges. anchor-scope keeps two rows on the
+   same page apart. Browsers without this put the droplet on the segment itself. */
+.segment[aria-pressed='true'],
+.segment[aria-current='page'] {
+  border: var(--droplet-line);
+  background: var(--droplet-fill);
+  box-shadow: var(--glass-shadow-small);
+}
+@supports (anchor-scope: --chosen) {
+  .segments { anchor-scope: --chosen; }
+  .segment[aria-pressed='true'],
+  .segment[aria-current='page'] {
+    anchor-name: --chosen;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+  .segment:only-child { anchor-name: --chosen; } /* Home on its own: the droplet stays there to fade out */
+  .segments::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    position-anchor: --chosen;
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    border: var(--droplet-line);
+    border-radius: 999px;
+    background: var(--droplet-fill);
+    box-shadow: var(--glass-shadow-small);
+  }
+  .segments:not(:has(> [aria-pressed='true'], > [aria-current='page']))::after { opacity: 0; scale: .5 .7; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .layer-button::before {
+    transition:
+      opacity var(--quick) var(--ease-out),
+      scale var(--settle) var(--spring),
+      inset var(--settle) var(--spring),
+      border-color var(--quick),
+      border-radius var(--settle) var(--ease-out);
+  }
+  .segments::after {
+    transition:
+      opacity var(--quick) var(--ease-out),
+      scale var(--settle) var(--spring),
+      inset var(--settle) var(--spring);
+  }
 }
 .layer-button[aria-pressed='true'] svg, .segment[aria-current='page'] svg { color: var(--accent); }
 .layer-button:active, .segment:active { transform: scale(.97); }
@@ -455,7 +544,7 @@ ul { padding: 0; list-style: none; }
 @media (max-width: 520px) {
   :root { --card-pad: 18px; --radius-card: 18px; }
   .topbar { padding-inline: 12px; }
-  .layer-toggle { padding: 4px; gap: 2px; }
+  .layer-toggle { --gap: 2px; padding: 4px; }
   .layer-button { min-height: 34px; padding: 7px 12px 7px 10px; }
   .home-button { padding: 4px; }
   .home-button .segment { min-height: 34px; padding: 7px 10px; }

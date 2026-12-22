@@ -18,6 +18,7 @@ import NotificationPopup from './shared/notifications/NotificationPopup'
 import { useNotifications } from './shared/notifications/notificationsContext'
 import { PAGES } from './shared/nav/pages'
 import { go, usePath } from './shared/nav/path'
+import useCursorLight from './shared/ui/useCursorLight'
 import './App.css'
 
 // The app always opens on the default layers; the choice isn't remembered between visits.
@@ -42,6 +43,7 @@ function App() {
   const [statuses, setStatuses] = useState({})
   const [hudSlot, setHudSlot] = useState(null)
   const { markRead } = useNotifications()
+  useCursorLight()
 
   const setStatus = useCallback((layerId, status) => {
     setStatuses((previous) => {
