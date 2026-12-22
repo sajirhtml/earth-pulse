@@ -6,7 +6,7 @@ export const TRAIL_MS = 10 * 60 * 1000
 export const unwrap = (longitude, before) => longitude + Math.round((before - longitude) / 360) * 360
 
 /**
- * `trail` with the aircraft's current position added and anything older than ten minutes
+ * `trail` with the aircraft's current position added and earlier ones older than ten minutes
  * dropped. Returns the same array when there is nothing new.
  * Each point is { position: [lng, lat], at: milliseconds }.
  */
@@ -22,5 +22,6 @@ export function extendTrail(trail, aircraft, now = Date.now()) {
     if (!moved || at <= last.at) return trail
   }
 
-  return [...trail, { position: [longitude, latitude], at }].filter((point) => now - point.at <= TRAIL_MS)
+  const recent = trail.filter((point) => now - point.at <= TRAIL_MS)
+  return [...recent, { position: [longitude, latitude], at }] // however old, so a trail is never empty
 }

@@ -94,6 +94,11 @@ test('the trail forgets positions older than ten minutes', () => {
   assert.deepEqual(trail.map((point) => point.position[0]), [91, 92])
 })
 
+test('the trail always has where the aircraft was last seen, even from a position saved long ago', () => {
+  const trail = extendTrail([], at(-3600, 90, 23), START)
+  assert.deepEqual(trail.map((point) => point.position), [[90, 23]])
+})
+
 test('crossing the date line does not draw the trail the long way round', () => {
   let trail = extendTrail([], at(0, 179.9, 10), START)
   trail = extendTrail(trail, at(5, -179.9, 10), START + 5000)
