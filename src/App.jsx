@@ -11,6 +11,8 @@ import LayerToggle from './shared/layers/LayerToggle'
 import LayerErrorBoundary from './shared/layers/LayerErrorBoundary'
 import { LAYERS } from './shared/layers/registry'
 import AuthButton from './shared/auth/AuthButton'
+import { PAGES } from './shared/nav/pages'
+import { go, usePath } from './shared/nav/path'
 import './App.css'
 
 // The app always opens on the default layers; the choice isn't remembered between visits.
@@ -25,6 +27,7 @@ function formatUtc(time) {
 const sameStatus = (a, b) => a?.state === b?.state && a?.updatedAt === b?.updatedAt && a?.message === b?.message
 
 function App() {
+  const OpenPage = PAGES[usePath()] // undefined on the map itself
   const [map, setMap] = useState(null)
   const [viewport, setViewport] = useState(null)
   const [activeIds, setActiveIds] = useState(defaultLayers)
@@ -42,14 +45,21 @@ function App() {
     })
   }, [])
 
-  const toggleLayer = (layerId) => {
-    const turningOff = activeIds.includes(layerId)
+  const turnOn = (layerId) =>
     setActiveIds((current) =>
-      current.includes(layerId)
-        ? current.filter((id) => id !== layerId)
-        : LAYERS.filter((layer) => layer.id === layerId || current.includes(layer.id)).map((layer) => layer.id),
+      LAYERS.filter((layer) => layer.id === layerId || current.includes(layer.id)).map((layer) => layer.id),
     )
-    if (turningOff) setSelection((current) => (current?.layer === layerId ? null : current))
+  const turnOff = (layerId) => {
+    setActiveIds((current) => current.filter((id) => id !== layerId))
+    setSelection((current) => (current?.layer === layerId ? null : current))
+  }
+  const pressLayer = (layerId) => {
+    if (OpenPage) {
+      // On a page, a module's button means "show me this on the map", so it never turns it off.
+      turnOn(layerId)
+      go('/')
+    } else if (activeIds.includes(layerId)) turnOff(layerId)
+    else turnOn(layerId)
   }
 
   const activeLayers = LAYERS.filter((layer) => activeIds.includes(layer.id))
@@ -62,8 +72,6 @@ function App() {
 
   return (
     <main className="app-shell">
-      <GlobeMap onReady={setMap} onViewportChange={setViewport} />
-
       <header className="topbar">
         <div className="brand">
           <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
@@ -73,7 +81,7 @@ function App() {
           </svg>
           <h1>Earth Pulse</h1>
         </div>
-        <LayerToggle layers={LAYERS} active={activeIds} statuses={statuses} onToggle={toggleLayer} />
+        <LayerToggle layers={LAYERS} active={activeIds} statuses={statuses} onToggle={pressLayer} />
         <div className="topbar-right">
           <div className="feed-status">
             {notices.map((notice) => (
@@ -89,37 +97,44 @@ function App() {
         </div>
       </header>
 
-      <div className="hud" ref={setHudSlot} aria-live="polite" />
+      {/* The map keeps running under an open page, but can't be clicked or reached with Tab */}
+      <div className="map-view" inert={Boolean(OpenPage)}>
+        <GlobeMap onReady={setMap} onViewportChange={setViewport} />
 
-      <aside className="side-panel" aria-label="Layer details">
-        {activeLayers.length === 0 && (
-          <article className="card">
-            <h2 className="card-title">No layers on</h2>
-            <p className="card-note">Turn on Air, Water or Land at the top to see live data on the globe.</p>
-          </article>
-        )}
-        {map && (
-          <MapContext.Provider value={map}>
-            <ViewportContext.Provider value={viewport}>
-              <SelectionContext.Provider value={selectionValue}>
-                <StatusContext.Provider value={setStatus}>
-                  <HudSlotContext.Provider value={hudSlot}>
-                    {activeLayers.map((layer) => (
-                      <LayerIdContext.Provider key={layer.id} value={layer.id}>
-                        <section className="layer-section" aria-label={`${layer.label} layer`}>
-                          <LayerErrorBoundary label={layer.label}>
-                            <layer.Component />
-                          </LayerErrorBoundary>
-                        </section>
-                      </LayerIdContext.Provider>
-                    ))}
-                  </HudSlotContext.Provider>
-                </StatusContext.Provider>
-              </SelectionContext.Provider>
-            </ViewportContext.Provider>
-          </MapContext.Provider>
-        )}
-      </aside>
+        <div className="hud" ref={setHudSlot} aria-live="polite" />
+
+        <aside className="side-panel" aria-label="Layer details">
+          {activeLayers.length === 0 && (
+            <article className="card">
+              <h2 className="card-title">No layers on</h2>
+              <p className="card-note">Turn on Air, Water or Land at the top to see live data on the globe.</p>
+            </article>
+          )}
+          {map && (
+            <MapContext.Provider value={map}>
+              <ViewportContext.Provider value={viewport}>
+                <SelectionContext.Provider value={selectionValue}>
+                  <StatusContext.Provider value={setStatus}>
+                    <HudSlotContext.Provider value={hudSlot}>
+                      {activeLayers.map((layer) => (
+                        <LayerIdContext.Provider key={layer.id} value={layer.id}>
+                          <section className="layer-section" aria-label={`${layer.label} layer`}>
+                            <LayerErrorBoundary label={layer.label}>
+                              <layer.Component />
+                            </LayerErrorBoundary>
+                          </section>
+                        </LayerIdContext.Provider>
+                      ))}
+                    </HudSlotContext.Provider>
+                  </StatusContext.Provider>
+                </SelectionContext.Provider>
+              </ViewportContext.Provider>
+            </MapContext.Provider>
+          )}
+        </aside>
+      </div>
+
+      {OpenPage && <OpenPage />}
     </main>
   )
 }

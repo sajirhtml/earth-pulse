@@ -6,6 +6,7 @@ import express from 'express'
 import airRoutes from './features/air/routes.js'
 import landRoutes from './features/land/routes.js'
 import waterRoutes from './features/water/routes.js'
+import accountRoutes from './shared/accountRoutes.js'
 import adminRoutes from './shared/adminRoutes.js'
 import authRoutes from './shared/authRoutes.js'
 
@@ -16,6 +17,7 @@ app.use(express.json()) // reads JSON request bodies into req.body
 app.use(cookieParser()) // reads cookies into req.cookies
 
 app.use('/api/auth', authRoutes)
+app.use('/api/account', accountRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/air', airRoutes)
 app.use('/api/water', waterRoutes)

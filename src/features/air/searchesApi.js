@@ -1,5 +1,5 @@
 // Requests to /api/air/searches: the recent searches of the logged-in user.
-import { call } from './api'
+import { call } from '../../shared/api'
 
 const URL = '/api/air/searches'
 

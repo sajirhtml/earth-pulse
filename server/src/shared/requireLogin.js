@@ -1,30 +1,22 @@
 // Put this in front of any route that needs a logged-in user:
 //   router.get('/watchlist', requireLogin, listWatchlist)
 // Inside the function, req.user is { id, name, email, role }.
-import jwt from 'jsonwebtoken'
-import { prisma } from '../db.js'
+import { accountFromToken } from './session.js'
 
-const refuse = (res) => res.status(401).json({ error: 'Please log in' })
-
-export async function requireLogin(req, res, next) {
-  let userId
-  try {
-    // Throws if the cookie is missing, changed by hand or expired.
-    userId = jwt.verify(req.cookies.token, process.env.JWT_SECRET).userId
-  } catch {
-    return refuse(res)
-  }
-
-  // Read the user each time, so a deleted account or a changed role takes effect at once.
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, name: true, email: true, role: true },
-  })
-  if (!user) return refuse(res)
-
+// Works out who is asking. On its own it also lets in someone who still has to replace a
+// temporary password, so only the routes they need for that use it. The rest use requireLogin.
+export async function identify(req, res, next) {
+  const { user, error } = await accountFromToken(req.cookies.token)
+  if (error) return res.status(401).json({ error })
   req.user = user
   next()
 }
+
+export const requireLogin = (req, res, next) =>
+  identify(req, res, () => {
+    if (req.user.mustChangePassword) return res.status(403).json({ error: 'Choose a new password first' })
+    next()
+  })
 
 // Goes after requireLogin:  router.get('/users', requireLogin, requireAdmin, listUsers)
 export function requireAdmin(req, res, next) {

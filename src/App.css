@@ -15,6 +15,7 @@
   --mono: 'Geist Mono', ui-monospace, monospace;
   --panel-width: 384px;
   --gutter: 24px;
+  --topbar-height: 84px; /* where the things below the top bar start */
 
   /* Liquid glass: a thin tinted layer that blurs, saturates and lifts what's behind it,
      a bright rim that catches light from the top left, and a soft shadow underneath.
@@ -105,6 +106,9 @@ ul { padding: 0; list-style: none; }
   background: radial-gradient(ellipse at 30% 55%, #142224 0, var(--bg) 62%);
 }
 
+/* Everything an open page covers (App.jsx). It only groups; the layout ignores it. */
+.map-view { display: contents; }
+
 .globe {
   position: absolute;
   inset: 0;
@@ -114,7 +118,7 @@ ul { padding: 0; list-style: none; }
    The two outer columns share the leftover width equally, so the toggle stays centred. */
 .topbar {
   position: absolute;
-  z-index: 2;
+  z-index: 4; /* above the side panel and any open page (3), so its buttons always work */
   top: 0;
   left: 0;
   right: 0;
@@ -251,7 +255,7 @@ ul { padding: 0; list-style: none; }
 .side-panel {
   position: absolute;
   z-index: 2;
-  top: 84px;
+  top: var(--topbar-height);
   right: var(--gutter);
   bottom: var(--gutter);
   width: calc(var(--panel-width) + 24px);
@@ -390,17 +394,19 @@ ul { padding: 0; list-style: none; }
   .hud-chip strong { font-size: 15px; }
   .hud-legend { display: none; }
   .side-panel { position: static; width: auto; margin: 0; padding: 20px 16px 32px; overflow: visible; }
-  .topbar { row-gap: 12px; }
   .feed-status { display: none; }
   .maplibregl-ctrl-bottom-right { left: auto; right: 0; }
 }
 
+/* Too narrow for three columns: the toggle gets a row of its own under the other two */
+@media (max-width: 760px) {
+  :root { --topbar-height: 120px; }
+  .topbar { grid-template-columns: auto 1fr; gap: 12px; padding: 14px 12px; }
+  .layer-toggle { grid-row: 2; grid-column: 1 / -1; justify-self: center; }
+}
+
 @media (max-width: 520px) {
   :root { --card-pad: 18px; --radius-card: 18px; }
-  /* Too narrow for three columns: brand above, toggle centred below it */
-  .topbar { grid-template-columns: 1fr; justify-items: center; gap: 12px; padding: 14px 12px; }
-  .brand { justify-self: center; }
-  .topbar-right { justify-self: center; }
   .layer-toggle { padding: 4px; gap: 2px; }
   .layer-button { min-height: 34px; padding: 7px 12px 7px 10px; }
   .side-panel { padding: 16px 12px 28px; }

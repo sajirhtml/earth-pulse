@@ -3,11 +3,14 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import AuthProvider from './shared/auth/AuthProvider.jsx'
+import NoticeProvider from './shared/ui/NoticeProvider.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <AuthProvider>
-      <App />
-    </AuthProvider>
+    <NoticeProvider>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </NoticeProvider>
   </StrictMode>,
 )
