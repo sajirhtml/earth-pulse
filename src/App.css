@@ -53,7 +53,8 @@
 }
 
 /* Where the mouse is, measured from the corner of each piece of glass (useCursorLight.js). They
-   don't inherit, so a button doesn't light up at the place that was meant for its card. */
+   don't inherit, so a button doesn't light up at the place that was meant for its card. Browsers
+   that don't know @property need the same start value again where these are used. */
 @property --light-x { syntax: '<length>'; inherits: false; initial-value: -999px; }
 @property --light-y { syntax: '<length>'; inherits: false; initial-value: -999px; }
 
@@ -112,7 +113,7 @@ ul { padding: 0; list-style: none; }
   --light-x: inherit;
   --light-y: inherit;
   background:
-    radial-gradient(circle 260px at var(--light-x) var(--light-y), rgba(236, 252, 253, .95), rgba(111, 194, 201, .5) 45%, transparent),
+    radial-gradient(circle 260px at var(--light-x, -999px) var(--light-y, -999px), rgba(236, 252, 253, .95), rgba(111, 194, 201, .5) 45%, transparent),
     var(--glass-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
