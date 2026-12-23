@@ -279,7 +279,7 @@ Things to know before you animate something here:
 
 - **Fade the glass element itself, never what's around it.** Opacity on `.side-panel`, `.layer-section`, `.hud` or a dialog switches off the blur inside until the fade is over.
 - **Animate `translate` and `scale`, not `transform`.** Banners, pop-ups and the readout on phones are positioned with `transform`.
-- **Slide or fade large things, don't scale them.** A card that changes size is painted twice, and that shows while the camera is flying. For the same reason, don't ask for sizes such as `clientWidth` on every `move` of the map: the browser then works out the layout again each time.
+- **Slide or fade large things, don't scale them.** The browser paints a card that changes size twice, one that only moves once. And don't ask for sizes such as `clientWidth` on every `move` of the map: the browser then works out the layout again each time.
 - **MapLibre sets `transform` and `opacity` on everything pinned to the globe.** Animate something inside it, or `clip-path`.
 - **Every redraw of the map blurs all the glass over it again.** So no endless animation in map layers. It's also why icons appear at once (`fadeDuration: 0`): to fade them in, the map would draw 18 more frames after every change of a source.
 - **`text-shadow` is cut off inside a digit drum.** Use `filter: drop-shadow()` on what's around it.
