@@ -126,7 +126,6 @@ ul { padding: 0; list-style: none; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise-in { from { opacity: 0; translate: 0 16px; } }
 @keyframes drop-in { from { opacity: 0; translate: 0 -16px; } }
-@keyframes settle-in { from { opacity: 0; scale: 1.04; } }
 
 /* Shell: the globe fills the screen, everything else floats over it */
 .app-shell {

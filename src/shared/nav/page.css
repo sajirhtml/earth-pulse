@@ -57,7 +57,7 @@
   .page-content > .segments,
   .page-content > .data-grid,
   .page :not(dialog) > .card {
-    animation: settle-in var(--settle) var(--ease-out) backwards;
+    animation: drop-in var(--settle) var(--ease-out) backwards;
     animation-delay: calc(sibling-index() * 45ms);
   }
 }

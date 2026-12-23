@@ -94,6 +94,16 @@ test('closing a page goes back to where the map was', () => {
   assert.deepEqual(map.camera.center, { lng: 13, lat: 52 })
 })
 
+test('the camera hardly moves in the first moments, while the page appears or goes', () => {
+  const share = (ms) => map.flight.easing(ms / map.flight.duration)
+  landFirst()
+  orbit.lift()
+  assert.ok(share(200) < 0.05)
+  map.finish()
+  orbit.land()
+  assert.ok(share(200) < 0.05)
+})
+
 test('turning around halfway, up or down, never changes where it lands', () => {
   landFirst()
   const before = place()

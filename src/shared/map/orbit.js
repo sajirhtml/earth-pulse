@@ -5,7 +5,11 @@ import { zoomForEdge } from './space.js'
 
 const OPENING_MS = 4200
 const ARRIVAL_MS = 1800 // from here on it's close enough to show the cards
-const FLIGHT_MS = 1400
+const FLIGHT_MS = 1600
+
+// Up to orbit and back start and end gently. A page takes a moment to appear, and a flight that is
+// fast from the start would jump over that moment.
+const smooth = (t) => t * t * (3 - 2 * t)
 
 // On narrow screens the globe is only the top of a longer page, so it stays as it is there.
 const canLift = () => window.matchMedia(WIDE).matches && !prefersReducedMotion()
@@ -48,7 +52,7 @@ export function createOrbit(map, landing, onArrive) {
       isLanding = false
       // Not the centre: it stays the same, unless a followed plane moves it in the meantime.
       returnTo ??= { zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() }
-      map.easeTo({ ...orbitView(map), duration: FLIGHT_MS })
+      map.easeTo({ ...orbitView(map), duration: FLIGHT_MS, easing: smooth })
     },
 
     land() {
@@ -56,7 +60,8 @@ export function createOrbit(map, landing, onArrive) {
       map.stop() // says "moveend" if the lift-off is still going on, so only then listen for ours
       isLanding = true
       map.once('moveend', landed)
-      map.flyTo({ ...returnTo, padding: restingPadding(), duration: isOpening ? OPENING_MS : FLIGHT_MS, curve: 1.3 })
+      const flight = isOpening ? { duration: OPENING_MS } : { duration: FLIGHT_MS, easing: smooth }
+      map.flyTo({ ...returnTo, ...flight, padding: restingPadding(), curve: 1.3 })
       if (isOpening) setTimeout(onArrive, ARRIVAL_MS)
     },
   }
