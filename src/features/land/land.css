@@ -38,6 +38,9 @@
   width: 100%;
   margin-top: 0;
 }
+.land-traffic-actions {
+  grid-template-columns: 1fr 1fr;
+}
 .ghost-button.land-follow-button {
   background: var(--accent);
   color: #06292c;
@@ -69,6 +72,269 @@
   padding: 6px 16px;
 }
 
+/* Road traffic flow legend, incident type filters, and incident list */
+.land-flow-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.land-flow-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.land-flow-legend i {
+  width: 10px;
+  height: 4px;
+  border-radius: 999px;
+}
+
+.land-report-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid rgba(210, 240, 243, .12);
+  border-radius: var(--radius-tile);
+  background: rgba(255, 255, 255, .03);
+}
+.land-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.land-report-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.land-report-form input,
+.land-report-form select,
+.land-report-form textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid rgba(210, 240, 243, .16);
+  border-radius: 8px;
+  background: rgba(11, 17, 18, .75);
+  color: var(--ink);
+  font: 400 13px var(--sans);
+}
+
+.land-incident-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.land-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 1px solid rgba(210, 240, 243, .12);
+  border-radius: var(--radius-chip);
+  background: rgba(255, 255, 255, .03);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color .15s, background-color .15s, border-color .15s;
+}
+.land-filter-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  opacity: .45;
+}
+.land-filter-chip.is-active {
+  border-color: rgba(210, 240, 243, .28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03));
+  color: var(--ink);
+}
+.land-filter-chip.is-active i {
+  opacity: 1;
+}
+.land-filter-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.land-incident-detail {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(210, 240, 243, .1);
+}
+.land-incident-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.land-incident-title {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.land-incident-clear {
+  background: none;
+  border: 0;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+.land-incident-desc {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.land-incident-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.land-incident-row {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid rgba(210, 240, 243, .1);
+  border-radius: var(--radius-tile);
+  background: rgba(255, 255, 255, .03);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.land-incident-row:hover {
+  border-color: rgba(111, 194, 201, .35);
+  background: rgba(111, 194, 201, .08);
+}
+.land-incident-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.land-incident-row-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+.land-incident-badge {
+  flex: none;
+  font-size: 11px;
+  color: var(--dot-color, var(--muted));
+}
+.land-incident-row-desc {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.land-corridor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.land-corridor-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid rgba(210, 240, 243, .1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .02);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.land-corridor-pill:hover {
+  color: var(--ink);
+  border-color: rgba(111, 194, 201, .35);
+}
+.land-corridor-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+/* Cleared accident history loaded from the XAMPP database */
+.land-history {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(210, 240, 243, .1);
+}
+.land-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.land-history-head h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.land-history-note {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.land-history-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.land-history-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid rgba(210, 240, 243, .1);
+  border-left: 2px solid var(--warning);
+  border-radius: var(--radius-tile);
+  background: rgba(255, 255, 255, .03);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.land-history-row:hover {
+  border-color: rgba(111, 194, 201, .35);
+  background: rgba(111, 194, 201, .08);
+}
+.land-history-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.land-history-row-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+.land-history-status {
+  flex: none;
+  font-size: 11px;
+  color: var(--accent);
+}
+.land-history-meta {
+  color: var(--muted);
+  font-size: 11px;
+}
+.land-history-desc {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 @media (max-width: 900px) {
   .land-follow-banner.glass {
     left: 50%;
@@ -78,5 +344,9 @@
 @media (max-width: 520px) {
   .land-follow-banner.glass {
     top: 164px;
+  }
+  .land-traffic-actions,
+  .land-form-row {
+    grid-template-columns: 1fr;
   }
 }
