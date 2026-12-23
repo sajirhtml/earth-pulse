@@ -173,7 +173,7 @@ function App() {
         </aside>
       </div>
 
-      <div className="scrim" />
+      <div className={OpenPage ? 'scrim is-shown' : 'scrim'} />
       {/* Only the home page uses these */}
       {OpenPage && (
         <OpenPage activeIds={activeIds} statuses={statuses} onShow={showOnMap} onOpenNotification={openNotification} />

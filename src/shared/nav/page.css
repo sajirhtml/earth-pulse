@@ -18,7 +18,7 @@
   visibility: hidden;
   pointer-events: none;
 }
-.app-shell:has(> .page) > .scrim { opacity: 1; visibility: visible; }
+.scrim.is-shown { opacity: 1; visibility: visible; }
 /* Where the camera goes up to orbit (orbit.js), the globe shows through. The light on its edge is
    the brightest thing text can lie over, so grey text gets lighter and bare tiles a dark base. */
 @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
