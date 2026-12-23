@@ -585,7 +585,7 @@ router.get('/ships', listShips)
 export default router
 ```
 
-**Check:** open <http://localhost:3000/api/water/ships>. You should see hundreds of ships.
+**Check:** open <http://localhost:3000/api/water/vessels?bbox=20,50,30,60> to see the current vessel data in that area.
 
 ### Module 1: finish the live map
 
