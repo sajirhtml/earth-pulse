@@ -133,7 +133,9 @@ export function drawSpace(canvas, map) {
     const [pixelsWide, pixelsHigh] = [Math.round(width * scale), Math.round(height * scale)]
     if (canvas.width !== pixelsWide) canvas.width = pixelsWide
     if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh
-    ctx.reset()
+    // Wipe it clean. ctx.reset() would do that too, but Safari only has it since version 17.2.
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, pixelsWide, pixelsHigh)
 
     ctx.setTransform(scale, 0, 0, scale, middle.x * scale, middle.y * scale)
     ctx.save()
