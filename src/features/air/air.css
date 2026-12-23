@@ -283,6 +283,9 @@
 }
 .watch-dialog::backdrop { background: rgba(6, 10, 11, .6); }
 .watch-dialog .card { background: var(--glass-sheen), var(--glass-fill-strong); }
+@media (prefers-reduced-transparency: reduce) {
+  .watch-dialog .card { background-color: var(--panel-solid); }
+}
 .watch-form { display: grid; gap: 14px; margin-top: 18px; }
 .watch-form label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
 .watch-form input, .watch-form textarea { padding: 9px 12px; }
