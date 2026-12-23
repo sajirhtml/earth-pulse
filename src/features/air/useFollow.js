@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { flyTo, prefersReducedMotion } from '../../shared/map/mapContext'
-import { DEMO_AIRCRAFT, fetchOneAircraft } from './aircraft'
+import { prefersReducedMotion } from '../../shared/map/mapContext'
+import { DEMO_AIRCRAFT, distanceMeters, fetchOneAircraft } from './aircraft'
 import { showGlobeOnPhones } from './showGlobeOnPhones'
 import { extendTrail } from './trail'
+import { aimAt, flyToAircraft } from './useGlide'
 
 const FOLLOW_MS = 5000
+const CAMERA_MS = 1000
 const FIRST_UPDATE_MS = 2000 // lets the fly-to finish first
 const FOLLOW_ZOOM = 9 // close enough that the trail shows within half a minute
 
@@ -22,8 +24,7 @@ export default function useFollow(map, selectedId, select) {
 
   const icao24 = followed?.icao24 ?? null
   const isDemo = followed?.signal === 'demo'
-  const longitude = followed?.aircraft.longitude
-  const latitude = followed?.aircraft.latitude
+  const aircraft = followed?.aircraft ?? null
 
   useEffect(() => {
     if (!icao24 || isDemo) return
@@ -55,12 +56,15 @@ export default function useFollow(map, selectedId, select) {
     }
   }, [icao24, isDemo])
 
-  // Keep the aircraft in the middle. Skipped while the map is already moving (flying
-  // there, or the user zooming), and the next position catches up.
+  // Keep the aircraft in the middle: with every report the camera moves to where it will be by the
+  // time the camera gets there. Skipped while the map is already moving (flying there, or the user
+  // zooming), and the next report catches up.
   useEffect(() => {
-    if (longitude == null || map.isMoving()) return
-    map.easeTo({ center: [longitude, latitude], duration: prefersReducedMotion() ? 0 : 1000 })
-  }, [map, longitude, latitude])
+    if (!aircraft || map.isMoving()) return
+    const target = aimAt(aircraft, CAMERA_MS)
+    if (distanceMeters(map.getCenter().toArray(), target) < 1) return // it's parked there
+    map.easeTo({ center: target, duration: prefersReducedMotion() ? 0 : CAMERA_MS })
+  }, [map, aircraft])
 
   // Dragging the map means the user wants to look somewhere else.
   useEffect(() => {
@@ -78,7 +82,7 @@ export default function useFollow(map, selectedId, select) {
       trail: extendTrail([], target),
       signal: DEMO_AIRCRAFT.includes(target) ? 'demo' : 'ok',
     })
-    flyTo(map, [target.longitude, target.latitude], FOLLOW_ZOOM)
+    flyToAircraft(map, target, FOLLOW_ZOOM)
     showGlobeOnPhones({ smooth: true })
   }
 

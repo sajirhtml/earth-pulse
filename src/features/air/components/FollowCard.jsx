@@ -1,10 +1,11 @@
 import { formatAltitude, formatSpeed, formatVerticalRate } from '../aircraft'
 import { countryOf } from '../countries'
+import { estimateNote } from '../useGlide'
 
 const NOTES = {
   ok: 'The line shows where this flight has been in the last 10 minutes, since you started following it. Drag the map to stop.',
-  lost: 'No signal from this aircraft right now. Showing where it was last seen.',
-  offline: 'The live feed is not answering. Showing where this aircraft was last seen.',
+  lost: 'No signal from this aircraft right now. Shown up to a minute’s flight past where it was last seen.',
+  offline: 'The live feed is not answering. Shown up to a minute’s flight past where it was last seen.',
   demo: 'This is demo traffic, so it does not move.',
 }
 
@@ -40,7 +41,7 @@ export default function FollowCard({ followed, onStop, saved, onWatch }) {
           {saved ? 'Edit watchlist entry' : 'Save to watchlist'}
         </button>
       )}
-      <p className="card-note" role="status">{NOTES[signal]}</p>
+      <p className="card-note" role="status">{NOTES[signal]} {signal === 'ok' && estimateNote()}</p>
     </article>
   )
 }

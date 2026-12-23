@@ -89,10 +89,10 @@ export function formatVerticalRate(rate) {
   return `${metresPerMinute > 0 ? '+' : ''}${metresPerMinute.toLocaleString()} m/min`
 }
 
-export function formatCoord(value, axis) {
+export function formatCoord(value, axis, digits = 2) {
   if (value == null) return { number: '—', hemisphere: '' }
   const hemisphere = axis === 'lat' ? (value >= 0 ? 'N' : 'S') : value >= 0 ? 'E' : 'W'
-  return { number: `${Math.abs(value).toFixed(2)}°`, hemisphere }
+  return { number: `${Math.abs(value).toFixed(digits)}°`, hemisphere }
 }
 
 const NO_CALLSIGN = 'Unknown callsign' // shown on screen, never saved
@@ -120,7 +120,7 @@ function titleCase(text) {
 
 // One aircraft from a readsb-style feed (adsb.fi, adsb.lol). Field reference:
 // https://github.com/wiedehopf/readsb/blob/dev/README-json.md
-export function toAircraft(raw) {
+export function toAircraft(raw, now = Date.now()) {
   const longitude = finite(raw.lon)
   const latitude = finite(raw.lat)
   if (longitude == null || latitude == null) return null
@@ -145,12 +145,13 @@ export function toAircraft(raw) {
     verticalRate: climbFeetPerMinute == null ? null : climbFeetPerMinute * FEET_PER_MINUTE,
     squawk: raw.squawk || '—',
     onGround,
-    lastContact: secondsAgo == null ? null : new Date(Date.now() - secondsAgo * 1000),
+    lastContact: secondsAgo == null ? null : new Date(now - secondsAgo * 1000),
   }
 }
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
-const wrapLng = (lng) => ((((lng + 180) % 360) + 360) % 360) - 180
+export const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+/** Any angle as one from -180 to 180: 190° east is 170° west, and a turn of 350° is one of 10° the other way. */
+export const wrap180 = (degrees) => ((((degrees + 180) % 360) + 360) % 360) - 180
 
 // A zoomed-out globe can report bounds past ±180° longitude.
 function clampBounds(bounds) {
@@ -166,7 +167,7 @@ function clampBounds(bounds) {
 }
 
 // Great-circle distance in metres.
-function distanceMeters([lng1, lat1], [lng2, lat2]) {
+export function distanceMeters([lng1, lat1], [lng2, lat2]) {
   const toRad = Math.PI / 180
   const dLat = (lat2 - lat1) * toRad
   const dLng = (lng2 - lng1) * toRad
@@ -180,7 +181,7 @@ const MAX_RADIUS_NM = 250
 // The circle to ask for: centred on the view and reaching its farthest corner, capped at
 // 250 nm. When zoomed far out this covers only the middle of the globe, not the whole view.
 export function viewQuery({ bounds, center }) {
-  const lng = wrapLng(center.lng)
+  const lng = wrap180(center.lng)
   const lat = clamp(center.lat, -90, 90)
   const { south, north, west, east } = clampBounds(bounds)
   const corners = [[west, north], [east, north], [west, south], [east, south]]
@@ -198,6 +199,32 @@ export function queryCovers(outer, inner) {
   return gap + inner.radiusNm <= outer.radiusNm
 }
 
+// The server sends the same answer again for up to 15 seconds (AREA_CACHE_MS in feeds.js), without
+// saying so. "Seen 2 seconds ago" would then count from the wrong moment, and planes would fly
+// backwards. So the last answers are kept, and one with the same text gives the same aircraft again.
+const REPEATS_MS = 15000
+const recentAnswers = new Map() // the text -> what readAnswer made of it
+
+/** The aircraft in an answer from our server, and when we first got it. */
+export function readAnswer(text, now = Date.now()) {
+  for (const [oldText, { receivedAt }] of recentAnswers) {
+    if (now - receivedAt >= REPEATS_MS) recentAnswers.delete(oldText)
+  }
+
+  if (!recentAnswers.has(text)) {
+    const { source, aircraft, stale, fetchedAt } = JSON.parse(text)
+    recentAnswers.set(text, {
+      // live: this is where it was at lastContact, and it's flying on (glide.js)
+      aircraft: aircraft.map((raw) => toAircraft(raw, now)).filter(Boolean).map((item) => ({ ...item, live: !stale })),
+      source,
+      stale: stale === true,
+      fetchedAt: fetchedAt ? new Date(fetchedAt) : null,
+      receivedAt: new Date(now),
+    })
+  }
+  return recentAnswers.get(text)
+}
+
 // Our server asks the ADS-B feeds (server/src/features/air/feeds.js) and says which
 // one answered. The timeout is longer than the server's two feed timeouts together.
 // When both feeds are down, an area answer may be the last one the server saved instead
@@ -205,13 +232,7 @@ export function queryCovers(outer, inner) {
 async function fetchFromServer(url, signal) {
   const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) })
   if (!response.ok) throw new Error(`The server returned ${response.status}`)
-  const { source, aircraft, stale, fetchedAt } = await response.json()
-  return {
-    aircraft: aircraft.map(toAircraft).filter(Boolean),
-    source,
-    stale: stale === true,
-    fetchedAt: fetchedAt ? new Date(fetchedAt) : null,
-  }
+  return readAnswer(await response.text())
 }
 
 /** The top-bar notice when the map shows positions the server saved, because the feeds are down. */
@@ -319,7 +340,7 @@ export function deriveAlert(aircraft, selected) {
 }
 
 // Great-circle destination from a start point, bearing (deg) and distance (m).
-function destinationPoint([lng, lat], bearing, distance) {
+export function destinationPoint([lng, lat], bearing, distance) {
   const δ = distance / EARTH_RADIUS
   const θ = (bearing * Math.PI) / 180
   const φ1 = (lat * Math.PI) / 180

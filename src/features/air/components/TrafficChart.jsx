@@ -101,7 +101,9 @@ export default function TrafficChart({ bars, week, now }) {
                 {active === index && (
                   <rect className="traffic-highlight" x={x} y={TOP} width={slot} height={PLOT_HEIGHT} />
                 )}
-                <Bar bar={bar} x={x + (slot - barWidth) / 2} width={barWidth} max={max} />
+                <g className="traffic-bar" style={{ animationDelay: `${index * 15}ms` }}>
+                  <Bar bar={bar} x={x + (slot - barWidth) / 2} width={barWidth} max={max} />
+                </g>
                 {label && (
                   <text
                     className="traffic-axis"

@@ -61,15 +61,41 @@
   transition: transform .5s ease;
 }
 
-/* Airborne gauge card */
+/* Airborne gauge card. --share is the airborne part, from 0 to 1. The arc is always the whole dial,
+   as one dash of 100 with a gap of 100 after it, pushed back until only that part shows. */
 .gauge-body { display: flex; align-items: center; gap: 22px; margin-top: 14px; }
-.gauge { width: 132px; height: 132px; flex: none; }
+.gauge { position: relative; width: 132px; height: 132px; flex: none; }
+.gauge svg { display: block; }
 .gauge-ticks line { stroke: var(--line-strong); stroke-width: 1; }
 .gauge-track { fill: none; stroke: rgba(160, 205, 210, .1); stroke-width: 6; stroke-linecap: round; }
-.gauge-value { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; }
-.gauge-marker { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
-.gauge-number { fill: var(--accent); font: 400 30px var(--mono); }
-.gauge-unit { font-size: 14px; }
+.gauge-value {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc((1 - var(--share)) * 100px);
+}
+.gauge-marker { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; transform-origin: 66px 66px; rotate: calc(var(--share) * 270deg); }
+.gauge-number {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--accent);
+  font: 400 30px/1.2 var(--mono);
+}
+.gauge-unit { margin-top: 10px; font-size: 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  .gauge-value { transition: stroke-dashoffset 1.1s ease-in-out .35s; }
+  .gauge-marker { transition: rotate 1.1s ease-in-out .35s; }
+  /* While the cards are hidden it goes back to zero, so it sweeps up when they come in. It waits
+     .35s, because before that its own card is still fading in. */
+  .is-stowed .gauge-value { stroke-dashoffset: 100px; }
+  .is-stowed .gauge-marker { rotate: 0deg; }
+}
 .gauge-stats { display: flex; gap: 20px; }
 .gauge-stats div { display: flex; flex-direction: column; padding-left: 10px; border-left: 2px solid var(--line-strong); }
 .gauge-stats div:first-child { border-color: var(--accent); }
@@ -207,6 +233,11 @@
 .traffic-grid { stroke: var(--line); stroke-width: 1; }
 .traffic-axis { fill: var(--muted); font: 9.5px var(--mono); font-variant-numeric: tabular-nums; }
 .traffic-highlight { fill: rgba(255, 255, 255, .09); }
+@keyframes bar-grow { from { scale: 1 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  /* TrafficChart gives each bar its own delay, so they rise from left to right */
+  .traffic-bar { transform-box: fill-box; transform-origin: bottom; animation: bar-grow .6s var(--ease-out) backwards; }
+}
 .traffic-hit { fill: transparent; }
 
 .traffic-tip {
@@ -252,6 +283,9 @@
 }
 .watch-dialog::backdrop { background: rgba(6, 10, 11, .6); }
 .watch-dialog .card { background: var(--glass-sheen), var(--glass-fill-strong); }
+@media (prefers-reduced-transparency: reduce) {
+  .watch-dialog .card { background-color: var(--panel-solid); }
+}
 .watch-form { display: grid; gap: 14px; margin-top: 18px; }
 .watch-form label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
 .watch-form input, .watch-form textarea { padding: 9px 12px; }

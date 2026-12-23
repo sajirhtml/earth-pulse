@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
+import { useMap, useViewport } from '../../shared/map/mapContext'
 import { useOpenRequest, useReportStatus, useSelection } from '../../shared/layers/layerContext'
-import Hud from '../../shared/layers/Hud'
 import { useNotice } from '../../shared/ui/noticeContext'
 import AircraftMap from './AircraftMap'
-import TelemetryHud from './components/TelemetryHud'
 import AlertCard from './components/AlertCard'
 import GaugeCard from './components/GaugeCard'
 import AircraftDetails from './components/AircraftDetails'
@@ -16,6 +14,7 @@ import WatchDialog from './components/WatchDialog'
 import FlightReplay from './components/FlightReplay'
 import TrafficCard from './components/TrafficCard'
 import useFollow from './useFollow'
+import { flyToAircraft } from './useGlide'
 import useWatchlist from './useWatchlist'
 import { showGlobeOnPhones } from './showGlobeOnPhones'
 import { addMissing, entryTitle } from './watchlist'
@@ -107,17 +106,18 @@ export default function AirLayer() {
       lastRequestAt.current = Date.now()
       controller = new AbortController()
       fetchAircraft(query, controller.signal)
-        .then(({ aircraft: list, source, stale, fetchedAt }) => {
+        .then(({ aircraft: list, source, stale, fetchedAt, receivedAt }) => {
           if (!active) return
           // Stale means the feeds are down and the server sent the positions it saved last: real
           // aircraft, but old. Shown as not live, and not reused, so the next refresh tries again.
-          if (!stale) lastAnswer.current = { query, at: Date.now() }
+          if (!stale) lastAnswer.current = { query, at: receivedAt.getTime() }
           const status = stale
             ? { state: 'demo', updatedAt: fetchedAt, message: savedPositionsMessage(fetchedAt) }
-            : { state: 'live', updatedAt: new Date(), message: '' }
+            : { state: 'live', updatedAt: receivedAt, message: '' }
           setFeed({ viewport, aircraft: list, source, ...status })
           reconcileSelection(list, viewport.center)
-          schedule(REFRESH_MS)
+          // An answer that the server repeated isn't new, so the next one is due sooner
+          schedule(Math.max(MIN_GAP_MS, REFRESH_MS - (Date.now() - receivedAt)))
         })
         .catch((error) => {
           if (!active || error.name === 'AbortError') return
@@ -181,7 +181,7 @@ export default function AirLayer() {
 
   const showOnGlobe = (target) => {
     select(target.icao24)
-    flyTo(map, [target.longitude, target.latitude])
+    flyToAircraft(map, target)
   }
 
   const openHistory = (entry) => {
@@ -240,11 +240,6 @@ export default function AirLayer() {
           onSave={saveWatch}
           onClose={() => setEditing(null)}
         />
-      )}
-      {highlighted && (
-        <Hud>
-          <TelemetryHud aircraft={highlighted} />
-        </Hud>
       )}
       {followed && <FollowBanner callsign={followed.aircraft.callsign} onStop={stopFollowing} />}
       <FlightSearch aircraft={aircraft} onPick={followFromSearch}>
