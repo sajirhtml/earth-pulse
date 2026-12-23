@@ -619,6 +619,7 @@ ul { padding: 0; list-style: none; }
   .side-panel { padding: 16px 12px 28px; }
   .hud-coord { grid-template-columns: 28px auto; }
   .hud-chips { gap: 6px; }
+  .globe-label { gap: 8px; padding: 7px 12px 7px 8px; } /* so it fits next to a plane in the middle */
 }
 
 /* The narrowest phones, and pages zoomed in to 400%: the names are enough */
