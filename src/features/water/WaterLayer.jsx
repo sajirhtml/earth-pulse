@@ -6,6 +6,8 @@ import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
 import './water.css'
 
 const REFRESH_MS = 15000
+const DETAILS_REFRESH_MS = 15000
+const FOLLOW_POSITION_REFRESH_MS = 5000
 const AREA_DEBOUNCE_MS = 450
 const ERROR_AFTER_FAILURES = 2
 const SHIP_PATH = 'M12 2 20 10h-3l1 7 3 3H3l3-3 1-7H4l8-8Zm-2 10-1 5h6l-1-5h-4Z'
@@ -84,6 +86,28 @@ function vesselCollection(features, selectedId) {
   }
 }
 
+function seenTime(feature) {
+  const time = Date.parse(feature?.properties?.seen ?? '')
+  return Number.isFinite(time) ? time : 0
+}
+
+function freshestFeature(first, second) {
+  if (!first) return second ?? null
+  if (!second) return first
+  return seenTime(second) >= seenTime(first) ? second : first
+}
+
+function latestReportTime(...values) {
+  return values
+    .filter(Boolean)
+    .reduce((latest, value) => {
+      if (!latest) return value
+      const currentTime = Date.parse(value)
+      const latestTime = Date.parse(latest)
+      return Number.isFinite(currentTime) && (!Number.isFinite(latestTime) || currentTime > latestTime) ? value : latest
+    }, null)
+}
+
 function viewBox(bounds) {
   let south = Math.max(-85, bounds.getSouth())
   let north = Math.min(85, bounds.getNorth())
@@ -156,15 +180,17 @@ export default function WaterLayer() {
   const [trackState, setTrackState] = useState({ mmsi: null, feature: null, status: 'idle', error: '' })
   const lastFeatures = useRef([])
   const failures = useRef(0)
+  const followedFeatureRef = useRef(null)
+  if (following && (selectedId == null ? !isFree : String(selectedId) !== following.mmsi)) setFollowing(null)
   const mmsi = selectedId == null ? (isFree ? following?.mmsi ?? null : null) : String(selectedId)
   const selectedIdRef = useRef(selectedId)
   const isFreeRef = useRef(isFree)
   useEffect(() => { selectedIdRef.current = selectedId; isFreeRef.current = isFree }, [selectedId, isFree])
-  const selected = useMemo(
-    () => feed.features.find((feature) => String(feature.properties?.mmsi) === mmsi)
-      ?? (String(following?.feature?.properties?.mmsi) === mmsi ? following.feature : null),
-    [feed.features, following, mmsi],
-  )
+  const selected = useMemo(() => {
+    const areaFeature = feed.features.find((feature) => String(feature.properties?.mmsi) === mmsi) ?? null
+    const followedFeature = following?.mmsi === mmsi ? following.feature : null
+    return freshestFeature(areaFeature, followedFeature)
+  }, [feed.features, following, mmsi])
   const detailsFeature = detailsState.mmsi === mmsi ? detailsState.data : null
   const properties = selected?.properties ?? detailsFeature?.properties ?? detailsFeature ?? {}
   const kind = vesselKind(properties.type)
@@ -177,9 +203,13 @@ export default function WaterLayer() {
   const mapFeatures = useMemo(() => {
     if (!following?.feature?.geometry) return feed.features
     const followedId = String(following.feature.properties?.mmsi)
-    return feed.features.some((feature) => String(feature.properties?.mmsi) === followedId)
-      ? feed.features
-      : [...feed.features, following.feature]
+    let found = false
+    const features = feed.features.map((feature) => {
+      if (String(feature.properties?.mmsi) !== followedId) return feature
+      found = true
+      return freshestFeature(feature, following.feature)
+    })
+    return found ? features : [...features, following.feature]
   }, [feed.features, following])
   const featureCollection = useMemo(() => vesselCollection(mapFeatures, mmsi), [mapFeatures, mmsi])
 
@@ -290,6 +320,7 @@ export default function WaterLayer() {
   function followVessel(feature) {
     const id = String(feature.properties?.mmsi ?? '')
     if (!/^\d{9}$/.test(id)) return
+    followedFeatureRef.current = feature
     setFollowing({ mmsi: id, feature })
     select(id)
     if (feature.geometry?.type === 'Point' && Array.isArray(feature.geometry.coordinates)) {
@@ -342,18 +373,50 @@ export default function WaterLayer() {
 
   useEffect(() => {
     if (!mmsi) return undefined
-    const controller = new AbortController()
-    fetch(`/api/water/vessels/${encodeURIComponent(mmsi)}`, { signal: controller.signal })
-      .then(async (response) => {
+    let active = true
+    let controller
+    let timer
+    const refreshMs = isFollowing ? FOLLOW_POSITION_REFRESH_MS : DETAILS_REFRESH_MS
+
+    async function loadDetails() {
+      controller = new AbortController()
+      try {
+        const response = await fetch(`/api/water/vessels/${encodeURIComponent(mmsi)}`, { signal: controller.signal })
         if (!response.ok) throw new Error(`Vessel details returned ${response.status}`)
-        return response.json()
-      })
-      .then((payload) => setDetailsState({ mmsi, data: payload.properties ?? payload, error: '' }))
-      .catch((error) => {
-        if (error.name !== 'AbortError') setDetailsState({ mmsi, data: null, error: 'Reported voyage details are temporarily unavailable.' })
-      })
-    return () => controller.abort()
-  }, [mmsi])
+        const payload = await response.json()
+        if (active) {
+          setDetailsState({ mmsi, data: payload.properties ?? payload, error: '' })
+          if (isFollowing && payload.geometry?.type === 'Point') {
+            const previous = followedFeatureRef.current
+            const latest = freshestFeature(previous, payload)
+            const positionAdvanced = seenTime(payload) > seenTime(previous)
+            followedFeatureRef.current = latest
+            setFollowing((current) => current?.mmsi === mmsi ? { ...current, feature: latest } : current)
+            if (positionAdvanced && latest === payload && !map.isMoving()) {
+              map.easeTo({ center: payload.geometry.coordinates, duration: 900 })
+            }
+          }
+        }
+      } catch (error) {
+        if (active && error.name !== 'AbortError') {
+          setDetailsState((current) => ({
+            mmsi,
+            data: current.mmsi === mmsi ? current.data : null,
+            error: 'Reported voyage details are temporarily unavailable.',
+          }))
+        }
+      } finally {
+        if (active) timer = window.setTimeout(loadDetails, refreshMs)
+      }
+    }
+
+    loadDetails()
+    return () => {
+      active = false
+      clearTimeout(timer)
+      controller?.abort()
+    }
+  }, [mmsi, isFollowing, map])
 
   useReportStatus({ state: feed.state, updatedAt: feed.updatedAt, message: feed.message })
 
@@ -363,7 +426,7 @@ export default function WaterLayer() {
     ?? 'Not reported'
   const eta = details?.eta ?? details?.eta_reported ?? details?.particulars?.eta
   const draught = details?.draught ?? details?.draft ?? details?.particulars?.draught ?? details?.particulars?.draft
-  const lastUpdate = details?.seen ?? properties.seen ?? properties.last_seen
+  const lastUpdate = latestReportTime(details?.seen, details?.last_seen, properties.seen, properties.last_seen)
 
   return (
     <>
@@ -426,7 +489,7 @@ export default function WaterLayer() {
               <div className="water-destination"><dt>Last AIS update</dt><dd>{displayTime(lastUpdate)}</dd></div>
             </dl>
             <p className="card-note">
-              {detailsError || `Position reports refresh every 15 seconds. ${properties.seen ? `Last reported ${new Date(properties.seen).toLocaleTimeString()}.` : ''}`}
+              {detailsError || `Vessel details refresh every ${isFollowing ? '5' : '15'} seconds. ${lastUpdate ? `Last reported ${displayTime(lastUpdate)}.` : ''}`}
             </p>
             <div className="water-follow-actions">
               {isFollowing
