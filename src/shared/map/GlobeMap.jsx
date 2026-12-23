@@ -51,8 +51,8 @@ const MAP_STYLE = {
       maxzoom: 19,
       attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
     },
-    // The same pictures, but only the coarse ones: a handful cover the whole Earth. They lie under
-    // the sharp ones, so a fast flight shows a blurry globe instead of one with holes.
+    // The same pictures, but only the coarse ones: a handful cover the whole Earth. From far away
+    // they lie under the sharp ones, so a fast flight shows a blurry globe instead of one with holes.
     far: { type: 'raster', tiles: [ESRI_IMAGERY], tileSize: 256, maxzoom: 2 },
     reference: {
       type: 'raster',
@@ -65,7 +65,7 @@ const MAP_STYLE = {
   },
   layers: [
     { id: 'background', type: 'background', paint: { 'background-color': '#0b1112' } },
-    { id: 'far', type: 'raster', source: 'far', paint: IMAGERY_PAINT },
+    { id: 'far', type: 'raster', source: 'far', maxzoom: 6, paint: IMAGERY_PAINT },
     { id: 'imagery', type: 'raster', source: 'imagery', paint: IMAGERY_PAINT },
     { id: 'reference', type: 'raster', source: 'reference', paint: { 'raster-opacity': 0.55 } },
     {

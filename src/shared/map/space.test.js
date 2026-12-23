@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { edgeRadius, zoomForEdge } from './space.js'
+import { drawSpace, edgeRadius, zoomForEdge } from './space.js'
 
 // MapLibre's own field of view. On a screen 900 px high it puts the camera 1350 px away.
 const FOV = 36.87
@@ -27,4 +27,20 @@ test('zoomForEdge finds the zoom that gives an edge', () => {
       assert.ok(Math.abs(zoomForEdge({ ...view, edge, lat }) - zoom) < 1e-9)
     }
   }
+})
+
+// An error while the camera moves would freeze MapLibre for good.
+test('it draws nothing while the globe has no size, for example when it is hidden', () => {
+  const canvas = { getContext: () => ({}) } // drawing on this fails
+  const listeners = {}
+  const map = {
+    getContainer: () => ({ clientWidth: 0, clientHeight: 0 }),
+    getCenter: () => ({ lng: 90, lat: 24 }),
+    getZoom: () => 2,
+    getVerticalFieldOfView: () => 37,
+    project: () => ({ x: 0, y: 0 }),
+    on: (name, listener) => { listeners[name] = listener },
+  }
+  drawSpace(canvas, map)
+  listeners.move()
 })

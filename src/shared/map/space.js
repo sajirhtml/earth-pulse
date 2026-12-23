@@ -3,6 +3,8 @@
 
 const TILE = 512 // px, the size MapLibre's zoom levels count in: at zoom 0 the whole world is this wide
 const STARS = 500
+const GLOW_SIZE = 1024 // px, how big the picture of the glow is
+const GLOW_REACH = 1.3 // and how far it goes: this many times as far as the edge of the globe
 const DEGREES = Math.PI / 180
 
 /*
@@ -57,76 +59,81 @@ function paintStars(ctx, stars, { lng, lat }, sky) {
   }
 }
 
-// Air catching light around the edge, more of it at the top left, where the glass has its light too.
-function paintGlow(ctx, edge) {
-  const reach = edge * 1.3
-  ctx.save()
-  // Only outside the globe, so there is no bright disc before the globe itself has loaded
-  ctx.beginPath()
-  ctx.arc(0, 0, reach, 0, 2 * Math.PI)
-  ctx.arc(0, 0, edge * 0.99, 0, 2 * Math.PI, true)
-  ctx.clip()
-  for (const [shift, light] of [[0, 0.34], [edge * 0.07, 0.34]]) {
+/*
+ * Air catching light around the edge, more of it at the top left, where the glass has its light too.
+ * This is drawn once, as a picture of its own, and then only stretched to the size of the globe:
+ * working out these colours again for every frame makes the camera's flights stutter.
+ */
+function makeGlow() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = GLOW_SIZE
+  const ctx = canvas.getContext('2d')
+  const half = GLOW_SIZE / 2
+  const edge = half / GLOW_REACH
+  ctx.translate(half, half)
+  for (const shift of [0, edge * 0.07]) {
     const glow = ctx.createRadialGradient(-shift, -shift, edge * 0.98, -shift, -shift, edge * 1.18)
-    glow.addColorStop(0, `rgba(111, 194, 201, ${light})`)
-    glow.addColorStop(0.3, `rgba(111, 194, 201, ${light * 0.35})`)
+    glow.addColorStop(0, 'rgba(111, 194, 201, .34)')
+    glow.addColorStop(0.3, 'rgba(111, 194, 201, .12)')
     glow.addColorStop(1, 'rgba(111, 194, 201, 0)')
     ctx.fillStyle = glow
-    ctx.fillRect(-reach, -reach, 2 * reach, 2 * reach)
+    ctx.fillRect(-half, -half, GLOW_SIZE, GLOW_SIZE)
   }
-  ctx.restore()
+  // Cut out the middle, so there is no bright disc before the globe itself has loaded
+  ctx.globalCompositeOperation = 'destination-out'
+  ctx.fillStyle = '#000'
+  ctx.beginPath()
+  ctx.arc(0, 0, edge * 0.99, 0, 2 * Math.PI)
+  ctx.fill()
+  return canvas
 }
 
+// The compass: a mark every 2 degrees, a longer one every 10, the longest at the letters.
 function paintRing(ctx, edge, bearing) {
-  const ring = edge * 1.05 + 10
-  ctx.strokeStyle = 'rgba(205, 230, 232, .42)'
-  ctx.lineWidth = 1
-  ctx.setLineDash([3, 4])
-  ctx.beginPath()
-  ctx.arc(0, 0, ring, 0, 2 * Math.PI)
-  ctx.stroke()
-  ctx.setLineDash([])
+  const ring = edge * 1.05 + 8
+  ctx.fillStyle = 'rgba(205, 230, 232, .5)'
+  ctx.save()
+  ctx.rotate(-bearing * DEGREES)
+  for (let angle = 0; angle < 360; angle += 2) {
+    const length = angle % 90 === 0 ? 12 : angle % 10 === 0 ? 8 : 4
+    ctx.fillRect(-0.5, -ring - length, 1, length)
+    ctx.rotate(2 * DEGREES)
+  }
+  ctx.restore()
 
   ctx.fillStyle = 'rgba(205, 230, 232, .75)'
   ctx.font = '500 11px "Geist Mono", monospace'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.beginPath()
-  for (const [index, name] of ['N', '', 'E', '', 'S', '', 'W', ''].entries()) {
-    const angle = (index * 45 - bearing - 90) * DEGREES // canvas angles start at 3 o'clock
-    const [x, y] = [Math.cos(angle), Math.sin(angle)]
-    const half = name ? 7 : 4
-    ctx.moveTo(x * (ring - half), y * (ring - half))
-    ctx.lineTo(x * (ring + half), y * (ring + half))
-    if (name) ctx.fillText(name, x * (ring + 19), y * (ring + 19))
+  for (const [index, name] of ['N', 'E', 'S', 'W'].entries()) {
+    const angle = (index * 90 - bearing - 90) * DEGREES // canvas angles start at 3 o'clock
+    ctx.fillText(name, Math.cos(angle) * (ring + 23), Math.sin(angle) * (ring + 23))
   }
-  ctx.stroke()
 }
 
 /** Keeps `canvas`, which lies behind the map and is as big, in step with the camera. */
 export function drawSpace(canvas, map) {
   const ctx = canvas.getContext('2d')
   const stars = makeStars()
-  let isEmpty = true
+  let width, height, glow
 
   const draw = () => {
-    const { clientWidth: width, clientHeight: height } = canvas
     const center = map.getCenter()
     const middle = map.project(center) // not the middle of the screen: the side panel takes some of it
     const edge = edgeRadius({ zoom: map.getZoom(), lat: center.lat, height, fov: map.getVerticalFieldOfView() })
     const corner = Math.hypot(Math.max(middle.x, width - middle.x), Math.max(middle.y, height - middle.y))
 
-    // Zoomed in, the globe fills the screen and there is nothing to draw.
-    const isCovered = edge > corner
-    if (isCovered && isEmpty) return
-    isEmpty = isCovered
+    // Zoomed in, the globe fills the screen. There's nothing to draw then, and a hidden canvas is
+    // one less thing to put together for every frame. (Without a size, `edge` isn't a number.)
+    const isVisible = edge < corner
+    if (canvas.hidden === isVisible) canvas.hidden = !isVisible
+    if (!isVisible) return
 
     const scale = window.devicePixelRatio
     const [pixelsWide, pixelsHigh] = [Math.round(width * scale), Math.round(height * scale)]
     if (canvas.width !== pixelsWide) canvas.width = pixelsWide
     if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh
     ctx.reset()
-    if (isCovered) return
 
     ctx.setTransform(scale, 0, 0, scale, middle.x * scale, middle.y * scale)
     ctx.save()
@@ -135,11 +142,19 @@ export function drawSpace(canvas, map) {
     ctx.restore()
     // Tilted, the globe's outline is no longer a circle around the middle, so these fade out
     ctx.globalAlpha = Math.max(0, 1 - map.getPitch() / 20)
-    paintGlow(ctx, edge)
+    glow ??= makeGlow()
+    const reach = edge * GLOW_REACH
+    ctx.drawImage(glow, -reach, -reach, 2 * reach, 2 * reach)
     paintRing(ctx, edge, map.getBearing())
   }
 
-  draw()
+  // Not on every move: asking for the size makes the browser work out the layout again.
+  const measure = () => {
+    ({ clientWidth: width, clientHeight: height } = map.getContainer())
+    draw()
+  }
+
+  measure()
   map.on('move', draw)
-  map.on('resize', draw)
+  map.on('resize', measure)
 }
