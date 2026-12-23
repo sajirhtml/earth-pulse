@@ -128,7 +128,7 @@ src/
 
 - `/` is the map. A page opens over it at an address of its own, such as `/account`, so refresh, links and the back button work. The globe keeps running underneath, but can't be clicked or reached with Tab.
 - To add one: write a component that returns `<Page title="…">…</Page>` and add its path to `shared/nav/pages.js`. Open it with `<Link to="/…">` or `go('/…')`.
-- Opening a page lifts the camera to orbit, and closing it comes back to the same place (`orbit.js`, tested in `orbit.test.js`). It changes the zoom, tilt and padding but not the centre, so following goes on underneath. Meanwhile views aren't reported, so layers keep the area they had. Up to 900px wide, and with reduced motion, the globe stays where it is and the dark layer is darker.
+- Opening a page lifts the camera to orbit, and closing it comes back to the same place (`orbit.js`, tested in `orbit.test.js`). Both flights start slowly, because a page needs a moment to appear. They change the zoom, tilt and padding but not the centre, so following goes on underneath. Meanwhile views aren't reported, so layers keep the area they had. Up to 900px wide, and with reduced motion, the globe stays where it is and the dark layer is darker.
 - The camera's padding is the part of the globe under the side panel. A flight that is cut short can leave it halfway; `GlobeMap` puts it right once the map stands still. Use the shared `flyTo()`, which takes it along.
 - On a page, pressing Air, Water or Land returns to the map with that module on.
 
@@ -262,7 +262,7 @@ The look is modelled on the Dribbble shot "Geospatial Intelligence Dashboard / M
 
 Altitude band colours (in `ALTITUDE_BANDS`): low `#d9a35f`, mid `#6fc2c9`, high `#cfe3e4`.
 
-**Liquid glass.** Every card, button and floating pill shares one recipe in `App.css`: a thin tinted fill over `backdrop-filter: blur(22px) saturate(170%)`, a diagonal sheen, a light-catching rim drawn by `::before` (a gradient border cut out with a mask), and a soft drop shadow. `.card`, `.ghost-button`, `.layer-toggle`, `.feed-pill`, `.hud-chip` and `.globe-label` get it automatically; add the `.glass` class to anything new that floats over the globe. Don't put your own `::before` on those classes, and don't give `.globe-label` a position (MapLibre needs it absolute). Inside a card, `.chip`, `.dot-tag`, `.data-grid` tiles and `.alert-hint` use a lighter tint with a top highlight and no blur of their own. With `prefers-reduced-transparency` the glass falls back to solid `--panel-solid`.
+**Liquid glass.** Every card, button and floating pill shares one recipe in `App.css`: a thin tinted fill over `backdrop-filter: blur(22px) saturate(170%)`, a diagonal sheen, a light-catching rim drawn by `::before` (a gradient border cut out with a mask), and a soft drop shadow. `.card`, `.ghost-button`, `.layer-toggle`, `.feed-pill`, `.hud-chip` and `.globe-label` get it automatically; add the `.glass` class to anything new that floats over the globe. Don't put your own `::before` on those classes, and don't give `.globe-label` a position (MapLibre needs it absolute). Inside a card, `.chip`, `.dot-tag`, `.data-grid` tiles and `.alert-hint` use a lighter tint with a top highlight and no blur of their own. With `prefers-reduced-transparency` the glass falls back to solid `--panel-solid`; if you give a card a `background` of its own, repeat that rule for it.
 
 Spacing: cards use `--card-pad` (22px, 18px on phones) and `--radius-card` (20px), with 16px between cards. Inner tiles use `--radius-tile` (12px) and chips `--radius-chip` (8px). Buttons and toggles are capsules (999px radius) at least 36px tall.
 
@@ -270,7 +270,7 @@ Conventions: sentence-case labels (no ALL-CAPS eyebrows), cards use the `.card` 
 
 **Motion.** The interface behaves like flight instruments: something moves because live data moved it, or because someone pressed something. Nothing loops for decoration. No libraries: CSS, MapLibre's own camera and small hooks.
 
-- Tokens: `--spring` for things that arrive (a little past the end and back), `--ease-out` for fading and sliding, `--quick` (.2s) and `--settle` (.5s). Entrances: `rise-in`, `drop-in`, `settle-in` and `fade-in` in `App.css`.
+- Tokens: `--spring` for things that arrive (a little past the end and back), `--ease-out` for fading and sliding, `--quick` (.2s) and `--settle` (.5s). Entrances: `rise-in`, `drop-in` and `fade-in` in `App.css`.
 - All of it goes inside `@media (prefers-reduced-motion: no-preference)`. Without it everything still works, it just doesn't move.
 - `<Rolling text="2,949" />` is a number whose digits turn like an altimeter. `<TargetLock key={id} lngLat={…} />` snaps onto the selected thing, and `<MapLabel key={id} …>` opens again for each new one.
 - The edge of the glass lights up near the mouse (`useCursorLight.js` says where it is, the shared rim in `App.css` draws it). The chosen buttons in a row are droplets: Air, Water and Land each have one that joins its neighbour's, and `.segments` has one that slides.
@@ -279,6 +279,7 @@ Things to know before you animate something here:
 
 - **Fade the glass element itself, never what's around it.** Opacity on `.side-panel`, `.layer-section`, `.hud` or a dialog switches off the blur inside until the fade is over.
 - **Animate `translate` and `scale`, not `transform`.** Banners, pop-ups and the readout on phones are positioned with `transform`.
+- **Slide or fade large things, don't scale them.** A card that changes size is painted twice, and that shows while the camera is flying. For the same reason, don't ask for sizes such as `clientWidth` on every `move` of the map: the browser then works out the layout again each time.
 - **MapLibre sets `transform` and `opacity` on everything pinned to the globe.** Animate something inside it, or `clip-path`.
 - **Every redraw of the map blurs all the glass over it again.** So no endless animation in map layers. It's also why icons appear at once (`fadeDuration: 0`): to fade them in, the map would draw 18 more frames after every change of a source.
 - **`text-shadow` is cut off inside a digit drum.** Use `filter: drop-shadow()` on what's around it.
