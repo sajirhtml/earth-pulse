@@ -89,9 +89,10 @@
 }
 .gauge-unit { margin-top: 10px; font-size: 14px; }
 @media (prefers-reduced-motion: no-preference) {
-  .gauge-value { transition: stroke-dashoffset 1.1s var(--ease-out); }
-  .gauge-marker { transition: rotate 1.1s var(--ease-out); }
-  /* While the cards are hidden it goes back to zero, so it sweeps up as they come in */
+  .gauge-value { transition: stroke-dashoffset 1.1s ease-in-out .35s; }
+  .gauge-marker { transition: rotate 1.1s ease-in-out .35s; }
+  /* While the cards are hidden it goes back to zero, so it sweeps up when they come in. It waits
+     .35s, because before that its own card is still fading in. */
   .is-stowed .gauge-value { stroke-dashoffset: 100px; }
   .is-stowed .gauge-marker { rotate: 0deg; }
 }
