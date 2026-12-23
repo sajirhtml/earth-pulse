@@ -18,6 +18,7 @@ import NotificationPopup from './shared/notifications/NotificationPopup'
 import { useNotifications } from './shared/notifications/notificationsContext'
 import { PAGES } from './shared/nav/pages'
 import { go, usePath } from './shared/nav/path'
+import useCursorLight from './shared/ui/useCursorLight'
 import './App.css'
 
 // The app always opens on the default layers; the choice isn't remembered between visits.
@@ -36,12 +37,14 @@ function App() {
   const OpenPage = PAGES[usePath()] // undefined on the map itself
   const [map, setMap] = useState(null)
   const [viewport, setViewport] = useState(null)
+  const [hasArrived, setHasArrived] = useState(false) // the opening has brought us close to Earth
   const [activeIds, setActiveIds] = useState(defaultLayers)
   const [selection, setSelection] = useState(null)
   const [openRequest, setOpenRequest] = useState(null) // { layer, target }: see useOpenRequest()
   const [statuses, setStatuses] = useState({})
   const [hudSlot, setHudSlot] = useState(null)
   const { markRead } = useNotifications()
+  useCursorLight()
 
   const setStatus = useCallback((layerId, status) => {
     setStatuses((previous) => {
@@ -99,6 +102,8 @@ function App() {
             <circle cx="16" cy="16" r="13" />
             <ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" />
             <circle cx="16" cy="16" r="2.5" className="brand-core" />
+            {/* One pulse for every update: a new key makes it a new circle, which starts over */}
+            <circle key={lastUpdated} cx="16" cy="16" r="13" className="brand-pulse" />
           </svg>
           <h1>Earth Pulse</h1>
         </div>
@@ -122,9 +127,15 @@ function App() {
         </div>
       </header>
 
-      {/* The map keeps running under an open page, but can't be clicked or reached with Tab */}
-      <div className="map-view" inert={Boolean(OpenPage)}>
-        <GlobeMap onReady={setMap} onViewportChange={setViewport} />
+      {/* The map keeps running under an open page, but can't be clicked or reached with Tab.
+          "Stowed" hides everything on it except the globe. */}
+      <div className={OpenPage || !hasArrived ? 'map-view is-stowed' : 'map-view'} inert={Boolean(OpenPage)}>
+        <GlobeMap
+          inOrbit={Boolean(OpenPage)}
+          onReady={setMap}
+          onArrive={() => setHasArrived(true)}
+          onViewportChange={setViewport}
+        />
         <NotificationPopup onOpen={openNotification} />
 
         <div className="hud" ref={setHudSlot} aria-live="polite" />
@@ -162,6 +173,7 @@ function App() {
         </aside>
       </div>
 
+      <div className={OpenPage ? 'scrim is-shown' : 'scrim'} />
       {/* Only the home page uses these */}
       {OpenPage && (
         <OpenPage activeIds={activeIds} statuses={statuses} onShow={showOnMap} onOpenNotification={openNotification} />

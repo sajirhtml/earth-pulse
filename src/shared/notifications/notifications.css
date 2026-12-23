@@ -64,6 +64,9 @@
   font-size: 13px;
   line-height: 1.4;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .notify-popup.glass { animation: drop-in var(--settle) var(--spring); }
+}
 .notify-popup > span { min-width: 0; padding: 3px 0; }
 .notify-popup strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
 /* Long messages are cut off here; the bell shows all of it */

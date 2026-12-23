@@ -1,6 +1,7 @@
 // Helpers for drawing on the shared globe from inside a layer component.
 // Everything added with these hooks is removed again when the layer is turned off.
 import { useEffect, useRef } from 'react'
+import { outlineDistances } from './distances'
 import { useMap } from './mapContext'
 
 export const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] }
@@ -17,12 +18,15 @@ function quietly(fn) {
 /**
  * Add a GeoJSON source and keep its data in sync.
  * Prefix ids with your module name ('ships', 'land-traffic') so they never clash.
+ * `options` is for anything else MapLibre lets you set on the source, such as { lineMetrics: true }.
+ * It's read once.
  */
-export function useGeoJsonSource(id, data) {
+export function useGeoJsonSource(id, data, options) {
   const map = useMap()
+  const optionsRef = useRef(options)
 
   useEffect(() => {
-    map.addSource(id, { type: 'geojson', data: EMPTY_COLLECTION })
+    map.addSource(id, { ...optionsRef.current, type: 'geojson', data: EMPTY_COLLECTION })
     return () =>
       quietly(() => {
         for (const layer of map.getStyle().layers) {
@@ -99,7 +103,9 @@ export function useMapImage(id, createImage, options = { sdf: true, pixelRatio: 
 }
 
 /**
- * Draw an SVG path (in a 24×24 viewBox, pointing north) into a tintable SDF bitmap.
+ * Turn an SVG path (in a 24×24 viewBox, pointing north) into an icon that can be tinted, with
+ * smooth edges at any size and angle. For that MapLibre wants a "signed distance field": not a
+ * picture of the shape, but how far every pixel is from its outline.
  * Use with useMapImage, then set 'icon-color' and 'icon-rotate' in the layer.
  */
 export function sdfIcon(path, size = 64) {
@@ -110,5 +116,14 @@ export function sdfIcon(path, size = 64) {
   ctx.scale(size / 24, size / 24)
   ctx.fillStyle = '#fff'
   ctx.fill(new Path2D(path), 'evenodd')
-  return ctx.getImageData(0, 0, size, size)
+
+  const image = ctx.getImageData(0, 0, size, size)
+  const alpha = (index) => index * 4 + 3 // the numbers are red, green, blue, alpha, red, green...
+  const cover = Array.from({ length: size * size }, (_, index) => image.data[alpha(index)] / 255)
+  outlineDistances(cover, size, 12).forEach((distance, index) => {
+    // MapLibre looks for the outline where alpha is 3/4, and expects alpha to change by 1/8 per
+    // pixel on the map, which is two pixels here (pixelRatio, above).
+    image.data[alpha(index)] = 255 * (3 / 4 + distance / 16)
+  })
+  return image
 }

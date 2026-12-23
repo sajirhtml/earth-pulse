@@ -34,12 +34,29 @@
     inset 0 1px 0 rgba(255, 255, 255, .16),
     inset 0 -1px 0 rgba(0, 0, 0, .16),
     0 8px 18px -8px rgba(0, 0, 0, .55);
+  /* The chosen button in a row: a raised droplet of brighter glass */
+  --droplet-fill: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 55%, rgba(111, 194, 201, .1)), rgba(111, 194, 201, .1);
+  --droplet-line: 1px solid rgba(220, 245, 247, .16);
+
+  /* Motion: something moves because live data moved it, or because someone pressed something.
+     Nothing loops for decoration. --spring runs a little past the end and settles back; the
+     browser joins its points with straight lines. --ease-out is for fading and sliding. */
+  --spring: linear(0, .062, .206, .383, .56, .717, .844, .938, 1.002, 1.04, 1.059, 1.063, 1.059, 1.049, 1.038, 1.027, 1.017, 1.009, 1.003, 1);
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --quick: .2s;
+  --settle: .5s;
 
   --radius-card: 20px;
   --radius-tile: 12px;
   --radius-chip: 8px;
   --card-pad: 22px;
 }
+
+/* Where the mouse is, measured from the corner of each piece of glass (useCursorLight.js). They
+   don't inherit, so a button doesn't light up at the place that was meant for its card. Browsers
+   that don't know @property need the same start value again where these are used. */
+@property --light-x { syntax: '<length>'; inherits: false; initial-value: -999px; }
+@property --light-y { syntax: '<length>'; inherits: false; initial-value: -999px; }
 
 * { box-sizing: border-box; }
 
@@ -57,7 +74,8 @@ ul { padding: 0; list-style: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* Liquid glass recipe, shared by every card, button and pill below.
-   ::before draws the light-catching rim (a gradient border cut out with a mask). */
+   ::before draws the light-catching rim (a gradient border cut out with a mask), and on top of
+   it the light of the mouse. */
 .glass,
 .card,
 .layer-toggle,
@@ -92,12 +110,23 @@ ul { padding: 0; list-style: none; }
   inset: -1px;
   padding: 1px;
   border-radius: inherit;
-  background: var(--glass-rim);
+  --light-x: inherit;
+  --light-y: inherit;
+  background:
+    radial-gradient(circle 260px at var(--light-x, -999px) var(--light-y, -999px), rgba(236, 252, 253, .95), rgba(111, 194, 201, .5) 45%, transparent),
+    var(--glass-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
 }
+
+/* How things arrive. There is only a "from", so each one ends in its own normal look. They use
+   translate and scale, because some of these are already positioned with transform. Put them on the
+   glass itself: fading something around it switches the blur off until the fade is done. */
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; translate: 0 16px; } }
+@keyframes drop-in { from { opacity: 0; translate: 0 -16px; } }
 
 /* Shell: the globe fills the screen, everything else floats over it */
 .app-shell {
@@ -115,6 +144,9 @@ ul { padding: 0; list-style: none; }
   position: absolute;
   inset: 0;
 }
+/* The stars, the light on the globe's edge and the ring (space.js). It comes before the globe on
+   the page, so it lies behind it, and always has the same size. */
+.space { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 
 /* Top bar: brand on the left, Home and the layer toggle in the centre, feed status on the right.
    The two outer columns share the leftover width equally, so the middle stays centred. */
@@ -136,6 +168,7 @@ ul { padding: 0; list-style: none; }
 .brand { display: flex; align-items: center; gap: 10px; justify-self: start; }
 .brand-mark { width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 1.3; }
 .brand-mark .brand-core { fill: var(--accent); stroke: none; }
+.brand-pulse { opacity: 0; }
 .brand h1 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .brand h1 { white-space: nowrap; }
 .topbar-middle { display: flex; align-items: center; gap: 8px; }
@@ -143,13 +176,17 @@ ul { padding: 0; list-style: none; }
 /* A module's "Following ..." banner over the globe always starts right under the top bar,
    whatever its own CSS says, because the bar is taller on narrow screens. */
 .app-shell [class*='follow-banner'].glass { top: var(--topbar-height); }
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell [class*='follow-banner'].glass { animation: drop-in var(--settle) var(--spring); }
+}
 
 /* Layer toggle: one button per module in src/shared/layers/registry.js.
    .segments and .segment give any other row of choices the same look: buttons with
    aria-pressed, or links with aria-current. */
 .layer-toggle, .segments {
+  --gap: 4px;
   display: flex;
-  gap: 4px;
+  gap: var(--gap);
   padding: 5px;
   border-radius: 999px;
 }
@@ -157,6 +194,7 @@ ul { padding: 0; list-style: none; }
 /* Inside a card: lighter, with no blur of its own */
 .card .segments { padding: 4px; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 .layer-button, .segment {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -173,16 +211,90 @@ ul { padding: 0; list-style: none; }
 .segment { padding-inline: 16px; text-decoration: none; }
 .layer-button svg, .segment svg { width: 15px; height: 15px; fill: currentColor; }
 .layer-button:hover, .segment:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
-/* The pressed button is a raised droplet of brighter glass inside the toggle */
+.layer-button[aria-pressed='true']:hover { background: none; } /* its droplet lights up instead */
 .layer-button[aria-pressed='true'],
 .segment[aria-pressed='true'],
-.segment[aria-current='page'] {
-  color: var(--ink);
-  border-color: rgba(220, 245, 247, .16);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 55%, rgba(111, 194, 201, .1)),
-    rgba(111, 194, 201, .1);
+.segment[aria-current='page'] { color: var(--ink); }
+
+/* Air, Water and Land: any of them can be on, so each has a droplet of its own. Where two
+   neighbours are both on, the droplets reach over the gap and run into each other. */
+.layer-button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  border: var(--droplet-line);
+  border-radius: 19px;
+  background: var(--droplet-fill);
   box-shadow: var(--glass-shadow-small);
+  opacity: 0;
+  scale: .5 .7;
+}
+.layer-button[aria-pressed='true']::before { opacity: 1; scale: 1; }
+.layer-button[aria-pressed='true']:hover::before { background-color: rgba(111, 194, 201, .2); }
+.layer-button[aria-pressed='true']:has(+ [aria-pressed='true'])::before {
+  right: calc(-1px - var(--gap) / 2);
+  border-right-color: transparent;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+.layer-button[aria-pressed='true'] + [aria-pressed='true']::before {
+  left: calc(-1px - var(--gap) / 2);
+  border-left-color: transparent;
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+/* Segments: only one is chosen, so there is one droplet and it slides to the chosen one.
+   anchor-name marks that one, and anchor() reads its edges. anchor-scope keeps two rows on the
+   same page apart. Browsers without this put the droplet on the segment itself. */
+.segment[aria-pressed='true'],
+.segment[aria-current='page'] {
+  border: var(--droplet-line);
+  background: var(--droplet-fill);
+  box-shadow: var(--glass-shadow-small);
+}
+@supports (anchor-scope: --chosen) {
+  .segments { anchor-scope: --chosen; }
+  .segment[aria-pressed='true'],
+  .segment[aria-current='page'] {
+    anchor-name: --chosen;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+  }
+  .segment:only-child { anchor-name: --chosen; } /* Home on its own: the droplet stays there to fade out */
+  .segments::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    position-anchor: --chosen;
+    top: anchor(top);
+    right: anchor(right);
+    bottom: anchor(bottom);
+    left: anchor(left);
+    border: var(--droplet-line);
+    border-radius: 999px;
+    background: var(--droplet-fill);
+    box-shadow: var(--glass-shadow-small);
+  }
+  .segments:not(:has(> [aria-pressed='true'], > [aria-current='page']))::after { opacity: 0; scale: .5 .7; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .layer-button::before {
+    transition:
+      opacity var(--quick) var(--ease-out),
+      scale var(--settle) var(--spring),
+      inset var(--settle) var(--spring),
+      border-color var(--quick),
+      border-radius var(--settle) var(--ease-out);
+  }
+  .segments::after {
+    transition:
+      opacity var(--quick) var(--ease-out),
+      scale var(--settle) var(--spring),
+      inset var(--settle) var(--spring);
+  }
 }
 .layer-button[aria-pressed='true'] svg, .segment[aria-current='page'] svg { color: var(--accent); }
 .layer-button:active, .segment:active { transform: scale(.97); }
@@ -192,6 +304,12 @@ ul { padding: 0; list-style: none; }
 .layer-dot.is-error { background: var(--critical); }
 .layer-dot.is-loading { background: var(--accent); animation: layer-pulse 1s ease-in-out infinite alternate; }
 @keyframes layer-pulse { to { opacity: .25; } }
+@keyframes pulse-out { from { opacity: 1; scale: .2; } to { opacity: 0; scale: 1; } }
+@keyframes dot-beat { from { scale: 1.9; } }
+@media (prefers-reduced-motion: no-preference) {
+  .brand-pulse { transform-origin: 16px 16px; animation: pulse-out 1.1s var(--ease-out); }
+  .layer-dot:not(.is-loading) { animation: dot-beat var(--settle) var(--spring); }
+}
 
 /* Right column: feed notices or the time of the last update, then the bell and your account */
 .topbar-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; justify-self: end; min-width: 0; }
@@ -234,6 +352,34 @@ ul { padding: 0; list-style: none; }
 .globe-label-key { padding-left: 8px; border-left: 2px solid var(--accent); color: var(--muted); }
 .globe-label-value { color: var(--ink); }
 
+/* TargetLock: brackets around the selected thing. The mask leaves only the corners of a rounded box. */
+.target-lock {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 40%, rgba(111, 194, 201, .2));
+  pointer-events: none;
+}
+.target-lock i { position: absolute; inset: 0; }
+.lock-brackets {
+  border: 1.5px solid var(--accent);
+  border-radius: 8px;
+  --corner: linear-gradient(#000 0 0) no-repeat;
+  mask: var(--corner) 0 0 / 12px 12px, var(--corner) 100% 0 / 12px 12px, var(--corner) 0 100% / 12px 12px, var(--corner) 100% 100% / 12px 12px;
+}
+.lock-ping { border: 1.5px solid var(--accent); border-radius: 50%; opacity: 0; }
+
+/* MapLibre itself sets transform and opacity on anything pinned to the globe, so these animate
+   something else, or something inside it. */
+@keyframes label-open { from { clip-path: inset(-24px 100% -24px -24px); } to { clip-path: inset(-24px); } }
+@keyframes lock-on { from { opacity: 0; scale: 2.4; rotate: 45deg; } }
+@keyframes lock-ping { from { opacity: .9; scale: .5; } to { opacity: 0; scale: 2.3; } }
+@media (prefers-reduced-motion: no-preference) {
+  .globe-label { animation: label-open var(--settle) var(--ease-out) .1s backwards; }
+  .lock-brackets { animation: lock-on var(--settle) var(--spring); }
+  .lock-ping { animation: lock-ping .9s var(--ease-out) .15s; }
+}
+
 /* HUD slot: bottom-left readout for the selected item (filled by a layer via <Hud>) */
 .hud {
   position: absolute;
@@ -242,9 +388,15 @@ ul { padding: 0; list-style: none; }
   bottom: 52px;
   padding: 28px 36px 8px 28px;
   margin: 0 0 0 -28px;
-  border-radius: 40px;
-  background: radial-gradient(ellipse at 35% 55%, rgba(11, 17, 18, .78) 0, rgba(11, 17, 18, .5) 45%, transparent 72%);
   pointer-events: none;
+}
+/* The shade under the numbers. It reaches past them, so it has faded out before its own edge. */
+.hud::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -10px 0 -40px -110px;
+  background: radial-gradient(closest-side, rgba(11, 17, 18, .78) 0, rgba(11, 17, 18, .5) 60%, transparent);
 }
 .hud-coord { display: grid; grid-template-columns: 34px auto; align-items: baseline; }
 .hud-coord-label { color: var(--muted); font-size: 12px; }
@@ -252,7 +404,7 @@ ul { padding: 0; list-style: none; }
   font: 400 clamp(28px, 3.4vw, 42px)/1.12 var(--mono);
   letter-spacing: -.02em;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, .8);
+  filter: drop-shadow(0 2px 9px rgba(0, 0, 0, .8)); /* the drums of Rolling.jsx would cut off a text-shadow */
 }
 .hud-coord-hemi { color: var(--ink); margin-left: .15em; }
 .hud-chips { display: flex; gap: 10px; margin-top: 20px; }
@@ -264,7 +416,7 @@ ul { padding: 0; list-style: none; }
   text-align: center;
 }
 .hud-chip strong { display: block; font: 500 20px var(--mono); font-variant-numeric: tabular-nums; }
-.hud-chip span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.hud-chip > span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 .hud-legend { display: flex; gap: 16px; margin-top: 16px; color: var(--muted); font-size: 11px; }
 .hud-legend li { display: flex; align-items: center; gap: 6px; }
 .hud-legend i { width: 7px; height: 7px; border-radius: 50%; }
@@ -384,6 +536,29 @@ ul { padding: 0; list-style: none; }
 .card-note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .layer-error { background: linear-gradient(160deg, rgba(226, 104, 92, .16), rgba(226, 104, 92, .03) 60%), var(--glass-fill); }
 
+/* Stowed: while a page is open, and until the opening has come close to Earth, only the globe shows.
+   What floats over it sinks a little and fades, and comes back one piece after the other. The
+   pieces themselves fade, not what's around them (see "How things arrive"). */
+.is-stowed > :is(.side-panel, .hud) { visibility: hidden; }
+/* These are taken away at once. Without an animation now, theirs starts over when they come back. */
+.map-view.is-stowed :is(.globe > .glass, .notify-popup, .maplibregl-marker, .maplibregl-marker *) { visibility: hidden; animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .side-panel, .hud { transition: visibility .3s; }
+  .layer-section > *, .side-panel > .card, .hud::before, .hud-coord, .hud-chip, .hud-legend {
+    transition: opacity var(--settle) var(--ease-out), translate var(--settle) var(--spring);
+    transition-delay: calc(sibling-index() * 50ms);
+  }
+  .hud-chip, .hud-legend { transition-delay: calc((sibling-index() + 2) * 50ms); } /* after the position */
+  .is-stowed .hud::before,
+  .is-stowed :is(.layer-section > *, .side-panel > .card, .hud-coord, .hud-chip, .hud-legend) {
+    opacity: 0;
+    translate: 0 24px;
+    transition-duration: .3s;
+    transition-timing-function: var(--ease-out);
+    transition-delay: 0s;
+  }
+}
+
 /* MapLibre chrome */
 .maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(11, 17, 18, .7) !important; color: var(--muted); }
 .maplibregl-ctrl-attrib a { color: var(--muted); }
@@ -423,6 +598,7 @@ ul { padding: 0; list-style: none; }
 @media (max-width: 900px) {
   .app-shell { height: auto; min-height: 100vh; overflow: visible; display: flex; flex-direction: column; }
   .globe { position: relative; inset: auto; height: 62vh; min-height: 380px; flex: none; }
+  .space { height: 62vh; min-height: 380px; }
   .hud { top: max(62vh, 380px); bottom: auto; transform: translateY(calc(-100% - 48px)); left: 16px; padding: 16px 20px 6px 16px; }
   .hud-coord-value { font-size: 24px; }
   .hud-chip { min-width: 0; padding: 10px 12px 8px; border-radius: 12px; }
@@ -436,7 +612,7 @@ ul { padding: 0; list-style: none; }
 @media (max-width: 520px) {
   :root { --card-pad: 18px; --radius-card: 18px; }
   .topbar { padding-inline: 12px; }
-  .layer-toggle { padding: 4px; gap: 2px; }
+  .layer-toggle { --gap: 2px; padding: 4px; }
   .layer-button { min-height: 34px; padding: 7px 12px 7px 10px; }
   .home-button { padding: 4px; }
   .home-button .segment { min-height: 34px; padding: 7px 10px; }
@@ -444,6 +620,7 @@ ul { padding: 0; list-style: none; }
   .side-panel { padding: 16px 12px 28px; }
   .hud-coord { grid-template-columns: 28px auto; }
   .hud-chips { gap: 6px; }
+  .globe-label { gap: 8px; padding: 7px 12px 7px 8px; } /* so it fits next to a plane in the middle */
 }
 
 /* The narrowest phones, and pages zoomed in to 400%: the names are enough */
