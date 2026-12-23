@@ -35,23 +35,24 @@
 
 /* Numbers that turn like an altimeter (Rolling.jsx). A drum is a window of one line with all the
    digits in a column behind it. The column moves up by --turn lines. mod() starts over after 9,
-   where the column has a second 0, so it can turn on without end. */
+   where the column has a second 0, so it can turn on without end. Browsers that don't know the
+   line height (lh) or mod() show the plain digit. */
 @property --turn { syntax: '<number>'; inherits: true; initial-value: 0; }
 .rolling { position: relative; white-space: nowrap; }
-.drum {
-  display: inline-flex; /* not inline-block, whose baseline would be that of the last digit */
-  height: 1lh;
-  overflow: clip;
-  mask: linear-gradient(transparent, #000 14% 86%, transparent);
-}
-.drum::before {
-  content: '0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9\a 0';
-  height: max-content;
-  white-space: pre;
-  translate: 0 calc(var(--digit) * -1lh);
-}
-@supports (scale: mod(3, 2)) {
-  .drum::before { translate: 0 calc(mod(var(--turn), 10) * -1lh); }
+.drum::before { content: attr(data-digit); }
+@supports (height: 1lh) and (scale: mod(3, 2)) {
+  .drum {
+    display: inline-flex; /* not inline-block, whose baseline would be that of the last digit */
+    height: 1lh;
+    overflow: clip;
+    mask: linear-gradient(transparent, #000 14% 86%, transparent);
+  }
+  .drum::before {
+    content: '0\a 1\a 2\a 3\a 4\a 5\a 6\a 7\a 8\a 9\a 0';
+    height: max-content;
+    white-space: pre;
+    translate: 0 calc(mod(var(--turn), 10) * -1lh);
+  }
 }
 
 /* Pop-up (Dialog.jsx) */

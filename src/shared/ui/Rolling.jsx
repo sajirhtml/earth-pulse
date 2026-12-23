@@ -18,7 +18,7 @@ export default function Rolling({ text, spoken = text }) {
         {drums.cells.map(({ place, char, digit, turn }) =>
           turn == null
             ? <span key={place}>{char}</span>
-            : <span key={place} className="drum" style={{ '--digit': digit, '--turn': turn }} />,
+            : <span key={place} className="drum" data-digit={digit} style={{ '--turn': turn }} />,
         )}
       </span>
     </span>
