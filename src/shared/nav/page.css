@@ -26,6 +26,9 @@
   .page { --muted: #98a8aa; }
   .page-content > .data-grid div { background-color: rgba(9, 14, 15, .4); }
 }
+@media (prefers-reduced-transparency: reduce) {
+  .scrim { background: rgba(9, 14, 15, .84); }
+}
 
 /* On phones the map view is longer than the screen and scrolls away with its top bar */
 .app-shell:has(> .page) > .topbar { position: fixed; }
