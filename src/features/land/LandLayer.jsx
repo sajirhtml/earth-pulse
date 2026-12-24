@@ -1,23 +1,90 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { flyTo, useMap } from '../../shared/map/mapContext'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
 import { useGeoJsonSource, useMapClick, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
 import Hud from '../../shared/layers/Hud'
 import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
 import {
   buildLocationGeoJson,
+  distanceMetres,
   formatAccuracy,
   formatCoord,
   formatSpeed,
 } from './location'
+import {
+  buildIncidentGeoJson,
+  buildTrafficGeoJson,
+  countIncidentsByType,
+  defaultIncidentFilter,
+  filterIncidents,
+  incidentMeta,
+  roadCenter,
+  statusLabel,
+} from './traffic'
 import useAddress from './useAddress'
 import useFollowLocation from './useFollowLocation'
 import useLocation from './useLocation'
+import useTraffic from './useTraffic'
 import LocationHud from './components/LocationHud'
 import FollowBanner from './components/FollowBanner'
+import TrafficCard from './components/TrafficCard'
 import './land.css'
 
+const DHAKA_CENTER = [90.408, 23.782]
+const TRAFFIC_RADIUS_M = 5000
+
+function segmentNearMe(position, feature) {
+  if (!position?.lngLat) return false
+  const coords = feature?.geometry?.coordinates
+  if (!Array.isArray(coords)) return false
+  return coords.some(
+    (point) =>
+      Array.isArray(point) &&
+      point.length >= 2 &&
+      distanceMetres(position.lngLat, [point[0], point[1]]) <= TRAFFIC_RADIUS_M,
+  )
+}
+
+function incidentNearMe(position, incident) {
+  if (!position?.lngLat) return false
+  return (
+    distanceMetres(position.lngLat, [incident.longitude, incident.latitude]) <= TRAFFIC_RADIUS_M
+  )
+}
+
 // Layer specs live outside the component because useMapLayer reads them once.
+// Traffic lines sit underneath the user's location marker and incident pins.
+const TRAFFIC_CASING_LAYER = {
+  id: 'land-traffic-casing',
+  type: 'line',
+  source: 'land-traffic',
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
+  paint: {
+    'line-color': '#0b1112',
+    'line-width': ['interpolate', ['linear'], ['zoom'], 8, 5, 13, 9],
+    'line-opacity': 0.7,
+  },
+}
+
+const TRAFFIC_FLOW_LAYER = {
+  id: 'land-traffic-flow',
+  type: 'line',
+  source: 'land-traffic',
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
+  paint: {
+    'line-color': [
+      'case',
+      ['get', 'selected'],
+      '#ffffff',
+      ['get', 'showFlow'],
+      ['get', 'color'],
+      '#8a9a9d',
+    ],
+    'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2.5, 13, 5],
+    'line-opacity': 0.92,
+  },
+}
+
 const ACCURACY_FILL_LAYER = {
   id: 'land-accuracy-fill',
   type: 'fill',
@@ -66,6 +133,31 @@ const ME_MARKER_LAYER = {
   },
 }
 
+const INCIDENT_SELECTED_LAYER = {
+  id: 'land-incidents-selected',
+  type: 'circle',
+  source: 'land-incidents',
+  filter: ['==', ['get', 'selected'], true],
+  paint: {
+    'circle-radius': 16,
+    'circle-color': 'rgba(255, 255, 255, 0.14)',
+    'circle-stroke-color': '#ffffff',
+    'circle-stroke-width': 1.5,
+  },
+}
+
+const INCIDENT_POINT_LAYER = {
+  id: 'land-incidents-points',
+  type: 'circle',
+  source: 'land-incidents',
+  paint: {
+    'circle-radius': ['case', ['get', 'selected'], 9, 7],
+    'circle-color': ['get', 'color'],
+    'circle-stroke-color': '#0b1112',
+    'circle-stroke-width': 2,
+  },
+}
+
 function formatTime(date) {
   return date ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'
 }
@@ -78,10 +170,15 @@ function formatPair([lng, lat]) {
 
 export default function LandLayer() {
   const map = useMap()
+  const viewport = useViewport()
   const { selectedId, select, isFree } = useSelection()
   const { position, status, error, retry } = useLocation()
   const { following, stopFollowing, toggleFollow } = useFollowLocation(map, position?.lngLat)
   const addressInfo = useAddress(position?.lngLat)
+  const traffic = useTraffic()
+  const [enabledTypes, setEnabledTypes] = useState(defaultIncidentFilter)
+
+  const [showFlow, setShowFlow] = useState(true)
 
   // Auto-select our marker once when a fix arrives and no other layer owns the selection.
   const isFreeRef = useRef(isFree)
@@ -96,21 +193,94 @@ export default function LandLayer() {
     }
   }, [position, select])
 
+  const selectedIncidentId =
+    typeof selectedId === 'string' && selectedId.startsWith('incident:')
+      ? selectedId.slice('incident:'.length)
+      : null
+  const selectedRoadId =
+    typeof selectedId === 'string' && selectedId.startsWith('road:')
+      ? selectedId.slice('road:'.length)
+      : null
+
+  const localSegments = useMemo(
+    () => (position ? traffic.segments.filter((seg) => segmentNearMe(position, seg)) : []),
+    [traffic.segments, position],
+  )
+  const localIncidents = useMemo(
+    () => (position ? traffic.incidents.filter((item) => incidentNearMe(position, item)) : []),
+    [traffic.incidents, position],
+  )
+  const filteredIncidents = useMemo(
+    () => filterIncidents(localIncidents, enabledTypes),
+    [localIncidents, enabledTypes],
+  )
+  const incidentCounts = useMemo(
+    () => countIncidentsByType(localIncidents),
+    [localIncidents],
+  )
+  const selectedIncident = useMemo(
+    () =>
+      selectedIncidentId
+        ? filteredIncidents.find((item) => String(item.id) === selectedIncidentId) ?? null
+        : null,
+    [filteredIncidents, selectedIncidentId],
+  )
+  const selectedRoad = useMemo(
+    () =>
+      selectedRoadId
+        ? localSegments.find((item) => String(item.properties?.id) === selectedRoadId) ?? null
+        : null,
+    [localSegments, selectedRoadId],
+  )
+  const selectedRoadCoord = selectedRoad ? roadCenter(selectedRoad) : null
+
+  const feedState =
+    traffic.error && status === 'error'
+      ? 'error'
+      : status === 'live' || localSegments.length > 0 || !!position
+        ? 'live'
+        : status
+
   useReportStatus({
-    state: status,
-    updatedAt: position?.updatedAt ?? null,
-    message: error,
+    state: feedState,
+    updatedAt: traffic.updatedAt ?? position?.updatedAt ?? null,
+    message: traffic.error || error,
+    summary: position
+      ? `${localSegments.length} roads · ${filteredIncidents.length} incidents within 5 km`
+      : 'Waiting for your location to show nearby traffic',
   })
 
+  const trafficGeoJson = useMemo(
+    () => buildTrafficGeoJson(localSegments, selectedRoadId, showFlow),
+    [localSegments, selectedRoadId, showFlow],
+  )
   const geoJson = useMemo(() => buildLocationGeoJson(position), [position])
+  const incidentGeoJson = useMemo(
+    () => buildIncidentGeoJson(localIncidents, enabledTypes, selectedIncidentId),
+    [localIncidents, enabledTypes, selectedIncidentId],
+  )
 
   // Always in order: source -> layers (bottom to top) -> click handler.
+  useGeoJsonSource('land-traffic', trafficGeoJson)
+  useMapLayer(TRAFFIC_CASING_LAYER)
+  useMapLayer(TRAFFIC_FLOW_LAYER)
+  useMapClick('land-traffic-flow', (feature) => {
+    if (feature.properties?.id != null) select(`road:${feature.properties.id}`)
+  })
+
   useGeoJsonSource('land-me', geoJson)
   useMapLayer(ACCURACY_FILL_LAYER)
   useMapLayer(ACCURACY_RING_LAYER)
   useMapLayer(ME_HALO_LAYER)
   useMapLayer(ME_MARKER_LAYER)
   useMapClick('land-me-marker', () => select('me'))
+
+  useGeoJsonSource('land-incidents', incidentGeoJson)
+  useMapLayer(INCIDENT_SELECTED_LAYER)
+  useMapLayer(INCIDENT_POINT_LAYER)
+  useMapClick('land-incidents-points', (feature) => {
+    if (feature.properties?.id != null) select(`incident:${feature.properties.id}`)
+  })
 
   const handleFollowToggle = () => {
     if (!following) select('me')
@@ -121,6 +291,39 @@ export default function LandLayer() {
     if (!position) return
     select('me')
     flyTo(map, position.lngLat, 13)
+  }
+
+  const handleFocusTraffic = () => {
+    const first = traffic.segments[0]
+    const target = roadCenter(first) ?? position?.lngLat ?? DHAKA_CENTER
+    flyTo(map, target, 12)
+  }
+
+  const handleToggleType = (typeId) => {
+    setEnabledTypes((current) => {
+      const next = new Set(current)
+      if (next.has(typeId)) next.delete(typeId)
+      else next.add(typeId)
+      return next
+    })
+  }
+
+  const handleSelectIncident = (item) => {
+    if (!item) {
+      select(position ? 'me' : null)
+      return
+    }
+    select(`incident:${item.id}`)
+    flyTo(map, [item.longitude, item.latitude], 14)
+  }
+
+  const handleSelectRoad = (seg, center) => {
+    if (!seg) {
+      select(position ? 'me' : null)
+      return
+    }
+    select(`road:${seg.properties.id}`)
+    if (center) flyTo(map, center, 13)
   }
 
   const tagLabel = following ? 'Following' : status === 'live' ? 'Live' : status === 'error' ? 'Unavailable' : 'Locating'
@@ -135,6 +338,8 @@ export default function LandLayer() {
     || addressInfo.error
     || (position ? 'Looking up address…' : 'Address appears once your location is found.')
 
+  const defaultReportCoords = position?.lngLat ?? (viewport?.center ? [viewport.center.lng, viewport.center.lat] : DHAKA_CENTER)
+
   return (
     <>
       {position && selectedId === 'me' && (
@@ -147,6 +352,25 @@ export default function LandLayer() {
             <LocationHud position={position} />
           </Hud>
         </>
+      )}
+
+      {selectedIncident && (
+        <MapLabel
+          key={`inc-${selectedIncident.id}`}
+          lngLat={[selectedIncident.longitude, selectedIncident.latitude]}
+        >
+          <span className="globe-label-key">{incidentMeta(selectedIncident.type).label}</span>
+          <span className="globe-label-value">{selectedIncident.title}</span>
+        </MapLabel>
+      )}
+
+      {selectedRoad && selectedRoadCoord && (
+        <MapLabel key={`road-${selectedRoad.properties.id}`} lngLat={selectedRoadCoord}>
+          <span className="globe-label-key">{statusLabel(selectedRoad.properties.status)}</span>
+          <span className="globe-label-value">
+            {selectedRoad.properties.name} · {Math.round(selectedRoad.properties.speedKmh)} km/h
+          </span>
+        </MapLabel>
       )}
 
       {following && position && (
@@ -224,6 +448,30 @@ export default function LandLayer() {
           <p className="card-note">Finding your location…</p>
         )}
       </article>
+
+      <TrafficCard
+        loading={traffic.loading}
+        error={traffic.error}
+        segments={localSegments}
+        incidents={localIncidents}
+        history={traffic.history}
+        onLocateHistory={(item) => flyTo(map, [item.longitude, item.latitude], 14)}
+        filteredIncidents={filteredIncidents}
+        counts={incidentCounts}
+        enabledTypes={enabledTypes}
+        onToggleType={handleToggleType}
+        selectedIncident={selectedIncident}
+        selectedRoad={selectedRoad}
+        onSelectIncident={handleSelectIncident}
+        onSelectRoad={handleSelectRoad}
+        onFocusTraffic={handleFocusTraffic}
+        onReportIncident={traffic.reportIncident}
+        onRemoveIncident={traffic.removeIncident}
+        defaultCoords={defaultReportCoords}
+        nearbyOnly
+        showFlow={showFlow}
+        onToggleFlow={() => setShowFlow((v) => !v)}
+      />
     </>
   )
 }

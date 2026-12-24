@@ -1,5 +1,5 @@
 // Unit tests for Land server reverse-geocoding controller (no database required).
-// Run from project root: node --test "server/src/features/land/*.test.js"
+// Run from server/: node --test "src/features/land/land.test.js"
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createAddressLookup, formatAddressPayload, getAddress, roundCoord } from './controller.js'
@@ -100,3 +100,5 @@ test('getAddress rejects missing or out-of-range coordinates with 400', async ()
     assert.ok(res.body.error)
   }
 })
+
+
