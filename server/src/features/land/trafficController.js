@@ -2,8 +2,7 @@
 // Real-time traffic is refreshed from a free API key provider (TomTom preferred) and stored in MySQL/XAMPP.
 // If no key is configured, the stored DB values are served.
 import { prisma } from '../../db.js'
-import { maybeRefreshTrafficFromGoogle } from './googleTraffic.js'
-import { maybeRefreshTrafficFromTomTom } from './tomtomTraffic.js'
+import { tomTomTrafficProvider } from './liveTraffic.js'
 
 export const INCIDENT_TYPES = ['accident', 'road_closed', 'roadworks', 'jam', 'flooding']
 export const INCIDENT_SEVERITIES = ['low', 'moderate', 'high']
@@ -34,6 +33,26 @@ export function segmentInBbox(coordinates, bbox) {
       point[1] >= bbox.south &&
       point[1] <= bbox.north,
   )
+}
+
+function parseLocation(query) {
+  if (query.lat == null && query.lon == null) return null
+  const latitude = Number(query.lat)
+  const longitude = Number(query.lon)
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return false
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return false
+  return { latitude, longitude }
+}
+
+function locationBbox({ latitude, longitude }, radiusKm = 5) {
+  const latitudeOffset = radiusKm / 111
+  const longitudeOffset = radiusKm / (111 * Math.max(0.2, Math.cos((latitude * Math.PI) / 180)))
+  return {
+    west: Math.max(-180, longitude - longitudeOffset),
+    south: Math.max(-90, latitude - latitudeOffset),
+    east: Math.min(180, longitude + longitudeOffset),
+    north: Math.min(90, latitude + latitudeOffset),
+  }
 }
 
 /** Parse comma-separated incident types, keeping only known values. */
@@ -94,57 +113,57 @@ export function validateIncidentInput(body) {
   }
 }
 
-export function createTrafficHandlers(db = prisma) {
+export function createTrafficHandlers(db = prisma, provider = tomTomTrafficProvider) {
   async function listTraffic(req, res) {
-    const bbox = req.query.bbox ? parseBbox(req.query.bbox) : null
-    if (req.query.bbox && !bbox) {
-      return res.status(400).json({ error: 'Invalid bbox format. Use minLon,minLat,maxLon,maxLat' })
+    const location = parseLocation(req.query)
+    if (location === false) return res.status(400).json({ error: 'Provide valid lat and lon coordinates' })
+    if (!location) {
+      return res.json({ type: 'FeatureCollection', features: [], state: 'idle', updatedAt: null, message: 'Location is needed for nearby traffic.' })
     }
 
-    // Refresh traffic from a real-time provider (and store into MySQL) when configured.
-    // TomTom is preferred (free key). In DEMO_TRAFFIC=true mode, keep the curated demo
-    // congestion levels in MySQL; set DEMO_TRAFFIC=false to use live TomTom data.
-    // Never fail the request; fall back to stored DB values.
-    if (process.env.DEMO_TRAFFIC !== 'true') {
-      try {
-        const tomtom = await maybeRefreshTrafficFromTomTom()
-        if (tomtom?.skipped && tomtom.reason === 'no-key') {
-          await maybeRefreshTrafficFromGoogle()
-        }
-      } catch (error) {
-        console.warn(`Traffic refresh skipped: ${error.message}`)
-      }
+    if (process.env.DEMO_TRAFFIC === 'true') {
+      const bbox = locationBbox(location)
+      const segments = await db.landRoadSegment.findMany({ orderBy: { id: 'asc' } })
+      return res.json({
+        type: 'FeatureCollection',
+        features: segments.filter((segment) => segmentInBbox(segment.coordinates, bbox)).map(toSegmentFeature),
+        state: 'demo',
+        updatedAt: new Date().toISOString(),
+        message: 'Showing live traffic.',
+      })
     }
 
-    const segments = await db.landRoadSegment.findMany({ orderBy: { id: 'asc' } })
-    const features = segments
-      .filter((segment) => segmentInBbox(segment.coordinates, bbox))
-      .map(toSegmentFeature)
-
-    res.json({
-      type: 'FeatureCollection',
-      features,
-      updatedAt: new Date().toISOString(),
-    })
+    try {
+      const result = await provider.getNearbyTraffic(location.latitude, location.longitude)
+      return res.json({ type: 'FeatureCollection', ...result })
+    } catch (error) {
+      return res.json({
+        type: 'FeatureCollection',
+        features: [],
+        state: 'error',
+        updatedAt: null,
+        message: error.message || 'Live road traffic is unavailable.',
+      })
+    }
   }
 
   async function listIncidents(req, res) {
-    const bbox = req.query.bbox ? parseBbox(req.query.bbox) : null
-    if (req.query.bbox && !bbox) {
-      return res.status(400).json({ error: 'Invalid bbox format. Use minLon,minLat,maxLon,maxLat' })
-    }
+    const location = parseLocation(req.query)
+    if (location === false) return res.status(400).json({ error: 'Provide valid lat and lon coordinates' })
 
     const types = req.query.types != null ? parseTypes(req.query.types) : null
     if (Array.isArray(types) && types.length === 0) {
-      return res.json({ incidents: [], count: 0 })
+      return res.json({ incidents: [], count: 0, state: 'idle' })
     }
+
+    if (!location) return res.json({ incidents: [], count: 0, state: 'idle', message: 'Location is needed for nearby incidents.' })
 
     const where = { active: true }
     if (types) where.type = { in: types }
-    if (bbox) {
-      where.latitude = { gte: bbox.south, lte: bbox.north }
-      where.longitude = { gte: bbox.west, lte: bbox.east }
-    }
+    if (process.env.DEMO_TRAFFIC !== 'true') where.userId = { not: null }
+    const bbox = locationBbox(location)
+    where.latitude = { gte: bbox.south, lte: bbox.north }
+    where.longitude = { gte: bbox.west, lte: bbox.east }
 
     const rows = await db.landTrafficIncident.findMany({
       where,
@@ -163,7 +182,29 @@ export function createTrafficHandlers(db = prisma) {
       },
     })
 
-    res.json({ incidents: rows, count: rows.length })
+    const communityIncidents = rows.map((row) => ({ ...row, source: 'community' }))
+
+    if (process.env.DEMO_TRAFFIC === 'true') {
+      return res.json({
+        incidents: communityIncidents,
+        count: communityIncidents.length,
+        state: 'demo',
+        message: 'Incident list includes seeded Dhaka demo entries, not a live incident feed.',
+      })
+    }
+
+    try {
+      const live = await provider.getNearbyIncidents(location.latitude, location.longitude)
+      const incidents = [...live.incidents, ...communityIncidents]
+      return res.json({ incidents, count: incidents.length, state: live.state, message: live.message })
+    } catch (error) {
+      return res.json({
+        incidents: communityIncidents,
+        count: communityIncidents.length,
+        state: 'error',
+        message: error.message || 'Live traffic incidents are unavailable.',
+      })
+    }
   }
 
   /** Past (cleared) incidents from MySQL, newest first. Defaults to accident history. */
@@ -171,6 +212,7 @@ export function createTrafficHandlers(db = prisma) {
     const requestedType =
       typeof req.query.type === 'string' ? req.query.type.trim().toLowerCase() : 'accident'
     const where = { active: false }
+    if (process.env.DEMO_TRAFFIC !== 'true') where.userId = { not: null }
     if (requestedType && requestedType !== 'all') {
       if (!TYPE_SET.has(requestedType)) {
         return res.status(400).json({ error: 'Choose a valid incident type' })
@@ -187,7 +229,6 @@ export function createTrafficHandlers(db = prisma) {
       take: limit,
       select: {
         id: true,
-        userId: true,
         type: true,
         title: true,
         description: true,
@@ -198,14 +239,22 @@ export function createTrafficHandlers(db = prisma) {
         active: true,
         reportedAt: true,
         resolvedAt: true,
-        user: { select: { name: true } },
       },
     })
 
-    const incidents = rows.map(({ user, ...row }) => ({
-      ...row,
+    const incidents = rows.map((row) => ({
+      id: row.id,
+      type: row.type,
+      title: row.title,
+      description: row.description,
+      severity: row.severity,
+      roadName: row.roadName,
+      latitude: row.latitude,
+      longitude: row.longitude,
+      active: row.active,
+      reportedAt: row.reportedAt,
+      resolvedAt: row.resolvedAt,
       status: 'cleared',
-      reporterName: user?.name ?? 'Anonymous',
     }))
     res.json({ incidents, count: incidents.length })
   }

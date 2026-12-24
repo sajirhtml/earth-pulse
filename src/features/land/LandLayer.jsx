@@ -34,26 +34,17 @@ const DHAKA_CENTER = [90.408, 23.782]
 const TRAFFIC_RADIUS_M = 5000
 
 function segmentNearMe(position, feature) {
-  if (!position?.lngLat) return false
-  const coords = feature?.geometry?.coordinates
-  if (!Array.isArray(coords)) return false
-  return coords.some(
-    (point) =>
-      Array.isArray(point) &&
-      point.length >= 2 &&
-      distanceMetres(position.lngLat, [point[0], point[1]]) <= TRAFFIC_RADIUS_M,
-  )
+  return feature?.geometry?.coordinates?.some((point) =>
+    Array.isArray(point)
+    && point.length >= 2
+    && distanceMetres(position.lngLat, [point[0], point[1]]) <= TRAFFIC_RADIUS_M,
+  ) ?? false
 }
 
 function incidentNearMe(position, incident) {
-  if (!position?.lngLat) return false
-  return (
-    distanceMetres(position.lngLat, [incident.longitude, incident.latitude]) <= TRAFFIC_RADIUS_M
-  )
+  return distanceMetres(position.lngLat, [incident.longitude, incident.latitude]) <= TRAFFIC_RADIUS_M
 }
 
-// Layer specs live outside the component because useMapLayer reads them once.
-// Traffic lines sit underneath the user's location marker and incident pins.
 const TRAFFIC_CASING_LAYER = {
   id: 'land-traffic-casing',
   type: 'line',
@@ -65,7 +56,6 @@ const TRAFFIC_CASING_LAYER = {
     'line-opacity': 0.7,
   },
 }
-
 const TRAFFIC_FLOW_LAYER = {
   id: 'land-traffic-flow',
   type: 'line',
@@ -90,36 +80,22 @@ const ACCURACY_FILL_LAYER = {
   type: 'fill',
   source: 'land-me',
   filter: ['==', ['geometry-type'], 'Polygon'],
-  paint: {
-    'fill-color': '#6fc2c9',
-    'fill-opacity': 0.16,
-  },
+  paint: { 'fill-color': '#6fc2c9', 'fill-opacity': 0.16 },
 }
-
 const ACCURACY_RING_LAYER = {
   id: 'land-accuracy-ring',
   type: 'line',
   source: 'land-me',
   filter: ['==', ['geometry-type'], 'Polygon'],
-  paint: {
-    'line-color': '#6fc2c9',
-    'line-opacity': 0.55,
-    'line-width': 1.5,
-  },
+  paint: { 'line-color': '#6fc2c9', 'line-opacity': 0.55, 'line-width': 1.5 },
 }
-
 const ME_HALO_LAYER = {
   id: 'land-me-halo',
   type: 'circle',
   source: 'land-me',
   filter: ['==', ['geometry-type'], 'Point'],
-  paint: {
-    'circle-radius': 14,
-    'circle-color': '#6fc2c9',
-    'circle-opacity': 0.24,
-  },
+  paint: { 'circle-radius': 14, 'circle-color': '#6fc2c9', 'circle-opacity': 0.24 },
 }
-
 const ME_MARKER_LAYER = {
   id: 'land-me-marker',
   type: 'circle',
@@ -132,7 +108,6 @@ const ME_MARKER_LAYER = {
     'circle-stroke-width': 2.5,
   },
 }
-
 const INCIDENT_SELECTED_LAYER = {
   id: 'land-incidents-selected',
   type: 'circle',
@@ -145,7 +120,6 @@ const INCIDENT_SELECTED_LAYER = {
     'circle-stroke-width': 1.5,
   },
 }
-
 const INCIDENT_POINT_LAYER = {
   id: 'land-incidents-points',
   type: 'circle',
@@ -175,12 +149,10 @@ export default function LandLayer() {
   const { position, status, error, retry } = useLocation()
   const { following, stopFollowing, toggleFollow } = useFollowLocation(map, position?.lngLat)
   const addressInfo = useAddress(position?.lngLat)
-  const traffic = useTraffic()
+  const traffic = useTraffic(position?.lngLat)
   const [enabledTypes, setEnabledTypes] = useState(defaultIncidentFilter)
-
   const [showFlow, setShowFlow] = useState(true)
 
-  // Auto-select our marker once when a fix arrives and no other layer owns the selection.
   const isFreeRef = useRef(isFree)
   const autoSelectedRef = useRef(false)
   useEffect(() => {
@@ -201,50 +173,43 @@ export default function LandLayer() {
     typeof selectedId === 'string' && selectedId.startsWith('road:')
       ? selectedId.slice('road:'.length)
       : null
-
   const localSegments = useMemo(
-    () => (position ? traffic.segments.filter((seg) => segmentNearMe(position, seg)) : []),
+    () => position ? traffic.segments.filter((segment) => segmentNearMe(position, segment)) : [],
     [traffic.segments, position],
   )
-  const localIncidents = useMemo(
-    () => (position ? traffic.incidents.filter((item) => incidentNearMe(position, item)) : []),
-    [traffic.incidents, position],
-  )
+  const localIncidents = useMemo(() => {
+    if (!position) return []
+    return traffic.incidents.filter((incident) => incidentNearMe(position, incident))
+  }, [traffic.incidents, position])
   const filteredIncidents = useMemo(
     () => filterIncidents(localIncidents, enabledTypes),
     [localIncidents, enabledTypes],
   )
-  const incidentCounts = useMemo(
-    () => countIncidentsByType(localIncidents),
-    [localIncidents],
-  )
+  const incidentCounts = useMemo(() => countIncidentsByType(localIncidents), [localIncidents])
   const selectedIncident = useMemo(
-    () =>
-      selectedIncidentId
-        ? filteredIncidents.find((item) => String(item.id) === selectedIncidentId) ?? null
-        : null,
+    () => selectedIncidentId
+      ? filteredIncidents.find((item) => String(item.id) === selectedIncidentId) ?? null
+      : null,
     [filteredIncidents, selectedIncidentId],
   )
   const selectedRoad = useMemo(
-    () =>
-      selectedRoadId
-        ? localSegments.find((item) => String(item.properties?.id) === selectedRoadId) ?? null
-        : null,
+    () => selectedRoadId
+      ? localSegments.find((segment) => String(segment.properties?.id) === selectedRoadId) ?? null
+      : null,
     [localSegments, selectedRoadId],
   )
   const selectedRoadCoord = selectedRoad ? roadCenter(selectedRoad) : null
 
-  const feedState =
-    traffic.error && status === 'error'
+  const feedState = traffic.loading
+    ? 'loading'
+    : traffic.error
       ? 'error'
-      : status === 'live' || localSegments.length > 0 || !!position
-        ? 'live'
-        : status
+      : traffic.feedState
 
   useReportStatus({
     state: feedState,
     updatedAt: traffic.updatedAt ?? position?.updatedAt ?? null,
-    message: traffic.error || error,
+    message: traffic.error || traffic.message || error,
     summary: position
       ? `${localSegments.length} roads · ${filteredIncidents.length} incidents within 5 km`
       : 'Waiting for your location to show nearby traffic',
@@ -254,13 +219,12 @@ export default function LandLayer() {
     () => buildTrafficGeoJson(localSegments, selectedRoadId, showFlow),
     [localSegments, selectedRoadId, showFlow],
   )
-  const geoJson = useMemo(() => buildLocationGeoJson(position), [position])
+  const locationGeoJson = useMemo(() => buildLocationGeoJson(position), [position])
   const incidentGeoJson = useMemo(
     () => buildIncidentGeoJson(localIncidents, enabledTypes, selectedIncidentId),
     [localIncidents, enabledTypes, selectedIncidentId],
   )
 
-  // Always in order: source -> layers (bottom to top) -> click handler.
   useGeoJsonSource('land-traffic', trafficGeoJson)
   useMapLayer(TRAFFIC_CASING_LAYER)
   useMapLayer(TRAFFIC_FLOW_LAYER)
@@ -268,7 +232,7 @@ export default function LandLayer() {
     if (feature.properties?.id != null) select(`road:${feature.properties.id}`)
   })
 
-  useGeoJsonSource('land-me', geoJson)
+  useGeoJsonSource('land-me', locationGeoJson)
   useMapLayer(ACCURACY_FILL_LAYER)
   useMapLayer(ACCURACY_RING_LAYER)
   useMapLayer(ME_HALO_LAYER)
@@ -286,19 +250,15 @@ export default function LandLayer() {
     if (!following) select('me')
     toggleFollow()
   }
-
   const handleCenter = () => {
     if (!position) return
     select('me')
     flyTo(map, position.lngLat, 13)
   }
-
   const handleFocusTraffic = () => {
-    const first = traffic.segments[0]
-    const target = roadCenter(first) ?? position?.lngLat ?? DHAKA_CENTER
-    flyTo(map, target, 12)
+    const first = localSegments[0]
+    flyTo(map, roadCenter(first) ?? position?.lngLat ?? DHAKA_CENTER, 12)
   }
-
   const handleToggleType = (typeId) => {
     setEnabledTypes((current) => {
       const next = new Set(current)
@@ -307,7 +267,6 @@ export default function LandLayer() {
       return next
     })
   }
-
   const handleSelectIncident = (item) => {
     if (!item) {
       select(position ? 'me' : null)
@@ -316,14 +275,17 @@ export default function LandLayer() {
     select(`incident:${item.id}`)
     flyTo(map, [item.longitude, item.latitude], 14)
   }
-
-  const handleSelectRoad = (seg, center) => {
-    if (!seg) {
+  const handleSelectRoad = (segment, center) => {
+    if (!segment) {
       select(position ? 'me' : null)
       return
     }
-    select(`road:${seg.properties.id}`)
+    select(`road:${segment.properties.id}`)
     if (center) flyTo(map, center, 13)
+  }
+  const handleRemoveIncident = async (id) => {
+    await traffic.removeIncident(id)
+    handleSelectIncident(null)
   }
 
   const tagLabel = following ? 'Following' : status === 'live' ? 'Live' : status === 'error' ? 'Unavailable' : 'Locating'
@@ -333,37 +295,26 @@ export default function LandLayer() {
     : status === 'live'
       ? 'Live GPS position'
       : 'Waiting for browser location'
-
   const addressText = addressInfo.address
     || addressInfo.error
     || (position ? 'Looking up address…' : 'Address appears once your location is found.')
-
-  const defaultReportCoords = position?.lngLat ?? (viewport?.center ? [viewport.center.lng, viewport.center.lat] : DHAKA_CENTER)
+  const defaultReportCoords = viewport?.center
+    ? [viewport.center.lng, viewport.center.lat]
+    : position?.lngLat ?? DHAKA_CENTER
 
   return (
     <>
       {position && selectedId === 'me' && (
-        <>
-          <MapLabel lngLat={position.lngLat}>
-            <span className="globe-label-key">You</span>
-            <span className="globe-label-value">{formatAccuracy(position.accuracy)}</span>
-          </MapLabel>
-          <Hud>
-            <LocationHud position={position} />
-          </Hud>
-        </>
+        <Hud>
+          <LocationHud position={position} />
+        </Hud>
       )}
-
       {selectedIncident && (
-        <MapLabel
-          key={`inc-${selectedIncident.id}`}
-          lngLat={[selectedIncident.longitude, selectedIncident.latitude]}
-        >
+        <MapLabel key={`incident-${selectedIncident.id}`} lngLat={[selectedIncident.longitude, selectedIncident.latitude]}>
           <span className="globe-label-key">{incidentMeta(selectedIncident.type).label}</span>
           <span className="globe-label-value">{selectedIncident.title}</span>
         </MapLabel>
       )}
-
       {selectedRoad && selectedRoadCoord && (
         <MapLabel key={`road-${selectedRoad.properties.id}`} lngLat={selectedRoadCoord}>
           <span className="globe-label-key">{statusLabel(selectedRoad.properties.status)}</span>
@@ -372,12 +323,8 @@ export default function LandLayer() {
           </span>
         </MapLabel>
       )}
-
       {following && position && (
-        <FollowBanner
-          label={addressInfo.locality || 'your location'}
-          onStop={stopFollowing}
-        />
+        <FollowBanner label={addressInfo.locality || 'your location'} onStop={stopFollowing} />
       )}
 
       <article className="card land-card">
@@ -386,72 +333,47 @@ export default function LandLayer() {
             <h2 className="details-title">Your location</h2>
             <p className="details-subtitle">{subtitle}</p>
           </div>
-          <span className="dot-tag" style={{ '--dot-color': tagColor }}>
-            {tagLabel}
-          </span>
+          <span className="dot-tag" style={{ '--dot-color': tagColor }}>{tagLabel}</span>
         </header>
-
         {error && (
           <>
             <p className="card-note" role="status">{error}</p>
             <div className="land-actions">
-              <button type="button" className="ghost-button" onClick={retry}>
-                Retry location
-              </button>
+              <button type="button" className="ghost-button" onClick={retry}>Retry location</button>
             </div>
           </>
         )}
-
         {position && (
           <>
             <div className="land-address-box">
               <div className="land-address-label">Current address</div>
-              <p className={`land-address-text${addressInfo.address ? '' : ' is-muted'}`}>
-                {addressText}
-              </p>
-              {addressInfo.address && (
-                <p className="land-address-attrib">{addressInfo.attribution}</p>
-              )}
+              <p className={`land-address-text${addressInfo.address ? '' : ' is-muted'}`}>{addressText}</p>
+              {addressInfo.address && <p className="land-address-attrib">{addressInfo.attribution}</p>}
             </div>
-
             <dl className="data-grid">
               <div><dt>Coordinates</dt><dd>{formatPair(position.lngLat)}</dd></div>
               <div><dt>Accuracy</dt><dd>{formatAccuracy(position.accuracy)}</dd></div>
               <div><dt>Speed</dt><dd>{formatSpeed(position.speed)}</dd></div>
               <div><dt>Updated</dt><dd>{formatTime(position.updatedAt)}</dd></div>
             </dl>
-
             <div className="land-actions">
-              <button
-                type="button"
-                className={following ? 'ghost-button' : 'ghost-button land-follow-button'}
-                onClick={handleFollowToggle}
-              >
+              <button type="button" className={following ? 'ghost-button' : 'ghost-button land-follow-button'} onClick={handleFollowToggle}>
                 {following ? 'Stop following' : 'Follow my location'}
               </button>
-              {!following && (
-                <button type="button" className="ghost-button" onClick={handleCenter}>
-                  Center on me
-                </button>
-              )}
+              {!following && <button type="button" className="ghost-button" onClick={handleCenter}>Center on me</button>}
             </div>
-
             <p className="card-note">
-              {following
-                ? 'Map stays centered as you move. Drag the map to stop.'
-                : 'Turn on Follow mode to keep the map centered as you move.'}
+              {following ? 'Map stays centered as you move. Drag the map to stop.' : 'Turn on Follow mode to keep the map centered as you move.'}
             </p>
           </>
         )}
-
-        {!position && !error && (
-          <p className="card-note">Finding your location…</p>
-        )}
+        {!position && !error && <p className="card-note">Finding your location…</p>}
       </article>
 
       <TrafficCard
         loading={traffic.loading}
         error={traffic.error}
+        feedState={feedState}
         segments={localSegments}
         incidents={localIncidents}
         history={traffic.history}
@@ -466,11 +388,11 @@ export default function LandLayer() {
         onSelectRoad={handleSelectRoad}
         onFocusTraffic={handleFocusTraffic}
         onReportIncident={traffic.reportIncident}
-        onRemoveIncident={traffic.removeIncident}
+        onRemoveIncident={handleRemoveIncident}
         defaultCoords={defaultReportCoords}
         nearbyOnly
         showFlow={showFlow}
-        onToggleFlow={() => setShowFlow((v) => !v)}
+        onToggleFlow={() => setShowFlow((value) => !value)}
       />
     </>
   )

@@ -34,7 +34,7 @@ Facts about outside services (ship data, traffic data, addresses) were checked o
 | Notifications and live updates for every module, home page | Done |
 | Air module: live map, search and follow, watchlist, history replay, charts, notifications | Done |
 | **Water module** | Module 1 done: live ships on the map. Modules 2 and 3 are yours to build. |
-| **Land module** | Module 1 done: your location, its address and follow mode. Modules 2 and 3 are yours to build. |
+| **Land module** | Modules 1 and 2 done: location, address, follow mode, nearby live roads and incidents. Module 3 remains. |
 
 Your button, your folder and your server address already exist:
 
@@ -114,6 +114,8 @@ Start **MySQL** in the XAMPP Control Panel, then, still in `server/`:
 npx prisma migrate dev    # creates the database and its tables
 npx prisma db seed        # creates the admin account
 ```
+
+For a local Land walkthrough, set `DEMO_TRAFFIC="true"` in `server/.env` and run `npm run land:seed-traffic` from `server/`. The synthetic Dhaka roads appear on the existing MapLibre globe, and the layer is labeled Not live.
 
 Now run the app. You need **two terminals**, both left open:
 
@@ -879,7 +881,7 @@ Copied from the requirements document:
 
 ### Where you are
 
-**Module 1 is built. Continue with [Module 2](#module-2-road-traffic).** Step 1 and "Module 1" below describe what you already have.
+**Modules 1 and 2 are built. Continue with [Module 3, first feature: places, routes and trips](#module-3-first-feature-places-routes-and-trips).** Step 1 and "Module 1" below describe what you already have.
 
 ### Step 1: put your location on the map
 
@@ -1004,119 +1006,31 @@ Two things to know:
 
 ### Module 2: road traffic
 
-Use **[TomTom](https://my.tomtom.com/)**. Sign up (no credit card), create an API key, and add it to `server/.env`:
+TomTom returned no flow segments for central Dhaka during testing, and Bangladesh is not listed in its Traffic API coverage. For now, the Land module uses the hand-authored Dhaka demo roads and incidents on the MapLibre globe. These are synthetic, are labeled Not live, and must not be presented as real traffic measurements.
+
+For TomTom incident details in supported areas, add a key with Traffic Incident Details access to `server/.env`:
 
 ```
 TOMTOM_KEY="your key here"
 ```
 
-Add an empty `TOMTOM_KEY=""` line to `server/.env.example` so the others know it exists. For the online version it also has to be added in Render's environment settings.
+Add an empty `TOMTOM_KEY=""` line to `server/.env.example`; for deployment, configure it in the hosting provider too.
 
-Free allowance per month, when checked:
+#### Location-based traffic and incidents
 
-| What | Free requests |
-|---|---|
-| Traffic flow map tiles | 200,000 |
-| Incident details | 2,500 (about 80 a day) |
-| Routing | 20,000 |
+The Land module uses `/api/land/traffic` and `/api/land/incidents`, centered on the user's location. With `DEMO_TRAFFIC="true"`, seeded Dhaka road lines are drawn on the existing MapLibre globe and labeled Not live. With demo mode off, TomTom flow and incident responses are used where available; TomTom has no flow coverage in Bangladesh. Community reports remain separate from provider data.
 
-TomTom's documentation says new projects should use their newer "Orbis" APIs. The addresses in this guide are the standard ones, still documented when checked. They have **not been tried with a real key**, so first test one request of each kind in your browser, for the area you'll demo in, to make sure there is data there.
+For a local walkthrough without a TomTom key, set `DEMO_TRAFFIC="true"` in `server/.env`, then, from `server/`, run:
 
-#### Traffic flow (the coloured roads)
-
-The key must stay secret, so your server fetches each map tile and passes it on. Create `server/src/features/land/trafficTiles.js` (tested with a stand-in for TomTom):
-
-```js
-// Road traffic map tiles from TomTom, passed through our server so the key never reaches
-// the browser. Each tile is kept for two minutes, which also saves the free quota.
-const KEEP_MS = 2 * 60 * 1000
-const MAX_KEPT = 500
-const cache = new Map() // "z/x/y" -> { expires, image }
-
-export async function trafficTile(req, res) {
-  const { z, x, y } = req.params
-  // Only zoomed-in tiles: a zoomed-out map would spend the quota on traffic nobody can see.
-  const isTile = [z, x, y].every((n) => /^\d{1,7}$/.test(n)) && Number(z) >= 10 && Number(z) <= 14
-  if (!isTile) return res.sendStatus(404)
-  if (!process.env.TOMTOM_KEY) return res.status(503).json({ error: 'Traffic is not set up on this server' })
-
-  const tile = `${z}/${x}/${y}`
-  let entry = cache.get(tile)
-  if (!entry || Date.now() >= entry.expires) {
-    try {
-      const response = await fetch(
-        `https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/${tile}.png?key=${process.env.TOMTOM_KEY}`,
-        { signal: AbortSignal.timeout(10000) },
-      )
-      if (!response.ok) throw new Error(`TomTom returned ${response.status}`)
-      entry = { expires: Date.now() + KEEP_MS, image: Buffer.from(await response.arrayBuffer()) }
-    } catch (error) {
-      console.warn(`Traffic tile failed: ${error.message}`)
-      return res.status(502).json({ error: 'The traffic data is not answering' })
-    }
-    cache.delete(tile)
-    if (cache.size >= MAX_KEPT) cache.delete(cache.keys().next().value) // drop the oldest
-    cache.set(tile, entry)
-  }
-  res.set('Cache-Control', 'public, max-age=120').type('png').send(entry.image)
-}
+```sh
+npm run land:seed-traffic
 ```
 
-In your `routes.js`:
+Those hand-authored Dhaka roads and incidents are synthetic and only appear in explicit demo mode. The interface labels them Not live. This seed is optional and is not part of a fresh database setup.
 
-```js
-import { trafficTile } from './trafficTiles.js'
+Cleared incident history is retained in MySQL, but reporter names are not returned to the browser. Type filters apply to both provider and community incidents.
 
-router.get('/traffic/:z/:x/:y', trafficTile)
-```
-
-This route is open to visitors who aren't logged in, so anyone who finds your site can use up your free allowance. If that becomes a problem, put `requireLogin` in front of `trafficTile` (traffic then only shows to logged-in users).
-
-In the browser, tiles aren't GeoJSON, so add them with the map directly:
-
-```js
-useEffect(() => {
-  map.addSource('land-traffic', {
-    type: 'raster',
-    tiles: [`${window.location.origin}/api/land/traffic/{z}/{x}/{y}`],
-    tileSize: 256,
-    minzoom: 10,
-    maxzoom: 14,
-  })
-  map.addLayer({ id: 'land-traffic', type: 'raster', source: 'land-traffic', minzoom: 10 })
-  return () => {
-    try {
-      map.removeLayer('land-traffic')
-      map.removeSource('land-traffic')
-    } catch {
-      // the map is already gone
-    }
-  }
-}, [map])
-```
-
-Put this **above** your location hooks, so your dot is drawn on top of the traffic. Show a note like "Zoom in to see traffic" when `map.getZoom()` is below 10.
-
-#### Incidents (accidents, closures, roadworks)
-
-[Incident details](https://docs.tomtom.com/traffic-api/documentation/tomtom-maps/traffic-incidents/incident-details), from your server:
-
-```
-https://api.tomtom.com/traffic/services/5/incidentDetails
-  ?key=KEY
-  &bbox=minLon,minLat,maxLon,maxLat
-  &fields={incidents{type,geometry{type,coordinates},properties{iconCategory}}}
-```
-
-Build it with `new URLSearchParams(...)` so the braces are encoded properly.
-
-`iconCategory`: **1** accident, **8** road closed, **9** road works. Others include 6 traffic jam, 7 lane closed, 11 flooding, 14 broken-down vehicle.
-
-- The box must be **smaller than 10,000 km²**.
-- You only get about 80 requests a day. Round the box so nearby views share an answer, **keep each answer for at least 5 minutes**, and only ask when zoomed in.
-- Filtering by type happens in the browser: a row of tick boxes that hides categories.
-
-**Done when:** roads near you are coloured by traffic, incidents appear as markers you can click, and the filter hides and shows them.
+**Done when:** demo mode clearly labels synthetic Dhaka roads as Not live, or a supported-area provider feed shows live flow without substituting seeded data.
 
 ### Module 3, first feature: places, routes and trips
 

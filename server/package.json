@@ -11,6 +11,7 @@
     "test": "node --env-file=.env test/run.js",
     "demo:notify": "node --env-file=.env src/features/air/demoNotification.js",
     "demo:feeds-down": "node --env-file=.env --import ./src/features/air/demoFeedsDown.js src/index.js",
+    "land:seed-traffic": "node --env-file=.env src/features/land/seedTraffic.js",
     "admin:reset": "node --env-file=.env prisma/seed.js --reset",
     "postinstall": "prisma generate",
     "db:setup": "npm run deploy:db",

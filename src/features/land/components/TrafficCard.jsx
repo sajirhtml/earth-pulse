@@ -27,6 +27,7 @@ function formatHistoryDate(value) {
 export default function TrafficCard({
   loading,
   error,
+  feedState = 'idle',
   segments,
   incidents,
   history = [],
@@ -62,6 +63,7 @@ export default function TrafficCard({
 
   const canDeleteSelected =
     selectedIncident &&
+    selectedIncident.source !== 'tomtom' &&
     user &&
     (user.role === 'ADMIN' || selectedIncident.userId === user.id)
 
@@ -100,14 +102,18 @@ export default function TrafficCard({
     }
   }
 
-  let tagLabel = 'Live'
-  let tagColor = 'var(--accent)'
-  if (error) {
+  let tagLabel = 'Waiting'
+  let tagColor = 'var(--warning)'
+  if (feedState === 'live') {
+    tagLabel = 'Live'
+    tagColor = 'var(--accent)'
+  } else if (feedState === 'error') {
     tagLabel = 'Unavailable'
     tagColor = 'var(--critical)'
-  } else if (loading) {
+  } else if (loading || feedState === 'loading') {
     tagLabel = 'Loading'
-    tagColor = 'var(--warning)'
+  } else if (feedState === 'demo') {
+    tagLabel = 'Not live'
   }
 
   return (
@@ -117,7 +123,7 @@ export default function TrafficCard({
           <h2 className="details-title">Road traffic</h2>
           <p className="details-subtitle">
             {nearbyOnly ? 'Within 5 km of you · ' : ''}
-            {segments.length} road corridors · {filteredIncidents.length} of {incidents.length} incidents
+            {filteredIncidents.length} of {incidents.length} incidents
           </p>
         </div>
         <span className="dot-tag" style={{ '--dot-color': tagColor }}>
@@ -361,7 +367,7 @@ export default function TrafficCard({
             </button>
           </div>
           <p className="land-history-note">
-            Cleared accidents stored in the XAMPP database ({history.length} records), newest first.
+            Synthetic demo records stored in the XAMPP database ({history.length} records), newest first.
           </p>
           {history.length > 0 ? (
             <ul className="land-history-list">
@@ -382,8 +388,7 @@ export default function TrafficCard({
                     </span>
                     {item.description && <span className="land-history-desc">{item.description}</span>}
                     <span className="land-history-meta">
-                      Reported by {item.reporterName || 'Anonymous'}
-                      {item.resolvedAt ? ` · Cleared ${formatHistoryDate(item.resolvedAt)}` : ''}
+                      {item.resolvedAt ? `Cleared ${formatHistoryDate(item.resolvedAt)}` : 'Cleared'}
                     </span>
                   </button>
                 </li>

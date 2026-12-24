@@ -5,24 +5,30 @@ import { call } from './api'
 
 const REFRESH_MS = 30000
 
-export default function useTraffic() {
+export default function useTraffic(location) {
+  const latitude = Array.isArray(location) ? location[1] : null
+  const longitude = Array.isArray(location) ? location[0] : null
   const [state, setState] = useState({
     segments: [],
     incidents: [],
     history: [],
     loading: true,
     error: '',
+    message: '',
+    feedState: 'loading',
+    live: false,
     updatedAt: null,
   })
 
-  const refresh = useCallback(async (signal) => {
+  const refresh = useCallback(async (signal, lat, lon) => {
+    const query = lat == null || lon == null ? '' : `?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`
     const [trafficData, incidentsData, historyData] = await Promise.all([
-      fetch('/api/land/traffic', { signal }).then(async (res) => {
+      fetch(`/api/land/traffic${query}`, { signal }).then(async (res) => {
         const data = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(data.error || 'Could not load road traffic')
         return data
       }),
-      fetch('/api/land/incidents', { signal }).then(async (res) => {
+      fetch(`/api/land/incidents${query}`, { signal }).then(async (res) => {
         const data = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(data.error || 'Could not load traffic incidents')
         return data
@@ -37,7 +43,16 @@ export default function useTraffic() {
       segments: trafficData.features ?? [],
       incidents: incidentsData.incidents ?? [],
       history: historyData.incidents ?? [],
-      updatedAt: trafficData.updatedAt ? new Date(trafficData.updatedAt) : new Date(),
+      feedState: trafficData.state === 'error' || incidentsData.state === 'error'
+        ? 'error'
+        : trafficData.state === 'live' && incidentsData.state === 'live'
+          ? 'live'
+          : trafficData.state === 'idle' || incidentsData.state === 'idle'
+            ? 'idle'
+            : 'demo',
+      live: trafficData.state === 'live' && incidentsData.state === 'live',
+      message: trafficData.message || incidentsData.message || '',
+      updatedAt: trafficData.updatedAt ? new Date(trafficData.updatedAt) : null,
     }
   }, [])
 
@@ -52,7 +67,7 @@ export default function useTraffic() {
         return
       }
       controller = new AbortController()
-      refresh(controller.signal)
+      refresh(controller.signal, latitude, longitude)
         .then((next) => {
           if (!active) return
           setState({ ...next, loading: false, error: '' })
@@ -85,12 +100,12 @@ export default function useTraffic() {
       controller?.abort()
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [refresh])
+  }, [refresh, latitude, longitude])
 
   const reloadNow = useCallback(async () => {
-    const next = await refresh()
+    const next = await refresh(undefined, latitude, longitude)
     setState({ ...next, loading: false, error: '' })
-  }, [refresh])
+  }, [refresh, latitude, longitude])
 
   const reportIncident = useCallback(
     async (payload) => {

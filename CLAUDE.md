@@ -7,7 +7,7 @@ Live Air, Water and Land tracking platform (CSE471 group project). Three members
 | All | Shared: globe, accounts and roles, admin pages, notifications, live channel, home page | Built |
 | Member 1 | Air: live aircraft | Modules 1 to 3 built |
 | Member 2 | Water: live ships | Module 1 built (live map, ships from Open Waters). Modules 2 and 3 open |
-| Member 3 | Land: own location, road traffic | Module 1 built (location, address, follow mode). Modules 2 and 3 open |
+| Member 3 | Land: own location, road traffic | Modules 1 and 2 built (location, address, follow mode, nearby live traffic and incidents). Module 3 open |
 
 Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan is in `docs/team-plan.md`, and `docs/live-edit-guide.md` explains the backend file by file. Each member is graded on their own commits, so keep work inside your own module's files where possible.
 
@@ -113,7 +113,7 @@ src/
     │   ├── air.css
     │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchedButton, WatchDialog, FlightReplay, TrafficCard, TrafficChart
     ├── water/                      # Member 2: live ships and the selected ship's card (WaterLayer.jsx)
-    └── land/                       # Member 3: your location, its address and follow mode (LandLayer.jsx and its hooks)
+    └── land/                       # Member 3: location, address, live nearby traffic and incidents
 ```
 
 ### How the shell works
@@ -312,7 +312,7 @@ Your folder already exists and is registered, so the toggle button works. All yo
    useMapClick('water-ships', (feature) => select(feature.properties.mmsi))
    ```
 
-   Pass `useMapLayer` a constant defined outside your component; it reads the spec once. For a location dot with an accuracy ring, use `type: 'circle'` layers. For a traffic tile overlay, call `map.addSource`/`map.addLayer` yourself inside a `useEffect` with the map from `useMap()`, and remove them in its cleanup.
+  Pass `useMapLayer` a constant defined outside your component; it reads the spec once. For a location dot with an accuracy ring, use `type: 'circle'` layers. For a raster tile overlay, call `map.addSource`/`map.addLayer` yourself inside a `useEffect` with the map from `useMap()`, and remove them in its cleanup.
 4. **Selection:** `const { selectedId, select, isFree, autoSelect } = useSelection()`. Show your details and `<MapLabel>` only for your own `selectedId`. Use `select` for what the user presses, and `autoSelect` when your layer picks something by itself.
 5. **HUD:** while you own the selection, wrap your readout in `<Hud>`. Reuse the `.hud-coord` / `.hud-chip` classes for the same look.
 6. **Status:** call `useReportStatus({ state: 'live', updatedAt, message, summary })` so your toggle shows a dot, and your tile on the home page says something like "12 ships in view".
@@ -393,7 +393,7 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
-- Water and Land have their first feature each. Still open: search and follow, zones and a watchlist, events and charts (Water); traffic, places with routes and trips, and location sharing (Land).
+- Water has its first feature. Still open: search and follow, zones and a watchlist, events and charts (Water); saved places, routes and trips, and location sharing (Land).
 - The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
