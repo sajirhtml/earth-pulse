@@ -66,3 +66,34 @@ export async function getVessel(req, res) {
     res.status(502).json({ error: 'Vessel details are not answering' })
   }
 }
+
+export async function searchVessels(req, res) {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : ''
+  if (!query) return res.status(400).json({ error: 'q must contain a vessel name or MMSI' })
+  if (query.length > 100) return res.status(400).json({ error: 'q must be 100 characters or fewer' })
+
+  const url = new URL(`${AIS_API}/vessels`)
+  url.searchParams.set('q', query)
+  try {
+    res.json(await requestJson(url))
+  } catch (error) {
+    console.warn(`AIS vessel search failed: ${error.message}`)
+    res.status(502).json({ error: 'Vessel search is not answering' })
+  }
+}
+
+export async function getVesselTrack(req, res) {
+  const { mmsi } = req.params
+  if (!/^\d{9}$/.test(mmsi)) return res.status(400).json({ error: 'MMSI must be nine digits' })
+
+  const url = new URL(`${AIS_API}/vessels/${mmsi}/track`)
+  for (const key of ['from', 'to', 'interval', 'limit', 'format']) {
+    if (typeof req.query[key] === 'string') url.searchParams.set(key, req.query[key])
+  }
+  try {
+    res.json(await requestJson(url))
+  } catch (error) {
+    console.warn(`AIS vessel track failed: ${error.message}`)
+    res.status(502).json({ error: 'Vessel track is not answering' })
+  }
+}
