@@ -253,7 +253,7 @@ These run in priority order:
 1. Any aircraft in view squawking 7500 / 7600 / 7700 → **Critical** (red)
 2. Selected aircraft below 3 km and descending faster than 10 m/s → **Watch** (amber)
 3. Selected aircraft on the ground → **On ground**
-4. Otherwise → **Nominal**, cruising summary
+4. Otherwise → **Nominal**: climbing, descending or cruising, or just "flying" if it sends no vertical rate. Below 2.5 m/s up or down counts as cruising, because level planes report small changes all the time (tested in `alert.test.js`)
 
 ## Design system
 
