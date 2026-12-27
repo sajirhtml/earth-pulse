@@ -1,46 +1,38 @@
 # Putting Earth Pulse online
 
-Two free accounts: **TiDB Cloud** holds the database, **Render** runs the app. One person on the team does this once. After that, every push to the branch Render watches redeploys the app by itself.
+Two free accounts: **TiDB Cloud** holds the database, **Render** runs the app. One person on the team does this once. After that, every push to `main` goes online by itself.
 
 ## 1. Database (TiDB Cloud)
 
-1. Sign up at <https://tidbcloud.com> and create a free **Starter** instance. Pick the region closest to you (Singapore from Bangladesh).
-2. Open the instance, press **Connect**, and generate a password. Copy the **host**, **user** and **password**.
-3. In the **SQL Editor**, run `CREATE DATABASE earth_pulse;`
-4. Write down your connection address, filling in the three values:
+1. Sign up at <https://tidbcloud.com> and create a free **Starter** instance: **MySQL compatible**, in **Singapore**, the region `render.yaml` also uses.
+2. Open the instance, press **Connect**, then **Generate Password**. The password is shown only once. Copy the **host**, **user** and **password**. The user includes the part before the dot, such as `3pTAoNNegb47Uc8.root`.
+3. Write down your connection address, filling in the three values:
 
    ```
    mysql://USER:PASSWORD@HOST:4000/earth_pulse?sslaccept=strict
    ```
 
-   If the password contains special characters, encode them (`@` becomes `%40`, `#` becomes `%23`, `/` becomes `%2F`).
+   If the password contains special characters, encode them (`@` becomes `%40`, `#` becomes `%23`, `/` becomes `%2F`). The `earth_pulse` database doesn't have to exist yet: the first deployment creates it.
 
 ## 2. App (Render)
 
-1. Sign up at <https://render.com> with your GitHub account.
-2. **New → Web Service**, choose the `earth-pulse` repository.
-3. Fill in:
+`render.yaml` in this repository holds the settings: the free plan, the region, the commands, and a `JWT_SECRET` that Render makes up. You only fill in the three values that are secret.
 
-   | Setting | Value |
-   |---|---|
-   | Branch | `main` |
-   | Region | the same as the database |
-   | Build command | `npm ci --include=dev && npm run build && npm ci --prefix server && npm --prefix server run deploy:db` |
-   | Start command | `npm --prefix server start` |
-   | Instance type | Free |
-
-4. Add these environment variables:
+1. Sign up at <https://render.com> with the GitHub account that owns the repository.
+2. Press **New → Blueprint**, then **Connect** next to `earth-pulse`. Give it any name and keep the branch `main`.
+3. Fill in the values Render asks for:
 
    | Name | Value |
    |---|---|
    | `DATABASE_URL` | the address from step 1 |
-   | `JWT_SECRET` | a new long random text (not the one on your laptop). `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` makes one |
    | `ADMIN_EMAIL` | the email you want to log in as admin with |
    | `ADMIN_PASSWORD` | the admin's first password. Change it in the app after logging in |
-   | `NODE_ENV` | `production` |
-   | `NODE_VERSION` | `24` |
 
-5. Press **Create Web Service**. The first build takes a few minutes.
+4. Press **Deploy Blueprint**. The first build takes a few minutes.
+
+To change one of these later, or to add another key, use **Environment** on the service's page. Render only asks for them the first time.
+
+**Without the Blueprint:** press **New → Web Service**, choose the repository, and copy the region, the commands and the environment variables from `render.yaml`. Pick the **Free** instance type. For `JWT_SECRET`, use a new long random text, not the one on your laptop: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` makes one.
 
 ## 3. Check it works
 

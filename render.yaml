@@ -1,0 +1,26 @@
+# Tells Render how to build and run Earth Pulse. The steps are in docs/deploy.md.
+services:
+  - type: web
+    name: earth-pulse
+    runtime: node
+    plan: free # without this line Render picks a paid plan
+    region: singapore # close to the database. It can't be changed later
+    branch: main
+    autoDeployTrigger: commit # every push to main goes online
+    buildCommand: npm ci --include=dev && npm run build && npm ci --prefix server && npm --prefix server run deploy:db
+    startCommand: npm --prefix server start
+    healthCheckPath: / # a new version only goes live once it answers here
+    envVars:
+      - key: NODE_VERSION
+        value: 24.16.0
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true # Render makes one up. It signs the login cookies
+      # Render asks for these three when you create the service. Never write them here.
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
