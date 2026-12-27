@@ -13,6 +13,10 @@ const { startCleanUp } = await import('./shared/notifications.js')
 
 const port = process.env.PORT || 3000
 const server = createServer(app)
+// Render's proxy keeps connections open and uses them again. Node closes an idle one after 5
+// seconds, and a request that arrives at that moment fails. So keep them open for longer.
+server.keepAliveTimeout = 120_000
+server.headersTimeout = 125_000
 startLive(server) // tells open pages when something changed
 server.listen(port, () => {
   console.log(`Earth Pulse server on http://localhost:${port}`)

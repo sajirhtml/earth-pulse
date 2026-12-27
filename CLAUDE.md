@@ -35,7 +35,7 @@ npm test
 npm run build
 ```
 
-In development, Vite sends everything under `/api` to the Express server (`vite.config.js`). When deployed, Express serves the built app and the API from one address; see `docs/deploy.md`.
+In development, Vite sends everything under `/api` to the Express server (`vite.config.js`). When deployed, Express serves the built app and the API from one address. `render.yaml` has Render's settings, and `docs/deploy.md` the steps.
 
 Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and adsb.lol second (free, no key) and reuses each answer for 15 s. Each answer is also saved in the `AirSnapshot` table; if both feeds fail, the server sends the saved planes for that area instead (see "Saved snapshots"). If there are none, or the server is off, the app keeps the last aircraft (4 demo aircraft at first) and shows "Live air feed unavailable" in the top bar.
 
@@ -330,7 +330,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 3. **Table:** add a model to `server/prisma/schema.prisma`, prefixed with your module (`WaterZone`). Link it to its owner with a `userId` field and a relation to `User`.
 4. **Migrate:** stop the server, run `npx prisma migrate dev --name add_water_zone` in `server/`, start it again. Commit the new migration folder. Pull before creating a migration, and never edit one that is already merged.
 5. **Client:** `await call('GET', '/api/water/zones')` from `shared/api`. `const { user } = useAuth()` from `shared/auth/authContext` says whether someone is logged in.
-6. **API keys:** put them in `server/.env` (and in Render's environment settings), add the name to `server/.env.example`, read them with `process.env`.
+6. **Locks:** online the database is TiDB, not MariaDB. There, a normal read after `SELECT … FOR UPDATE` misses what others saved while you waited, unless the transaction has `{ isolationLevel: 'ReadCommitted' }` (see `sendReport` in `reportsController.js`).
+7. **API keys:** put them in `server/.env` (and in Render's environment settings), add the name to `server/.env.example`, read them with `process.env`.
 
 ## History
 
