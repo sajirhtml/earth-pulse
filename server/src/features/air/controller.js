@@ -5,9 +5,14 @@ import { isHexAddress } from './input.js'
 import { savedSnapshot } from './snapshots.js'
 
 // Sends the feeds' answer to the browser, or 502 if neither feed would give one.
+// X-Answer-Age says how many milliseconds ago the feed gave it, because an answer is reused for up
+// to 15 seconds. It's an age and not a time, since the browser's clock may be wrong. And it's a
+// header, so that an answer sent twice stays the same text (see readAnswer in the app's aircraft.js).
 export async function reply(res, answer) {
   try {
-    res.json(await answer)
+    const { answeredAt, ...body } = await answer
+    if (answeredAt) res.set('X-Answer-Age', String(Date.now() - answeredAt)) // a saved snapshot has none
+    res.json(body)
   } catch (error) {
     console.warn(`Aircraft feeds failed: ${error.message}`)
     res.status(502).json({ error: 'The aircraft feeds are not answering' })

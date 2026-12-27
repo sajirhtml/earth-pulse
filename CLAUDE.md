@@ -200,7 +200,7 @@ src/
 - When the next report comes in, a plane closes the gap in 1.5 s. New planes, and ones more than 20 km away, are there at once. Planes on the ground, demo traffic and saved positions stay where they were reported (`live` is false or missing), and with reduced motion so does everything else.
 - It redraws when the fastest plane has moved half a pixel: every 1.6 s at the zoom the app lands on, about every 0.3 s while following, 20 times a second at most.
 - Only the map and the HUD show these estimates. The cards, the alerts and what's saved use the reported positions, and both aircraft cards say so (`estimateNote`). Screen readers get the reported position too (`spoken` in `Rolling`).
-- The server repeats an answer for up to 15 s without saying how old it is. `readAnswer` in `aircraft.js` recognises one it has had before by its text and gives back the same aircraft with their first times (`answers.test.js`). Otherwise old positions would look new and planes would fly backwards.
+- The server repeats an answer for up to 15 s, and says how old it is in the `X-Answer-Age` header (milliseconds, `reply` in `controller.js`). The app counts "seen 2 seconds ago" from then. `readAnswer` in `aircraft.js` also recognises an answer it has had before by its text and gives back the same aircraft with their first times (`answers.test.js`). Otherwise old positions would look new and planes would fly backwards.
 
 ### Saved snapshots (the live map's database part)
 
@@ -397,7 +397,6 @@ If your layer throws, only your section shows an error card ("The Water layer st
 - The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
-- When several people look at the same area, one of them can get an answer the server already had, up to 15 s old, without knowing it. Their planes are then drawn a little behind and catch up with the next answer. Sending along when the server got the answer would solve it.
 - adsb.fi allows about 1 request a second and is for non-commercial use. adsb.lol is slower (5–25 s for a 250 nm circle).
 
 ## Git rules for this repo
