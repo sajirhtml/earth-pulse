@@ -199,13 +199,14 @@ export function queryCovers(outer, inner) {
   return gap + inner.radiusNm <= outer.radiusNm
 }
 
-// The server sends the same answer again for up to 15 seconds (AREA_CACHE_MS in feeds.js), without
-// saying so. "Seen 2 seconds ago" would then count from the wrong moment, and planes would fly
-// backwards. So the last answers are kept, and one with the same text gives the same aircraft again.
+// The server sends the same answer again for up to 15 seconds (AREA_CACHE_MS in feeds.js). "Seen 2
+// seconds ago" counts from when the server got it, so that's the time to read it with: otherwise old
+// positions look new, and planes fly backwards. The time is only as exact as the connection is quick.
+// So the last answers are kept too, and one with the same text gives exactly the same aircraft again.
 const REPEATS_MS = 15000
 const recentAnswers = new Map() // the text -> what readAnswer made of it
 
-/** The aircraft in an answer from our server, and when we first got it. */
+/** The aircraft in an answer from our server. `now` is when the server got it from the feed, and so is receivedAt. */
 export function readAnswer(text, now = Date.now()) {
   for (const [oldText, { receivedAt }] of recentAnswers) {
     if (now - receivedAt >= REPEATS_MS) recentAnswers.delete(oldText)
@@ -232,7 +233,9 @@ export function readAnswer(text, now = Date.now()) {
 async function fetchFromServer(url, signal) {
   const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) })
   if (!response.ok) throw new Error(`The server returned ${response.status}`)
-  return readAnswer(await response.text())
+  const age = Number(response.headers.get('X-Answer-Age')) || 0 // milliseconds; none on saved positions
+  const answeredAt = Date.now() - age // before the text is in, which can take a while
+  return readAnswer(await response.text(), answeredAt)
 }
 
 /** The top-bar notice when the map shows positions the server saved, because the feeds are down. */

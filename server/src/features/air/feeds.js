@@ -45,15 +45,17 @@ export function sharedCircle(lat, lon, radius) {
   ]
 }
 
-// `urlFor(feed)` says what to ask each feed.
+// `urlFor(feed)` says what to ask each feed. answeredAt is when it answered: the answer may be
+// sent again later, and then its age counts (see reply in controller.js).
 export async function askFeeds(urlFor) {
   let lastError
   for (const feed of FEEDS) {
     try {
       const response = await fetch(urlFor(feed), { signal: AbortSignal.timeout(feed.timeoutMs) })
       if (!response.ok) throw new Error(`${feed.name} returned ${response.status}`)
+      const answeredAt = Date.now()
       const data = await response.json()
-      return { source: feed.name, aircraft: data.aircraft ?? data.ac ?? [] }
+      return { source: feed.name, aircraft: data.aircraft ?? data.ac ?? [], answeredAt }
     } catch (error) {
       lastError = error // try the next feed
     }
