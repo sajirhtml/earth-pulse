@@ -4,15 +4,20 @@
 
 **Live aircraft, ships and your own location on one 3D globe.**
 
+### [Visit the live site →](https://earth-pulse-b4fx.onrender.com)
+
 ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
 ![MapLibre](https://img.shields.io/badge/MapLibre_GL-396CB2?logo=maplibre&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-000000?logo=express&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-010101?logo=socketdotio&logoColor=white)
 
-<img src="docs/screenshot.jpg" alt="Earth Pulse showing live aircraft over Bangladesh with flight details in side panels" width="100%">
+<a href="https://earth-pulse-b4fx.onrender.com"><img src="docs/screenshot.jpg" alt="Earth Pulse showing live aircraft over Bangladesh with flight details in side panels" width="100%"></a>
 
 </div>
+
+The live site runs on Render's free plan, so the first visit after a quiet period can take about a minute while the server wakes up.
 
 ## What it does
 
@@ -71,6 +76,13 @@ In a second terminal, from the project folder:
 
 ```sh
 npm run dev                 # website on http://localhost:5173
+```
+
+## Tests
+
+```sh
+npm test                    # the app's own logic
+cd server && npm test       # the API; needs MySQL running, uses its own test database
 ```
 
 ## Docs
