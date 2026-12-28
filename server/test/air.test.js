@@ -180,3 +180,25 @@ test('bad input gets 400 and never reaches the feeds', async () => {
   }
   assert.equal(calls.length, 0)
 })
+
+const busy = () => Promise.resolve(new Response('busy', { status: 429 }))
+
+test('when both feeds are busy, it waits a moment and asks again', async () => {
+  upstream = () => (calls.length <= 2 ? busy() : answer({ aircraft: [{ hex: 'def' }] }))
+  const { status, body } = await get('lat=-43&lon=73&radius=100')
+  assert.equal(status, 200)
+  assert.deepEqual(body, { source: 'adsb.fi', aircraft: [{ hex: 'def' }] })
+  assert.equal(calls.length, 3)
+})
+
+test('it gives up on busy feeds after three rounds', async () => {
+  upstream = busy
+  assert.equal((await get('lat=-60&lon=-120&radius=100')).status, 502)
+  assert.equal(calls.length, 6)
+})
+
+test('a feed that is broken, and not busy, is not asked again', async () => {
+  upstream = () => Promise.resolve(new Response('broken', { status: 500 }))
+  assert.equal((await get('lat=-60&lon=150&radius=100')).status, 502)
+  assert.equal(calls.length, 2)
+})
