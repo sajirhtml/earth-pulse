@@ -3,6 +3,7 @@ import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
 import { EMPTY_COLLECTION, sdfIcon, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
 import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
+import { viewBox } from './area'
 import './water.css'
 
 const REFRESH_MS = 15000
@@ -106,28 +107,6 @@ function latestReportTime(...values) {
       const latestTime = Date.parse(latest)
       return Number.isFinite(currentTime) && (!Number.isFinite(latestTime) || currentTime > latestTime) ? value : latest
     }, null)
-}
-
-function viewBox(bounds) {
-  let south = Math.max(-85, bounds.getSouth())
-  let north = Math.min(85, bounds.getNorth())
-  let west = Math.max(-180, bounds.getWest())
-  let east = Math.min(180, bounds.getEast())
-  const centerLat = (south + north) / 2
-  const centerLon = (west + east) / 2
-  let height = Math.max(0.1, north - south)
-  let width = Math.max(0.1, east - west)
-  const area = width * height
-  if (area > 100) {
-    const scale = Math.sqrt(100 / area)
-    width *= scale
-    height *= scale
-    south = centerLat - height / 2
-    north = centerLat + height / 2
-    west = centerLon - width / 2
-    east = centerLon + width / 2
-  }
-  return [south, west, north, east].map((number) => number.toFixed(3)).join(',')
 }
 
 function numberOrDash(value, suffix = '') {
