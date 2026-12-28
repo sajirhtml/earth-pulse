@@ -1,0 +1,105 @@
+import { test, before, after, beforeEach } from 'node:test'
+import assert from 'node:assert/strict'
+import { addAccount, startServer, request } from './helpers.js'
+import { prisma } from '../src/db.js'
+import { sampleWaterZones, SAMPLE_INTERVAL_MS, vesselCategory } from '../src/features/water/sampler.js'
+import { boundsFor, pointInPolygon } from '../src/features/water/zoneGeometry.js'
+
+const realFetch = globalThis.fetch
+let payload
+let server
+let ana
+let ben
+
+globalThis.fetch = (url, options) => {
+  if (String(url).startsWith('http://127.0.0.1')) return realFetch(url, options)
+  return Promise.resolve(new Response(JSON.stringify(payload)))
+}
+
+const send = (method, path, body, cookie) => request(server.url, method, `/api/water${path}`, body, cookie)
+const ship = (mmsi, coordinates, type, observedAt, name = '') => ({
+  type: 'Feature',
+  geometry: { type: 'Point', coordinates },
+  properties: { mmsi, name, type, seen: new Date(observedAt).toISOString() },
+})
+const collection = (features) => ({ type: 'FeatureCollection', features })
+
+before(async () => {
+  server = await startServer()
+  ana = await addAccount(server, 'water-sampler-ana')
+  ben = await addAccount(server, 'water-sampler-ben')
+})
+after(async () => {
+  globalThis.fetch = realFetch
+  await server.close()
+})
+beforeEach(async () => {
+  payload = collection([])
+  await prisma.waterZone.deleteMany({ where: { userId: { in: [ana.id, ben.id] } } })
+  await prisma.waterWatchlist.deleteMany({ where: { userId: { in: [ana.id, ben.id] } } })
+  await prisma.notification.deleteMany({ where: { userId: { in: [ana.id, ben.id] }, module: 'water' } })
+})
+
+test('polygon detection includes its edge and classifies AIS vessel types', () => {
+  const square = [[0, 0], [1, 0], [1, 1], [0, 1]]
+  assert.equal(pointInPolygon([0.5, 0.5], square), true)
+  assert.equal(pointInPolygon([1, 0.5], square), true)
+  assert.equal(pointInPolygon([1.1, 0.5], square), false)
+  assert.equal(vesselCategory(30), 'fishing')
+  assert.equal(vesselCategory(65), 'passenger')
+  assert.equal(vesselCategory(70), 'cargo')
+  assert.equal(vesselCategory(80), 'tanker')
+  assert.equal(vesselCategory(40), 'other')
+  assert.equal(vesselCategory(null), 'unknown')
+  assert.throws(() => boundsFor([[0, 0], [11, 0], [11, 11]]), /100-square-degree/)
+})
+
+test('zone scans count vessel types, log observed crossings, and notify only for watched vessels', async () => {
+  const zone = await prisma.waterZone.create({
+    data: { userId: ana.id, name: 'Harbor', corners: JSON.stringify([[0, 0], [1, 0], [1, 1], [0, 1]]) },
+  })
+  await prisma.waterWatchlist.create({ data: { userId: ana.id, mmsi: '111111111', name: 'Cargo One' } })
+  const firstAt = Date.now() - 3 * SAMPLE_INTERVAL_MS
+
+  payload = collection([
+    ship('111111111', [0.5, 0.5], 70, firstAt, 'Cargo One'),
+    ship('222222222', [0.7, 0.7], 30, firstAt, 'Fishing One'),
+    ship('333333333', [0.6, 0.6], 80, firstAt, 'Tanker One'),
+  ])
+  await sampleWaterZones(firstAt)
+  assert.equal(await prisma.waterZoneEvent.count({ where: { zoneId: zone.id } }), 0)
+  const firstChart = await send('GET', `/zones/${zone.id}/traffic`, undefined, ana.cookie)
+  assert.equal(firstChart.status, 200)
+  assert.equal(firstChart.body.samples[0].cargo, 1)
+  assert.equal(firstChart.body.samples[0].fishing, 1)
+  assert.equal(firstChart.body.samples[0].tanker, 1)
+
+  const leftAt = firstAt + SAMPLE_INTERVAL_MS
+  payload = collection([
+    ship('111111111', [1.05, 0.5], 70, leftAt, 'Cargo One'),
+    ship('222222222', [0.7, 0.7], 30, leftAt, 'Fishing One'),
+    ship('333333333', [0.6, 1.05], 80, leftAt, 'Tanker One'),
+  ])
+  await sampleWaterZones(leftAt)
+  const enterAt = leftAt + SAMPLE_INTERVAL_MS
+  payload = collection([
+    ship('111111111', [0.5, 0.5], 70, enterAt, 'Cargo One'),
+    ship('222222222', [0.7, 0.7], 30, enterAt, 'Fishing One'),
+    ship('333333333', [0.6, 1.05], 80, enterAt, 'Tanker One'),
+  ])
+  await sampleWaterZones(enterAt)
+
+  const events = await send('GET', `/zones/${zone.id}/events`, undefined, ana.cookie)
+  assert.deepEqual(
+    events.body.events.map(({ mmsi, event }) => `${mmsi}:${event}`).sort(),
+    ['111111111:ENTER', '111111111:EXIT', '333333333:EXIT'].sort(),
+  )
+  assert.deepEqual(
+    (await prisma.notification.findMany({ where: { userId: ana.id, module: 'water', target: '111111111' } }))
+      .map((item) => item.title)
+      .sort(),
+    ['Watched vessel entered Harbor', 'Watched vessel left Harbor'].sort(),
+  )
+  assert.equal(await prisma.notification.count({ where: { userId: ana.id, module: 'water', target: '333333333' } }), 0)
+  assert.equal((await send('GET', `/zones/${zone.id}/events`, undefined, ben.cookie)).status, 404)
+})

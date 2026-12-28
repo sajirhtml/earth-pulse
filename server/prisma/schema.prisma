@@ -23,15 +23,16 @@ model User {
   temporaryPasswordUntil DateTime? // set while the password is one an admin made; it stops working then
   lastLoginAt            DateTime?
 
-  notifications     Notification[]
-  reports           Report[]          @relation("sender")
-  closedReports     Report[]          @relation("closer")
-  announcements     Announcement[]
+  notifications        Notification[]
+  reports              Report[]              @relation("sender")
+  closedReports        Report[]              @relation("closer")
+  announcements        Announcement[]
   airWatchlist         AirWatchlist[]
   airRegions           AirRegion[]
   airRecentSearches    AirRecentSearch[]
   landTrafficIncidents LandTrafficIncident[]
   waterZones           WaterZone[]
+  waterWatchlist       WaterWatchlist[]
 }
 
 enum Role {
@@ -196,14 +197,14 @@ model LandRoadSegment {
 
 // Land: a road incident (accident, closure, roadworks, jam, flooding), served by /api/land/incidents.
 model LandTrafficIncident {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   userId      Int?
-  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  type        String   @db.VarChar(30) // accident | road_closed | roadworks | jam | flooding
-  title       String   @db.VarChar(100)
-  description String   @default("") @db.VarChar(500)
-  severity    String   @default("moderate") @db.VarChar(20) // low | moderate | high
-  roadName    String   @default("") @db.VarChar(100)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type        String    @db.VarChar(30) // accident | road_closed | roadworks | jam | flooding
+  title       String    @db.VarChar(100)
+  description String    @default("") @db.VarChar(500)
+  severity    String    @default("moderate") @db.VarChar(20) // low | moderate | high
+  roadName    String    @default("") @db.VarChar(100)
   latitude    Float
   longitude   Float
   active      Boolean   @default(true)
@@ -224,7 +225,75 @@ model WaterZone {
   corners   String   @db.Text
   createdAt DateTime @default(now())
 
+  events   WaterZoneEvent[]
+  presence WaterZonePresence[]
+  samples  WaterZoneTrafficSample[]
+
   @@index([userId])
+}
+
+// Water: vessels a user wants to keep track of, with private notes.
+model WaterWatchlist {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mmsi      String   @db.VarChar(9)
+  name      String   @default("") @db.VarChar(100)
+  notes     String   @default("") @db.VarChar(1000)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, mmsi])
+  @@index([mmsi])
+}
+
+// Water: a vessel's last observed position relative to a zone, used to detect crossings.
+model WaterZonePresence {
+  zoneId     Int
+  zone       WaterZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  mmsi       String    @db.VarChar(9)
+  name       String    @default("") @db.VarChar(100)
+  typeCode   Int?
+  latitude   Float
+  longitude  Float
+  inside     Boolean   @default(true)
+  observedAt DateTime
+
+  @@id([zoneId, mmsi])
+  @@index([mmsi])
+}
+
+// Water: observed entry and exit positions, kept for 30 days.
+model WaterZoneEvent {
+  id         Int       @id @default(autoincrement())
+  zoneId     Int
+  zone       WaterZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  mmsi       String    @db.VarChar(9)
+  name       String    @default("") @db.VarChar(100)
+  typeCode   Int?
+  event      String    @db.VarChar(5) // ENTER | EXIT
+  latitude   Float
+  longitude  Float
+  observedAt DateTime
+
+  @@index([zoneId, observedAt])
+  @@index([mmsi, observedAt])
+}
+
+// Water: vessel counts by AIS type, sampled every five minutes and kept for a week.
+model WaterZoneTrafficSample {
+  id        Int       @id @default(autoincrement())
+  zoneId    Int
+  zone      WaterZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  at        DateTime
+  cargo     Int
+  tanker    Int
+  passenger Int
+  fishing   Int
+  other     Int
+  unknown   Int
+
+  @@unique([zoneId, at])
+  @@index([at])
 }
 
 // Water: a reported ship position from the visible map area, retained for one week.

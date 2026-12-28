@@ -3,6 +3,7 @@ import { call } from '../../shared/api'
 import { useAuth } from '../../shared/auth/authContext'
 import { EMPTY_COLLECTION, suppressMapFeatureClicks, useGeoJsonSource, useMapLayer } from '../../shared/map/mapHooks'
 import { useMap } from '../../shared/map/mapContext'
+import WaterZoneActivity from './WaterZoneActivity'
 
 const MAX_CORNERS = 100
 const MAX_ZONES = 5
@@ -82,13 +83,21 @@ function draftFeatures(corners) {
   }
 }
 
-export default function WaterZones() {
+export default function WaterZones({ onShowVessel }) {
   const { ready, user, openLogin } = useAuth()
   const userId = user?.id ?? null
-  return <WaterZonesContent key={userId ?? 'visitor'} ready={ready} userId={userId} openLogin={openLogin} />
+  return (
+    <WaterZonesContent
+      key={userId ?? 'visitor'}
+      ready={ready}
+      userId={userId}
+      openLogin={openLogin}
+      onShowVessel={onShowVessel}
+    />
+  )
 }
 
-function WaterZonesContent({ ready, userId, openLogin }) {
+function WaterZonesContent({ ready, userId, openLogin, onShowVessel }) {
   const map = useMap()
   const [zoneState, setZoneState] = useState({
     userId: null,
@@ -102,6 +111,7 @@ function WaterZonesContent({ ready, userId, openLogin }) {
   const [name, setName] = useState('')
   const [editingZone, setEditingZone] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [activityZoneId, setActivityZoneId] = useState(null)
 
   const zones = useMemo(
     () => zoneState.userId === userId ? zoneState.zones : [],
@@ -109,6 +119,7 @@ function WaterZonesContent({ ready, userId, openLogin }) {
   )
   const loading = Boolean(ready && userId !== null && zoneState.userId !== userId) || zoneState.loading
   const error = zoneState.userId === userId ? zoneState.error : ''
+  const activityZone = zones.find((zone) => zone.id === activityZoneId) ?? zones[0]
   const savedZones = useMemo(() => (zones.length ? zoneFeatures(zones) : EMPTY_COLLECTION), [zones])
   const draftZone = useMemo(() => (draft.length ? draftFeatures(draft) : EMPTY_COLLECTION), [draft])
 
@@ -323,6 +334,19 @@ function WaterZonesContent({ ready, userId, openLogin }) {
                   ))}
                 </ul>
               )}
+          {zoneState.loaded && zones.length > 0 && activityZone && (
+            <div className="water-zone-activity-picker">
+              <label htmlFor="water-zone-activity-choice">Activity for</label>
+              <select
+                id="water-zone-activity-choice"
+                value={activityZone.id}
+                onChange={(event) => setActivityZoneId(Number(event.target.value))}
+              >
+                {zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name}</option>)}
+              </select>
+              <WaterZoneActivity key={activityZone.id} zoneId={activityZone.id} onShowVessel={onShowVessel} />
+            </div>
+          )}
         </>
       ) : (
         <div className="water-zone-login">

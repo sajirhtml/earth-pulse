@@ -12,7 +12,12 @@ const TEMPORARY_MS = 24 * 60 * 60 * 1000
 
 // What people save: the list's name in schema.prisma, and what to call it. Admins see how many
 // there are, never what they are. Water and Land can add a line for each table of theirs.
-const SAVED = { airWatchlist: 'Watched aircraft', airRegions: 'Tracked areas', waterZones: 'Water zones' }
+const SAVED = {
+  airWatchlist: 'Watched aircraft',
+  airRegions: 'Tracked areas',
+  waterZones: 'Water zones',
+  waterWatchlist: 'Watched vessels',
+}
 
 // GET /api/admin/stats
 export async function showStats(req, res) {

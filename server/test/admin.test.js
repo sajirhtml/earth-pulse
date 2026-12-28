@@ -42,6 +42,7 @@ test('the list shows who has an account and how much they saved, but not what', 
     name: 'Helsinki port',
     corners: [[24, 60], [25, 60], [25, 61]],
   }, ana.cookie)
+  await send('POST', '/api/water/watchlist', { mmsi: '123456789', name: 'Test vessel' }, ana.cookie)
 
   const [row] = (await list('?q=ana@test')).users
   const { createdAt, lastLoginAt, ...details } = row
@@ -52,6 +53,7 @@ test('the list shows who has an account and how much they saved, but not what', 
       { what: 'Watched aircraft', count: 2 },
       { what: 'Tracked areas', count: 0 },
       { what: 'Water zones', count: 1 },
+      { what: 'Watched vessels', count: 1 },
     ],
   })
   assert.doesNotMatch(JSON.stringify(await list()), /secret|password"|\$2/)

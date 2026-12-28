@@ -1,9 +1,12 @@
 import { prisma } from '../../db.js'
 import { idFromUrl } from '../../shared/input.js'
+import { boundsFor } from './zoneGeometry.js'
 
 const MAX_NAME_LENGTH = 40
 const MAX_CORNERS = 100
 const MAX_ZONES = 5
+const KEEP_SAMPLE_MS = 7 * 24 * 60 * 60 * 1000
+const EVENT_LIMIT = 50
 
 const toZone = ({ id, name, corners }) => ({
   id,
@@ -35,6 +38,11 @@ function readZone(body) {
     || new Set(corners.map(([longitude, latitude]) => `${longitude},${latitude}`)).size < 3
   ) {
     return { error: `A zone needs 3 to ${MAX_CORNERS} valid, distinct corners` }
+  }
+  try {
+    boundsFor(corners)
+  } catch (error) {
+    return { error: error.message }
   }
   return { name, corners }
 }
@@ -89,4 +97,31 @@ export async function deleteZone(req, res) {
     : await prisma.waterZone.deleteMany({ where: { id, userId: req.user.id } })
   if (!count) return res.status(404).json({ error: 'No such zone' })
   res.sendStatus(204)
+}
+
+export async function zoneTraffic(req, res) {
+  const id = idFromUrl(req)
+  const zone = id === null ? null : await prisma.waterZone.findFirst({ where: { id, userId: req.user.id } })
+  if (!zone) return res.status(404).json({ error: 'No such zone' })
+
+  const samples = await prisma.waterZoneTrafficSample.findMany({
+    where: { zoneId: id, at: { gte: new Date(Date.now() - KEEP_SAMPLE_MS) } },
+    orderBy: { at: 'asc' },
+    select: { at: true, cargo: true, tanker: true, passenger: true, fishing: true, other: true, unknown: true },
+  })
+  res.json({ samples })
+}
+
+export async function zoneEvents(req, res) {
+  const id = idFromUrl(req)
+  const zone = id === null ? null : await prisma.waterZone.findFirst({ where: { id, userId: req.user.id } })
+  if (!zone) return res.status(404).json({ error: 'No such zone' })
+
+  const events = await prisma.waterZoneEvent.findMany({
+    where: { zoneId: id },
+    orderBy: { observedAt: 'desc' },
+    take: EVENT_LIMIT,
+    select: { id: true, mmsi: true, name: true, typeCode: true, event: true, observedAt: true },
+  })
+  res.json({ events })
 }

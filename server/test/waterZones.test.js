@@ -72,6 +72,7 @@ test('zone names and polygon corners are validated for create and update', async
     { name: 'Bad coordinate', corners: [[181, 60], [25, 60], [25, 61]] },
     { name: 'Not a number', corners: [[24, 60], ['25', 60], [25, 61]] },
     { name: 'Too many', corners: Array.from({ length: 101 }, (_, index) => [index % 180, index % 90]) },
+    { name: 'Too large to monitor', corners: [[0, 0], [11, 0], [11, 11]] },
   ]
   for (const body of invalid) {
     assert.equal((await send('POST', '', body, ana)).status, 400)

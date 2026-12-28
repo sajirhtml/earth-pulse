@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
 import { EMPTY_COLLECTION, sdfIcon, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
-import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
+import { useOpenRequest, useReportStatus, useSelection } from '../../shared/layers/layerContext'
 import { useAuth } from '../../shared/auth/authContext'
 import { viewBox } from './area'
 import WaterZones from './WaterZones'
+import WaterWatchlist from './WaterWatchlist'
 import './water.css'
 
 const REFRESH_MS = 15000
@@ -311,6 +312,37 @@ export default function WaterLayer() {
     }
   }
 
+  async function loadVessel(target, signal) {
+    const id = String(target ?? '')
+    if (!/^\d{9}$/.test(id)) return
+    try {
+      const response = await fetch(`/api/water/vessels/${encodeURIComponent(id)}`, { signal })
+      if (!response.ok) throw new Error(`Vessel details returned ${response.status}`)
+      const payload = await response.json()
+      if (signal?.aborted) return
+      const properties = payload.properties ?? payload
+      const feature = payload.geometry
+        ? payload
+        : { type: 'Feature', geometry: null, properties: { ...properties, mmsi: id } }
+      followedFeatureRef.current = feature
+      setFollowing({ mmsi: id, feature })
+      setDetailsState({ mmsi: id, data: properties, error: '' })
+      select(id)
+      if (feature.geometry?.type === 'Point' && Array.isArray(feature.geometry.coordinates)) {
+        flyTo(map, feature.geometry.coordinates, 6)
+      }
+    } catch {
+      if (signal?.aborted) return
+      const feature = { type: 'Feature', geometry: null, properties: { mmsi: id } }
+      followedFeatureRef.current = feature
+      setFollowing({ mmsi: id, feature })
+      setDetailsState({ mmsi: id, data: null, error: 'Reported voyage details are temporarily unavailable.' })
+      select(id)
+    }
+  }
+
+  useOpenRequest(loadVessel)
+
   useEffect(() => {
     if (!following?.mmsi) return undefined
     let active = true
@@ -527,7 +559,8 @@ export default function WaterLayer() {
         <span className="globe-label-key">{properties.name || 'Unknown vessel'}</span>
         <span className="globe-label-value">MMSI {properties.mmsi}</span>
       </MapLabel>}
-      <WaterZones />
+      <WaterZones onShowVessel={loadVessel} />
+      <WaterWatchlist selected={selected} onShowVessel={loadVessel} />
     </>
   )
 }

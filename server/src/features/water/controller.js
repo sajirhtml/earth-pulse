@@ -24,8 +24,17 @@ async function requestJson(url) {
   return response.json()
 }
 
-async function vesselsInArea(bounds) {
+async function requestVesselsInArea(bounds) {
   const [south, west, north, east] = bounds
+  const url = new URL(`${AIS_API}/vessels`)
+  url.searchParams.set('bbox', `${south},${west},${north},${east}`)
+  url.searchParams.set('max_age_moving', '30m')
+  url.searchParams.set('kind', 'vessel')
+  return requestJson(url)
+    .then((payload) => ({ payload, fetchedAt: new Date() }))
+}
+
+async function vesselsInArea(bounds) {
   const key = bounds.join(',')
   for (const [cachedKey, entry] of areaCache) {
     if (entry.expires <= Date.now()) areaCache.delete(cachedKey)
@@ -33,18 +42,20 @@ async function vesselsInArea(bounds) {
   const cached = areaCache.get(key)
   if (cached && cached.expires > Date.now()) return cached.promise
 
-  const url = new URL(`${AIS_API}/vessels`)
-  url.searchParams.set('bbox', `${south},${west},${north},${east}`)
-  url.searchParams.set('max_age_moving', '30m')
-  url.searchParams.set('kind', 'vessel')
-  const promise = requestJson(url)
-    .then((payload) => ({ payload, fetchedAt: new Date() }))
+  const promise = requestVesselsInArea(bounds)
     .catch((error) => {
       areaCache.delete(key)
       throw error
     })
   areaCache.set(key, { expires: Date.now() + CACHE_MS, promise })
   return promise
+}
+
+export async function fetchVesselsInBounds(bounds, { fresh = false } = {}) {
+  const parsed = parseBounds(bounds.join(','))
+  if (!parsed) throw new Error('The saved zone is too large for one AIS coverage request')
+  if (fresh) return (await requestVesselsInArea(parsed)).payload
+  return (await vesselsInArea(parsed)).payload
 }
 
 export async function listVessels(req, res) {
