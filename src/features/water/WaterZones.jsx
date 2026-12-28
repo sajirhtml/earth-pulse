@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { call } from '../../shared/api'
 import { useAuth } from '../../shared/auth/authContext'
-import { EMPTY_COLLECTION, useGeoJsonSource, useMapLayer } from '../../shared/map/mapHooks'
+import { EMPTY_COLLECTION, suppressMapFeatureClicks, useGeoJsonSource, useMapLayer } from '../../shared/map/mapHooks'
 import { useMap } from '../../shared/map/mapContext'
 
 const MAX_CORNERS = 100
@@ -128,6 +128,7 @@ export default function WaterZones() {
     const doubleClickWasEnabled = map.doubleClickZoom.isEnabled()
     const canvas = map.getCanvas()
     const previousCursor = canvas.style.cursor
+    const enableFeatureClicks = suppressMapFeatureClicks(map)
     map.doubleClickZoom.disable()
     canvas.style.cursor = 'crosshair'
 
@@ -139,6 +140,7 @@ export default function WaterZones() {
     map.on('click', addCorner)
     return () => {
       map.off('click', addCorner)
+      enableFeatureClicks()
       if (doubleClickWasEnabled) map.doubleClickZoom.enable()
       else map.doubleClickZoom.disable()
       canvas.style.cursor = previousCursor

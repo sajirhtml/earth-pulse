@@ -1,4 +1,4 @@
-import { recordAreaPositions, recordVesselDetails } from './positions.js'
+import { recordVesselDetails } from './positions.js'
 
 const AIS_API = 'https://ais.openwaters.io/v1'
 const USER_AGENT = 'EarthPulse/1.0 (https://github.com/sajirhtml/earth-pulse)'
@@ -59,7 +59,6 @@ export async function listVessels(req, res) {
     console.warn(`AIS area feed failed: ${error.message}`)
     return res.status(502).json({ error: 'The AIS service is not answering' })
   }
-  await recordAreaPositions(answer.payload.features, answer.fetchedAt)
   res.json(answer.payload)
 }
 
@@ -73,8 +72,11 @@ export async function getVessel(req, res) {
     console.warn(`AIS vessel details failed: ${error.message}`)
     return res.status(502).json({ error: 'Vessel details are not answering' })
   }
-  await recordVesselDetails(vessel)
   res.json(vessel)
+  if (req.query.record === '1') {
+    void recordVesselDetails(vessel)
+      .catch((error) => console.warn(`Could not save a followed vessel position: ${error.message}`))
+  }
 }
 
 export async function searchVessels(req, res) {

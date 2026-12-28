@@ -35,7 +35,7 @@ npm test
 npm run build
 ```
 
-In development, Vite sends everything under `/api` to the Express server (`vite.config.js`). When deployed, Express serves the built app and the API from one address; see `docs/deploy.md`.
+In development, Vite sends everything under `/api` to the Express server (`vite.config.js`). When deployed, Express serves the built app and the API from one address. `render.yaml` has Render's settings, and `docs/deploy.md` the steps.
 
 Aircraft come from `GET /api/air/aircraft`: the server asks adsb.fi first and adsb.lol second (free, no key) and reuses each answer for 15 s. Each answer is also saved in the `AirSnapshot` table; if both feeds fail, the server sends the saved planes for that area instead (see "Saved snapshots"). If there are none, or the server is off, the app keeps the last aircraft (4 demo aircraft at first) and shows "Live air feed unavailable" in the top bar.
 
@@ -200,7 +200,7 @@ src/
 - When the next report comes in, a plane closes the gap in 1.5 s. New planes, and ones more than 20 km away, are there at once. Planes on the ground, demo traffic and saved positions stay where they were reported (`live` is false or missing), and with reduced motion so does everything else.
 - It redraws when the fastest plane has moved half a pixel: every 1.6 s at the zoom the app lands on, about every 0.3 s while following, 20 times a second at most.
 - Only the map and the HUD show these estimates. The cards, the alerts and what's saved use the reported positions, and both aircraft cards say so (`estimateNote`). Screen readers get the reported position too (`spoken` in `Rolling`).
-- The server repeats an answer for up to 15 s without saying how old it is. `readAnswer` in `aircraft.js` recognises one it has had before by its text and gives back the same aircraft with their first times (`answers.test.js`). Otherwise old positions would look new and planes would fly backwards.
+- The server repeats an answer for up to 15 s, and says how old it is in the `X-Answer-Age` header (milliseconds, `reply` in `controller.js`). The app counts "seen 2 seconds ago" from then. `readAnswer` in `aircraft.js` also recognises an answer it has had before by its text and gives back the same aircraft with their first times (`answers.test.js`). Otherwise old positions would look new and planes would fly backwards.
 
 ### Saved snapshots (the live map's database part)
 
@@ -253,7 +253,7 @@ These run in priority order:
 1. Any aircraft in view squawking 7500 / 7600 / 7700 → **Critical** (red)
 2. Selected aircraft below 3 km and descending faster than 10 m/s → **Watch** (amber)
 3. Selected aircraft on the ground → **On ground**
-4. Otherwise → **Nominal**, cruising summary
+4. Otherwise → **Nominal**: climbing, descending or cruising, or just "flying" if it sends no vertical rate. Below 2.5 m/s up or down counts as cruising, because level planes report small changes all the time (tested in `alert.test.js`)
 
 ## Design system
 
@@ -330,7 +330,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 3. **Table:** add a model to `server/prisma/schema.prisma`, prefixed with your module (`WaterZone`). Link it to its owner with a `userId` field and a relation to `User`.
 4. **Migrate:** stop the server, run `npx prisma migrate dev --name add_water_zone` in `server/`, start it again. Commit the new migration folder. Pull before creating a migration, and never edit one that is already merged.
 5. **Client:** `await call('GET', '/api/water/zones')` from `shared/api`. `const { user } = useAuth()` from `shared/auth/authContext` says whether someone is logged in.
-6. **API keys:** put them in `server/.env` (and in Render's environment settings), add the name to `server/.env.example`, read them with `process.env`.
+6. **Locks:** online the database is TiDB, not MariaDB. There, a normal read after `SELECT … FOR UPDATE` misses what others saved while you waited, unless the transaction has `{ isolationLevel: 'ReadCommitted' }` (see `sendReport` in `reportsController.js`).
+7. **API keys:** put them in `server/.env` (and in Render's environment settings), add the name to `server/.env.example`, read them with `process.env`.
 
 ## History
 
@@ -397,7 +398,6 @@ If your layer throws, only your section shows an error card ("The Water layer st
 - The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
-- When several people look at the same area, one of them can get an answer the server already had, up to 15 s old, without knowing it. Their planes are then drawn a little behind and catch up with the next answer. Sending along when the server got the answer would solve it.
 - adsb.fi allows about 1 request a second and is for non-commercial use. adsb.lol is slower (5–25 s for a 250 nm circle).
 
 ## Git rules for this repo

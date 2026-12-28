@@ -62,27 +62,13 @@ export function toPosition(feature, fetchedAt = new Date()) {
   }
 }
 
-export async function recordAreaPositions(features, fetchedAt) {
-  if (!Array.isArray(features)) return
-  const rows = features.map((feature) => toPosition(feature, fetchedAt)).filter(Boolean)
-  if (rows.length) await prisma.waterPosition.createMany({ data: rows, skipDuplicates: true })
-}
-
 export async function recordVesselDetails(feature) {
   const rawSeen = feature?.properties?.seen ?? feature?.properties?.last_seen
   if (rawSeen == null || rawSeen === '') return
   const row = toPosition(feature)
   if (!row) return
 
-  const { mmsi, observedAt: reportAt, ...fields } = row
-  const update = Object.fromEntries(
-    Object.entries(fields).filter(([, value]) => value !== null && value !== ''),
-  )
-  await prisma.waterPosition.upsert({
-    where: { mmsi_observedAt: { mmsi, observedAt: reportAt } },
-    create: row,
-    update,
-  })
+  await prisma.waterPosition.createMany({ data: [row], skipDuplicates: true })
 }
 
 export function deleteExpiredPositions(now = Date.now()) {

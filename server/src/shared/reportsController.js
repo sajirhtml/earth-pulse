@@ -39,7 +39,9 @@ export async function sendReport(req, res) {
     await tx.$queryRaw`SELECT id FROM User WHERE id = ${userId} FOR UPDATE`
     if ((await tx.report.count({ where: { userId, closedAt: null } })) >= MAX_OPEN) return null
     return tx.report.create({ data: { userId, topic, message: text } })
-  })
+    // So that the count includes reports saved while this one waited. By default TiDB, the online
+    // database, counts them as they were before the wait.
+  }, { isolationLevel: 'ReadCommitted' })
   if (!report) {
     return res.status(409).json({ error: `You have ${MAX_OPEN} open reports. Wait until an admin has answered one.` })
   }

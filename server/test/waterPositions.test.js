@@ -37,7 +37,7 @@ beforeEach(async () => {
   await prisma.waterPosition.deleteMany({ where: { mmsi: { in: ['123456789', '234567890', '345678901', '456789012'] } } })
 })
 
-test('stores visible-area positions and the vessel fields used by the map and details card', async () => {
+test('area answers are returned but never save every ship in the viewport', async () => {
   const seen = '2026-12-25T09:00:00.000Z'
   upstream = () => collection([fixture({
     mmsi: '123456789',
@@ -47,58 +47,64 @@ test('stores visible-area positions and the vessel fields used by the map and de
     cog: 198,
     destination: 'Rotterdam',
     seen,
-  })])
-
-  const response = await sendArea(nextArea())
-  assert.equal(response.status, 200)
-
-  const row = await prisma.waterPosition.findUnique({
-    where: { mmsi_observedAt: { mmsi: '123456789', observedAt: new Date(seen) } },
-  })
-  assert.deepEqual(
-    [row.name, row.typeCode, row.latitude, row.longitude, row.speed, row.course, row.destination],
-    ['Cargo One', 70, 60.1, 24.95, 12.3, 198, 'Rotterdam'],
-  )
-})
-
-test('repeated feed responses do not store the same AIS report twice', async () => {
-  const seen = '2026-12-25T09:01:00.000Z'
-  upstream = () => collection([fixture({ mmsi: '234567890', seen })])
+  }), fixture({ mmsi: '234567890', seen })])
   const bbox = nextArea()
 
-  await sendArea(bbox)
-  await sendArea(bbox)
-
-  assert.equal(await prisma.waterPosition.count({ where: { mmsi: '234567890' } }), 1)
+  const first = await sendArea(bbox)
+  const cached = await sendArea(bbox)
+  assert.equal(first.status, 200)
+  assert.equal(cached.status, 200)
+  assert.equal(first.body.features.length, 2)
+  assert.equal(await prisma.waterPosition.count(), 0)
 })
 
-test('ignores vessels without a valid MMSI or geographic position', async () => {
-  upstream = () => collection([
-    fixture({ mmsi: 'bad-mmsi', seen: '2026-12-25T09:01:30.000Z' }),
-    {
-      ...fixture({ mmsi: '234567890', seen: '2026-12-25T09:01:30.000Z' }),
-      geometry: { type: 'Point', coordinates: [190, 60] },
-    },
-  ])
-
-  const response = await sendArea(nextArea())
-  assert.equal(response.status, 200)
-  assert.equal(await prisma.waterPosition.count({ where: { mmsi: '234567890' } }), 0)
-})
-
-test('selected-ship details fill in destination on the matching position report', async () => {
+test('only followed-ship details are saved, once per reported position', async () => {
   const seen = '2026-12-25T09:02:00.000Z'
   upstream = (url) => url.endsWith('/vessels/345678901')
     ? fixture({ mmsi: '345678901', name: 'Passenger One', seen, particulars: { destination: 'Oslo' } })
     : collection([fixture({ mmsi: '345678901', name: 'Passenger One', seen })])
 
-  await sendArea(nextArea())
-  const details = await request(server.url, 'GET', '/api/water/vessels/345678901')
-  assert.equal(details.status, 200)
+  assert.equal((await request(server.url, 'GET', '/api/water/vessels/345678901')).status, 200)
+  assert.equal(await prisma.waterPosition.count({ where: { mmsi: '345678901' } }), 0)
+  assert.equal((await request(server.url, 'GET', '/api/water/vessels/345678901?record=1')).status, 200)
+  assert.equal((await request(server.url, 'GET', '/api/water/vessels/345678901?record=1')).status, 200)
 
   const rows = await prisma.waterPosition.findMany({ where: { mmsi: '345678901' } })
   assert.equal(rows.length, 1)
   assert.equal(rows[0].destination, 'Oslo')
+})
+
+test('a failed history write does not delay or fail the live vessel response', async () => {
+  const seen = '2026-12-25T09:03:00.000Z'
+  upstream = () => fixture({ mmsi: '123456789', name: 'Cargo One', seen })
+  let startSaving
+  let failSaving
+  const savingStarted = new Promise((resolve) => { startSaving = resolve })
+  const pendingWrite = new Promise((resolve, reject) => { failSaving = reject })
+  const delegate = prisma.waterPosition
+  const originalCreateMany = delegate.createMany
+  const originalWarn = console.warn
+  let writeCalls = 0
+  let warning
+  delegate.createMany = () => {
+    writeCalls += 1
+    startSaving()
+    return pendingWrite
+  }
+  console.warn = (message) => { warning = message }
+  try {
+    const response = await request(server.url, 'GET', '/api/water/vessels/123456789?record=1')
+    assert.equal(response.status, 200)
+    await savingStarted
+    failSaving(new Error('database offline'))
+    await new Promise((resolve) => setImmediate(resolve))
+
+    assert.equal(writeCalls, 1)
+    assert.match(warning, /Could not save a followed vessel position/)
+  } finally {
+    delegate.createMany = originalCreateMany
+    console.warn = originalWarn
+  }
 })
 
 test('prunes reports older than seven days, retaining recent reports', async () => {

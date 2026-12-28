@@ -37,6 +37,31 @@ test('returns aircraft and which feed they came from, and reuses the answer', as
   assert.equal(calls.length, 1)
 })
 
+// How long ago our server got the answer it sends, in milliseconds (see reply in controller.js).
+async function askForAge(query) {
+  const response = await realFetch(`${server.url}/api/air/aircraft?${query}`)
+  return { age: Number(response.headers.get('x-answer-age') ?? NaN), text: await response.text() }
+}
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+test('a repeated answer says how old it is, and is otherwise the same', async () => {
+  const first = await askForAge('lat=-41&lon=71&radius=100')
+  await wait(400)
+  const second = await askForAge('lat=-41&lon=71&radius=100')
+  assert.equal(calls.length, 1)
+  assert.equal(second.text, first.text)
+  assert.ok(second.age - first.age >= 350, `first ${first.age} ms, second ${second.age} ms`)
+})
+
+test('the time a slow feed takes does not count as age', async () => {
+  upstream = async () => {
+    await wait(600)
+    return answer({ aircraft: [] })
+  }
+  const { age } = await askForAge('lat=-42&lon=72&radius=100')
+  assert.ok(age >= 0 && age < 400, `${age} ms`)
+})
+
 test('visitors looking at nearly the same place share one request', async () => {
   await get('lat=33.801&lon=70.412&radius=100')
   await get('lat=33.774&lon=70.388&radius=90') // a few km away, slightly different screen
@@ -154,4 +179,26 @@ test('bad input gets 400 and never reaches the feeds', async () => {
     assert.equal((await get(query)).status, 400, query)
   }
   assert.equal(calls.length, 0)
+})
+
+const busy = () => Promise.resolve(new Response('busy', { status: 429 }))
+
+test('when both feeds are busy, it waits a moment and asks again', async () => {
+  upstream = () => (calls.length <= 2 ? busy() : answer({ aircraft: [{ hex: 'def' }] }))
+  const { status, body } = await get('lat=-43&lon=73&radius=100')
+  assert.equal(status, 200)
+  assert.deepEqual(body, { source: 'adsb.fi', aircraft: [{ hex: 'def' }] })
+  assert.equal(calls.length, 3)
+})
+
+test('it gives up on busy feeds after three rounds', async () => {
+  upstream = busy
+  assert.equal((await get('lat=-60&lon=-120&radius=100')).status, 502)
+  assert.equal(calls.length, 6)
+})
+
+test('a feed that is broken, and not busy, is not asked again', async () => {
+  upstream = () => Promise.resolve(new Response('broken', { status: 500 }))
+  assert.equal((await get('lat=-60&lon=150&radius=100')).status, 502)
+  assert.equal(calls.length, 2)
 })

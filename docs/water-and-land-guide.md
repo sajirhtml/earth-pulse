@@ -289,7 +289,7 @@ Anything that must be saved (zones, places, trips) or that needs an API key goes
 
 Water's saved-zone feature is implemented: signed-in users can draw polygons on the map, name them, rename or redraw them, and delete them. It uses `WaterZone` and the authenticated `/api/water/zones` routes below; the browser UI is in `src/features/water/WaterZones.jsx`.
 
-Water also records each distinct AIS position report returned for the visible map area in `WaterPosition`. It stores the MMSI, name, AIS type code, coordinates, speed, course, available destination and report time; duplicate copies of the same report are skipped, and rows older than seven days are deleted hourly. It does not collect ships worldwide or ships outside areas people request.
+When someone follows a ship, Water records that ship's distinct AIS position reports in `WaterPosition` for up to seven days. The stored MMSI, name, AIS type code, coordinates, speed, course, destination and report time are intended for a future ship-history/replay view. Ordinary map-area loads do not write rows, and repeated reports for the same position are skipped.
 
 ### 6.1 The table
 
