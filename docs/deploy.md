@@ -40,7 +40,7 @@ To change one of these later, or to add another key, use **Environment** on the 
 - Your `https://....onrender.com` link opens the globe.
 - You can sign up, log out and log in again.
 - Live updates work: log in to the same account on two devices and change the password on one of them (**Your account**). The other one logs itself out within a few seconds.
-- The wait after too many wrong passwords is for one visitor, not for everybody. On a phone that uses mobile data, type a wrong password for your account 5 times. Then log in on your laptop with the right one. If the laptop has to wait too, the server sees the same address for both: change the `1` in `app.set('trust proxy', 1)` (`server/src/app.js`) to `2`, deploy and try again.
+- The wait after too many wrong passwords is for one visitor, not for everybody. On a phone that uses mobile data, type a wrong password for your account 5 times. Then log in on your laptop with the right one. The laptop must get in, and a 6th try on the phone must be told to wait. If not, Render has changed how many proxies it puts in front of the app: that number is `app.set('trust proxy', 3)` in `server/src/app.js`.
 
 ## If the admin's password is lost
 

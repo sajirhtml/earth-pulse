@@ -14,7 +14,10 @@ import reportsRoutes from './shared/reportsRoutes.js'
 
 export const app = express()
 
-app.set('trust proxy', 1) // Render sits in front of us; needed for the secure cookie
+// Online, a request passes Cloudflare and two of Render's own proxies before it reaches us. With 3,
+// req.ip is the visitor's address (the wrong-password limit counts by it), and the login cookie can
+// be secure. A higher number would let visitors make up an address.
+app.set('trust proxy', 3)
 app.use(express.json()) // reads JSON request bodies into req.body
 app.use(cookieParser()) // reads cookies into req.cookies
 
