@@ -287,9 +287,9 @@ Your cards and readout already come in and go out by themselves. If you add an a
 
 Anything that must be saved (zones, places, trips) or that needs an API key goes through the server. It takes four pieces. Here is a complete example, saving zones for Water. Land does the same with its own names.
 
-Water's saved-zone feature is implemented: signed-in users can draw polygons on the map, name them, rename or redraw them, and delete them. It uses `WaterZone` and the authenticated `/api/water/zones` routes below; the browser UI is in `src/features/water/WaterZones.jsx`.
+Water's saved-zone feature is implemented: signed-in users can draw polygons on the map, name them, rename or redraw them, and delete them. Each account can save up to five zones. It uses `WaterZone` and the authenticated `/api/water/zones` routes below; the browser UI is in `src/features/water/WaterZones.jsx`.
 
-When someone follows a ship, Water records that ship's distinct AIS position reports in `WaterPosition` for up to seven days. The stored MMSI, name, AIS type code, coordinates, speed, course, destination and report time are intended for a future ship-history/replay view. Ordinary map-area loads do not write rows, and repeated reports for the same position are skipped.
+When a signed-in user follows a ship, Water records that ship's distinct AIS position reports in `WaterPosition` for up to seven days. The stored MMSI, name, AIS type code, coordinates, speed, course, destination and report time are intended for a future ship-history/replay view. Ordinary map-area loads and anonymous detail requests do not write rows, and repeated reports for the same position are skipped.
 
 ### 6.1 The table
 

@@ -6,10 +6,15 @@ import { addZone, deleteZone, listZones, updateZone } from './zonesController.js
 
 const router = Router()
 
+function requireLoginWhenRecording(req, res, next) {
+  if (req.query.record === '1') return requireLogin(req, res, next)
+  next()
+}
+
 router.get('/vessels', listVessels)
 router.get('/vessels/search', searchVessels)
 router.get('/vessels/:mmsi/track', getVesselTrack)
-router.get('/vessels/:mmsi', getVessel)
+router.get('/vessels/:mmsi', requireLoginWhenRecording, getVessel)
 
 router.get('/zones', requireLogin, listZones)
 router.post('/zones', requireLogin, addZone)

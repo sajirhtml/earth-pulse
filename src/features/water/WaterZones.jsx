@@ -5,6 +5,7 @@ import { EMPTY_COLLECTION, suppressMapFeatureClicks, useGeoJsonSource, useMapLay
 import { useMap } from '../../shared/map/mapContext'
 
 const MAX_CORNERS = 100
+const MAX_ZONES = 5
 
 const ZONE_FILL = {
   id: 'water-zones-fill',
@@ -82,10 +83,20 @@ function draftFeatures(corners) {
 }
 
 export default function WaterZones() {
-  const map = useMap()
   const { ready, user, openLogin } = useAuth()
   const userId = user?.id ?? null
-  const [zoneState, setZoneState] = useState({ userId: null, zones: [], loading: false, error: '' })
+  return <WaterZonesContent key={userId ?? 'visitor'} ready={ready} userId={userId} openLogin={openLogin} />
+}
+
+function WaterZonesContent({ ready, userId, openLogin }) {
+  const map = useMap()
+  const [zoneState, setZoneState] = useState({
+    userId: null,
+    zones: [],
+    loading: false,
+    error: '',
+    loaded: false,
+  })
   const [drawing, setDrawing] = useState(false)
   const [draft, setDraft] = useState([])
   const [name, setName] = useState('')
@@ -114,10 +125,10 @@ export default function WaterZones() {
     let active = true
     call('GET', '/api/water/zones')
       .then(({ zones: loaded }) => {
-        if (active) setZoneState({ userId, zones: loaded, loading: false, error: '' })
+        if (active) setZoneState({ userId, zones: loaded, loading: false, error: '', loaded: true })
       })
       .catch((loadError) => {
-        if (active) setZoneState({ userId, zones: [], loading: false, error: loadError.message })
+        if (active) setZoneState({ userId, zones: [], loading: false, error: loadError.message, loaded: false })
       })
     return () => { active = false }
   }, [ready, userId])
@@ -187,6 +198,7 @@ export default function WaterZones() {
           zones: (current.userId === userId ? current.zones : []).map((item) => item.id === zone.id ? zone : item),
           loading: false,
           error: '',
+          loaded: true,
         }))
       } else {
         const { zone } = await call('POST', '/api/water/zones', body)
@@ -195,6 +207,7 @@ export default function WaterZones() {
           zones: [...(current.userId === userId ? current.zones : []), zone],
           loading: false,
           error: '',
+          loaded: true,
         }))
       }
       cancelEditing()
@@ -215,6 +228,7 @@ export default function WaterZones() {
         zones: (current.userId === userId ? current.zones : []).filter((item) => item.id !== zone.id),
         loading: false,
         error: '',
+        loaded: true,
       }))
     } catch (deleteError) {
       setZoneState((current) => ({ ...current, userId, error: deleteError.message }))
@@ -232,12 +246,20 @@ export default function WaterZones() {
 
       {!ready ? (
         <p className="card-note">Checking your account…</p>
-      ) : user ? (
+      ) : userId !== null ? (
         <>
           {!drawing && !editingZone && (
-            <button type="button" className="ghost-button" disabled={loading} onClick={() => startDrawing()}>
+            <button
+              type="button"
+              className="ghost-button"
+              disabled={loading || !zoneState.loaded || zones.length >= MAX_ZONES}
+              onClick={() => startDrawing()}
+            >
               Draw zone
             </button>
+          )}
+          {zoneState.loaded && zones.length >= MAX_ZONES && (
+            <p className="card-note">You can save up to {MAX_ZONES} zones. Delete one to draw another.</p>
           )}
 
           {(drawing || editingZone?.mode === 'rename') && (
@@ -282,11 +304,9 @@ export default function WaterZones() {
 
           {loading
             ? <p className="card-note">Loading your zones…</p>
-            : error
-              ? null
-              : zones.length === 0
+            : zoneState.loaded && zones.length === 0
               ? <p className="card-note">No saved zones yet. Draw one on the map to get started.</p>
-              : (
+              : zoneState.loaded && (
                 <ul className="row-list water-zone-list">
                   {zones.map((zone) => (
                     <li className="row water-zone-row" key={zone.id}>

@@ -3,6 +3,7 @@ import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
 import { EMPTY_COLLECTION, sdfIcon, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
 import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
+import { useAuth } from '../../shared/auth/authContext'
 import { viewBox } from './area'
 import WaterZones from './WaterZones'
 import './water.css'
@@ -151,6 +152,8 @@ function displayEta(value) {
 export default function WaterLayer() {
   const map = useMap()
   const viewport = useViewport()
+  const { user } = useAuth()
+  const canRecordHistory = Boolean(user?.id && !user.mustChangePassword)
   const { selectedId, select, isFree } = useSelection()
   const [feed, setFeed] = useState({ features: [], state: 'loading', updatedAt: null, message: '' })
   const [detailsState, setDetailsState] = useState({ mmsi: null, data: null, error: '' })
@@ -361,7 +364,7 @@ export default function WaterLayer() {
     async function loadDetails() {
       controller = new AbortController()
       try {
-        const record = isFollowing ? '?record=1' : ''
+        const record = isFollowing && canRecordHistory ? '?record=1' : ''
         const response = await fetch(`/api/water/vessels/${encodeURIComponent(mmsi)}${record}`, { signal: controller.signal })
         if (!response.ok) throw new Error(`Vessel details returned ${response.status}`)
         const payload = await response.json()
@@ -397,7 +400,7 @@ export default function WaterLayer() {
       clearTimeout(timer)
       controller?.abort()
     }
-  }, [mmsi, isFollowing, map])
+  }, [mmsi, isFollowing, map, canRecordHistory])
 
   useReportStatus({ state: feed.state, updatedAt: feed.updatedAt, message: feed.message })
 

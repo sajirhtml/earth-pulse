@@ -3,6 +3,7 @@ import { idFromUrl } from '../../shared/input.js'
 
 const MAX_NAME_LENGTH = 40
 const MAX_CORNERS = 100
+const MAX_ZONES = 5
 
 const toZone = ({ id, name, corners }) => ({
   id,
@@ -49,6 +50,11 @@ export async function listZones(req, res) {
 export async function addZone(req, res) {
   const input = readZone(req.body)
   if (input.error) return res.status(400).json({ error: input.error })
+
+  const zoneCount = await prisma.waterZone.count({ where: { userId: req.user.id } })
+  if (zoneCount >= MAX_ZONES) {
+    return res.status(400).json({ error: `You can save up to ${MAX_ZONES} zones. Delete one before adding another.` })
+  }
 
   const zone = await prisma.waterZone.create({
     data: {

@@ -50,6 +50,19 @@ test('zone ownership cannot be read, changed, or deleted by another user', async
   assert.equal((await send('DELETE', `/${id}`, undefined, ana)).status, 204)
 })
 
+test('each person can save at most five zones', async () => {
+  for (let index = 0; index < 5; index += 1) {
+    const response = await send('POST', '', { name: `Port ${index}`, corners: SHAPE }, ana)
+    assert.equal(response.status, 201)
+  }
+  assert.equal(
+    (await send('POST', '', { name: 'Sixth port', corners: SHAPE }, ana)).status,
+    400,
+  )
+
+  assert.equal((await send('POST', '', { name: 'Ben port', corners: SHAPE }, ben)).status, 201)
+})
+
 test('zone names and polygon corners are validated for create and update', async () => {
   const invalid = [
     { name: '', corners: SHAPE },

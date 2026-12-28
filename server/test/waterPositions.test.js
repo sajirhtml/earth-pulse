@@ -7,6 +7,7 @@ import { deleteExpiredPositions, KEEP_MS } from '../src/features/water/positions
 const realFetch = globalThis.fetch
 let upstream
 let server
+let ana
 let areaId = 0
 
 globalThis.fetch = (url, options) => {
@@ -26,7 +27,14 @@ const nextArea = () => {
   return `20.${String(areaId).padStart(3, '0')},50,21.${String(areaId).padStart(3, '0')},51`
 }
 
-before(async () => { server = await startServer() })
+before(async () => {
+  server = await startServer()
+  ana = (await request(server.url, 'POST', '/api/auth/signup', {
+    name: 'Water history',
+    email: 'water-history@test.local',
+    password: 'password123',
+  })).cookie
+})
 after(async () => {
   globalThis.fetch = realFetch
   await prisma.waterPosition.deleteMany({ where: { mmsi: { in: ['123456789', '234567890', '345678901', '456789012'] } } })
@@ -66,8 +74,15 @@ test('only followed-ship details are saved, once per reported position', async (
 
   assert.equal((await request(server.url, 'GET', '/api/water/vessels/345678901')).status, 200)
   assert.equal(await prisma.waterPosition.count({ where: { mmsi: '345678901' } }), 0)
-  assert.equal((await request(server.url, 'GET', '/api/water/vessels/345678901?record=1')).status, 200)
-  assert.equal((await request(server.url, 'GET', '/api/water/vessels/345678901?record=1')).status, 200)
+  assert.equal((await request(server.url, 'GET', '/api/water/vessels/345678901?record=1')).status, 401)
+  assert.equal(
+    (await request(server.url, 'GET', '/api/water/vessels/345678901?record=1', undefined, ana)).status,
+    200,
+  )
+  assert.equal(
+    (await request(server.url, 'GET', '/api/water/vessels/345678901?record=1', undefined, ana)).status,
+    200,
+  )
 
   const rows = await prisma.waterPosition.findMany({ where: { mmsi: '345678901' } })
   assert.equal(rows.length, 1)
@@ -93,7 +108,7 @@ test('a failed history write does not delay or fail the live vessel response', a
   }
   console.warn = (message) => { warning = message }
   try {
-    const response = await request(server.url, 'GET', '/api/water/vessels/123456789?record=1')
+    const response = await request(server.url, 'GET', '/api/water/vessels/123456789?record=1', undefined, ana)
     assert.equal(response.status, 200)
     await savingStarted
     failSaving(new Error('database offline'))
