@@ -11,8 +11,10 @@ const toEntry = ({ id, mmsi, name, notes, createdAt }) => ({ id, mmsi, name, not
 const notFound = (res) => res.status(404).json({ error: 'That vessel is not on your watchlist' })
 
 function readDetails(body = {}) {
-  const name = typeof body.name === 'string' ? body.name.trim() : ''
-  const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
+  if (body.name !== undefined && typeof body.name !== 'string') return { error: 'Vessel name must be text' }
+  if (body.notes !== undefined && typeof body.notes !== 'string') return { error: 'Notes must be text' }
+  const name = body.name?.trim() ?? ''
+  const notes = body.notes?.trim() ?? ''
   if (name.length > MAX_NAME_LENGTH) return { error: `Keep the vessel name to ${MAX_NAME_LENGTH} characters` }
   if (notes.length > MAX_NOTES_LENGTH) return { error: `Keep notes to ${MAX_NOTES_LENGTH} characters` }
   return { data: { name, notes } }

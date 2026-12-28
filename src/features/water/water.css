@@ -116,3 +116,6 @@
 .water-watch-entry { flex-wrap: wrap; }
 .water-watch-entry > span { display: grid; gap: 4px; min-width: 0; flex: 1; }
 .water-watch-entry .water-watch-note { overflow-wrap: anywhere; white-space: normal; font-family: var(--sans); }
+.water-dashboard-list .row > span { display: grid; gap: 4px; min-width: 0; }
+.water-dashboard-list strong { overflow: hidden; color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.water-dashboard-list small { color: var(--muted); font: 10px var(--mono); }

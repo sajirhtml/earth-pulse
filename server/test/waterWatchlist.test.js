@@ -43,6 +43,7 @@ test('users can save vessels with notes and edit or delete their own entries', a
 
 test('watchlist validates MMSIs, rejects duplicates, and has a 100-vessel limit', async () => {
   assert.equal((await send('POST', '', { mmsi: 'bad' }, ana.cookie)).status, 400)
+  assert.equal((await send('POST', '', { mmsi: '123456789', notes: 42 }, ana.cookie)).status, 400)
   const first = await send('POST', '', { mmsi: '123456789' }, ana.cookie)
   assert.equal((await send('POST', '', { mmsi: '123456789' }, ana.cookie)).status, 409)
   assert.equal((await send('PUT', `/${first.body.entry.id}`, { notes: 'x'.repeat(1001) }, ana.cookie)).status, 400)

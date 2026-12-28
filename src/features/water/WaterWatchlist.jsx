@@ -116,7 +116,7 @@ function WaterWatchlistContent({ ready, userId, openLogin, selected, onShowVesse
                   disabled={!selectedEntry && list.entries.length >= 100}
                   onClick={() => edit(selectedEntry ?? {
                     mmsi: selectedMmsi,
-                    name: selectedProperties.name ?? '',
+                    name: typeof selectedProperties.name === 'string' ? selectedProperties.name : '',
                     notes: '',
                   })}
                 >
