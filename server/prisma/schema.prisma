@@ -31,6 +31,7 @@ model User {
   airRegions           AirRegion[]
   airRecentSearches    AirRecentSearch[]
   landTrafficIncidents LandTrafficIncident[]
+  waterZones           WaterZone[]
 }
 
 enum Role {
@@ -212,4 +213,34 @@ model LandTrafficIncident {
 
   @@index([type, active])
   @@index([latitude, longitude])
+}
+
+// Water: a named polygon saved by one user.
+model WaterZone {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(40)
+  corners   String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Water: a reported ship position from the visible map area, retained for one week.
+model WaterPosition {
+  id          Int      @id @default(autoincrement())
+  mmsi        String   @db.VarChar(9)
+  name        String   @default("") @db.VarChar(100)
+  typeCode    Int?
+  latitude    Float
+  longitude   Float
+  speed       Float?
+  course      Float?
+  destination String   @default("") @db.VarChar(120)
+  observedAt  DateTime
+  recordedAt  DateTime @default(now())
+
+  @@unique([mmsi, observedAt])
+  @@index([recordedAt])
 }

@@ -3,6 +3,7 @@ import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
 import { EMPTY_COLLECTION, sdfIcon, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
 import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
+import WaterZones from './WaterZones'
 import './water.css'
 
 const REFRESH_MS = 15000
@@ -543,6 +544,7 @@ export default function WaterLayer() {
         <span className="globe-label-key">{properties.name || 'Unknown vessel'}</span>
         <span className="globe-label-value">MMSI {properties.mmsi}</span>
       </MapLabel>}
+      <WaterZones />
     </>
   )
 }

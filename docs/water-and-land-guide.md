@@ -287,6 +287,10 @@ Your cards and readout already come in and go out by themselves. If you add an a
 
 Anything that must be saved (zones, places, trips) or that needs an API key goes through the server. It takes four pieces. Here is a complete example, saving zones for Water. Land does the same with its own names.
 
+Water's saved-zone feature is implemented: signed-in users can draw polygons on the map, name them, rename or redraw them, and delete them. It uses `WaterZone` and the authenticated `/api/water/zones` routes below; the browser UI is in `src/features/water/WaterZones.jsx`.
+
+Water also records each distinct AIS position report returned for the visible map area in `WaterPosition`. It stores the MMSI, name, AIS type code, coordinates, speed, course, available destination and report time; duplicate copies of the same report are skipped, and rows older than seven days are deleted hourly. It does not collect ships worldwide or ships outside areas people request.
+
 ### 6.1 The table
 
 Add your model to the bottom of `server/prisma/schema.prisma`:
@@ -372,7 +376,7 @@ In `server/src/features/water/routes.js`:
 import { Router } from 'express'
 import { requireLogin } from '../../shared/requireLogin.js'
 import { listShips } from './controller.js'
-import { addZone, deleteZone, listZones } from './zonesController.js'
+import { addZone, deleteZone, listZones, updateZone } from './zonesController.js'
 
 const router = Router()
 
@@ -380,12 +384,15 @@ router.get('/ships', listShips)
 
 router.get('/zones', requireLogin, listZones)
 router.post('/zones', requireLogin, addZone)
+router.put('/zones/:id', requireLogin, updateZone)
 router.delete('/zones/:id', requireLogin, deleteZone)
 
 export default router
 ```
 
 (The `/ships` lines come from [Water step 2](#step-2-switch-to-real-ships). Leave them out if you haven't done it yet.)
+
+`updateZone` handles the authenticated `PUT /zones/:id` route for renaming or redrawing; see `server/src/features/water/zonesController.js`.
 
 `requireLogin` refuses visitors who aren't logged in, and gives your function `req.user`: `{ id, name, email, role }`.
 
@@ -775,7 +782,7 @@ Also add `waterWatches WaterWatch[]` inside `model User`.
 | `GET`, `POST /api/water/watchlist` | list, add a ship |
 | `PUT`, `DELETE /api/water/watchlist/:id` | edit notes, remove |
 
-Section 6 gives you list, create and delete for zones. You still need edit (`PUT`).
+The Water zone API supports list, create, edit (`PUT`) and delete. The browser lets you rename or redraw an existing zone.
 
 **Drawing a zone:**
 

@@ -1,0 +1,86 @@
+import { prisma } from '../../db.js'
+import { idFromUrl } from '../../shared/input.js'
+
+const MAX_NAME_LENGTH = 40
+const MAX_CORNERS = 100
+
+const toZone = ({ id, name, corners }) => ({
+  id,
+  name,
+  corners: JSON.parse(corners),
+})
+
+const isCorner = (corner) =>
+  Array.isArray(corner)
+  && corner.length === 2
+  && Number.isFinite(corner[0])
+  && Number.isFinite(corner[1])
+  && corner[0] >= -180
+  && corner[0] <= 180
+  && corner[1] >= -90
+  && corner[1] <= 90
+
+function readZone(body) {
+  const name = typeof body?.name === 'string' ? body.name.trim() : ''
+  const corners = body?.corners
+  if (!name || name.length > MAX_NAME_LENGTH) {
+    return { error: `Give the zone a name of up to ${MAX_NAME_LENGTH} characters` }
+  }
+  if (
+    !Array.isArray(corners)
+    || corners.length < 3
+    || corners.length > MAX_CORNERS
+    || !corners.every(isCorner)
+    || new Set(corners.map(([longitude, latitude]) => `${longitude},${latitude}`)).size < 3
+  ) {
+    return { error: `A zone needs 3 to ${MAX_CORNERS} valid, distinct corners` }
+  }
+  return { name, corners }
+}
+
+export async function listZones(req, res) {
+  const zones = await prisma.waterZone.findMany({
+    where: { userId: req.user.id },
+    orderBy: { id: 'asc' },
+  })
+  res.json({ zones: zones.map(toZone) })
+}
+
+export async function addZone(req, res) {
+  const input = readZone(req.body)
+  if (input.error) return res.status(400).json({ error: input.error })
+
+  const zone = await prisma.waterZone.create({
+    data: {
+      userId: req.user.id,
+      name: input.name,
+      corners: JSON.stringify(input.corners),
+    },
+  })
+  res.status(201).json({ zone: toZone(zone) })
+}
+
+export async function updateZone(req, res) {
+  const id = idFromUrl(req)
+  if (id === null) return res.status(404).json({ error: 'No such zone' })
+
+  const input = readZone(req.body)
+  if (input.error) return res.status(400).json({ error: input.error })
+
+  const { count } = await prisma.waterZone.updateMany({
+    where: { id, userId: req.user.id },
+    data: { name: input.name, corners: JSON.stringify(input.corners) },
+  })
+  if (!count) return res.status(404).json({ error: 'No such zone' })
+
+  res.json({ zone: { id, name: input.name, corners: input.corners } })
+}
+
+export async function deleteZone(req, res) {
+  const id = idFromUrl(req)
+  const { count } = id === null
+    ? { count: 0 }
+    : await prisma.waterZone.deleteMany({ where: { id, userId: req.user.id } })
+  if (!count) return res.status(404).json({ error: 'No such zone' })
+  res.sendStatus(204)
+}

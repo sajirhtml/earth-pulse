@@ -1,3 +1,5 @@
+import { recordAreaPositions, recordVesselDetails } from './positions.js'
+
 const AIS_API = 'https://ais.openwaters.io/v1'
 const USER_AGENT = 'EarthPulse/1.0 (https://github.com/sajirhtml/earth-pulse)'
 const CACHE_MS = 10000
@@ -35,10 +37,12 @@ async function vesselsInArea(bounds) {
   url.searchParams.set('bbox', `${south},${west},${north},${east}`)
   url.searchParams.set('max_age_moving', '30m')
   url.searchParams.set('kind', 'vessel')
-  const promise = requestJson(url).catch((error) => {
-    areaCache.delete(key)
-    throw error
-  })
+  const promise = requestJson(url)
+    .then((payload) => ({ payload, fetchedAt: new Date() }))
+    .catch((error) => {
+      areaCache.delete(key)
+      throw error
+    })
   areaCache.set(key, { expires: Date.now() + CACHE_MS, promise })
   return promise
 }
@@ -48,23 +52,29 @@ export async function listVessels(req, res) {
   if (!bounds) {
     return res.status(400).json({ error: 'bbox must be south,west,north,east and cover at most 100 square degrees' })
   }
+  let answer
   try {
-    res.json(await vesselsInArea(bounds))
+    answer = await vesselsInArea(bounds)
   } catch (error) {
     console.warn(`AIS area feed failed: ${error.message}`)
-    res.status(502).json({ error: 'The AIS service is not answering' })
+    return res.status(502).json({ error: 'The AIS service is not answering' })
   }
+  await recordAreaPositions(answer.payload.features, answer.fetchedAt)
+  res.json(answer.payload)
 }
 
 export async function getVessel(req, res) {
   const mmsi = req.params.mmsi
   if (!/^\d{9}$/.test(mmsi)) return res.status(400).json({ error: 'MMSI must be nine digits' })
+  let vessel
   try {
-    res.json(await requestJson(`${AIS_API}/vessels/${mmsi}`))
+    vessel = await requestJson(`${AIS_API}/vessels/${mmsi}`)
   } catch (error) {
     console.warn(`AIS vessel details failed: ${error.message}`)
-    res.status(502).json({ error: 'Vessel details are not answering' })
+    return res.status(502).json({ error: 'Vessel details are not answering' })
   }
+  await recordVesselDetails(vessel)
+  res.json(vessel)
 }
 
 export async function searchVessels(req, res) {

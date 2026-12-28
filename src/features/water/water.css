@@ -44,3 +44,22 @@
 .water-follow-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .water-section-title { margin: 13px 0 8px; color: var(--ink); font-size: 12px; font-weight: 600; }
 .water-track-summary { margin-top: 13px; padding-top: 2px; border-top: 1px solid var(--line); }
+.water-zones-card { margin-top: 16px; }
+.water-zone-form { display: grid; gap: 8px; margin: 14px 0; }
+.water-zone-form label { color: var(--muted); font-size: 12px; }
+.water-zone-form input {
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(4, 14, 17, .65);
+  color: var(--ink);
+  font: 13px var(--sans);
+}
+.water-zone-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.water-zone-row { flex-wrap: wrap; }
+.water-zone-row > span { display: grid; gap: 4px; min-width: 0; }
+.water-zone-row strong { overflow: hidden; color: var(--ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.water-zone-row small { color: var(--muted); font: 10px var(--mono); }
+.water-zone-login { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
