@@ -45,22 +45,34 @@ export function sharedCircle(lat, lon, radius) {
   ]
 }
 
+// Online our server shares its address with other people's apps, and the feeds count requests per
+// address. So a feed can be busy (429) because of them, and answer a moment later.
+const ROUNDS = 3
+const BUSY_WAIT_MS = 1500
+
 // `urlFor(feed)` says what to ask each feed. answeredAt is when it answered: the answer may be
 // sent again later, and then its age counts (see reply in controller.js).
 export async function askFeeds(urlFor) {
-  let lastError
-  for (const feed of FEEDS) {
-    try {
-      const response = await fetch(urlFor(feed), { signal: AbortSignal.timeout(feed.timeoutMs) })
-      if (!response.ok) throw new Error(`${feed.name} returned ${response.status}`)
-      const answeredAt = Date.now()
-      const data = await response.json()
-      return { source: feed.name, aircraft: data.aircraft ?? data.ac ?? [], answeredAt }
-    } catch (error) {
-      lastError = error // try the next feed
+  const problems = []
+  let feeds = FEEDS
+  for (let round = 1; round <= ROUNDS && feeds.length; round++) {
+    if (round > 1) await new Promise((resolve) => setTimeout(resolve, BUSY_WAIT_MS))
+    const busy = []
+    for (const feed of feeds) {
+      try {
+        const response = await fetch(urlFor(feed), { signal: AbortSignal.timeout(feed.timeoutMs) })
+        if (response.status === 429) busy.push(feed)
+        if (!response.ok) throw new Error(`returned ${response.status}`)
+        const answeredAt = Date.now()
+        const data = await response.json()
+        return { source: feed.name, aircraft: data.aircraft ?? data.ac ?? [], answeredAt }
+      } catch (error) {
+        problems.push(`${feed.name} ${error.message}`) // try the next feed
+      }
     }
+    feeds = busy // only these are worth asking again
   }
-  throw lastError
+  throw new Error(problems.join(', '))
 }
 
 // Returns the cached answer for `key`, or calls `ask()` and remembers what it gives.
