@@ -6,7 +6,7 @@ Live Air, Water and Land tracking platform (CSE471 group project). Three members
 |---|---|---|
 | All | Shared: globe, accounts and roles, admin pages, notifications, live channel, home page | Built |
 | Member 1 | Air: live aircraft | Modules 1 to 3 built |
-| Member 2 | Water: live ships | Modules 1 and 2 built (live map, search and follow, ships from Open Waters). Module 3 open |
+| Member 2 | Water: live ships | Modules 1 to 3 built (live map with ships from Open Waters, search and follow, zones with charts and a crossing log, watchlist and notifications) |
 | Member 3 | Land: own location, road traffic | Modules 1 and 2 built (location, address, follow mode, road traffic and incidents). Module 3 open |
 
 Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan is in `docs/team-plan.md`, and `docs/live-edit-guide.md` explains the backend file by file. Each member is graded on their own commits, so keep work inside your own module's files where possible.
@@ -112,7 +112,7 @@ src/
     │   ├── search.js, trail.js, countries.js
     │   ├── air.css
     │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchedButton, WatchDialog, FlightReplay, TrafficCard, TrafficChart
-    ├── water/                      # Member 2: live ships, the selected ship's card, search and follow (WaterLayer.jsx)
+    ├── water/                      # Member 2: live ships, search and follow (WaterLayer.jsx), zones and their charts (WaterZones.jsx, WaterZoneActivity.jsx), the watchlist (WaterWatchlist.jsx), the home page cards (WaterDashboard.jsx)
     └── land/                       # Member 3: your location, its address and follow mode, road traffic and incidents (LandLayer.jsx and its hooks)
 ```
 
@@ -394,7 +394,7 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
-- Module 3 of Water and Land isn't in `main` yet: zones and a watchlist, events and charts (Water); places with routes and trips, and location sharing (Land).
+- Module 3 of Land isn't in `main` yet: places with routes and trips, and location sharing.
 - Land's roads are a fixed set around Dhaka from `seedTraffic.js`, with made-up speeds until the server has a `TOMTOM_KEY` or `GOOGLE_MAPS_API_KEY` and `DEMO_TRAFFIC` isn't `true`. The traffic card says "Live" either way.
 - The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
