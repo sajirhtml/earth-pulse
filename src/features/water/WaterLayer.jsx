@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
 import { EMPTY_COLLECTION, sdfIcon, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
-import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
+import { useOpenRequest, useReportStatus, useSelection } from '../../shared/layers/layerContext'
+import { useAuth } from '../../shared/auth/authContext'
 import { viewBox } from './area'
+import WaterZones from './WaterZones'
+import WaterWatchlist from './WaterWatchlist'
 import './water.css'
 
 const REFRESH_MS = 15000
@@ -150,6 +153,8 @@ function displayEta(value) {
 export default function WaterLayer() {
   const map = useMap()
   const viewport = useViewport()
+  const { user } = useAuth()
+  const canRecordHistory = Boolean(user?.id && !user.mustChangePassword)
   const { selectedId, select, isFree } = useSelection()
   const [feed, setFeed] = useState({ features: [], state: 'loading', updatedAt: null, message: '' })
   const [detailsState, setDetailsState] = useState({ mmsi: null, data: null, error: '' })
@@ -307,6 +312,47 @@ export default function WaterLayer() {
     }
   }
 
+  async function loadVessel(target, signal) {
+    const id = String(target ?? '')
+    if (!/^\d{9}$/.test(id)) return
+    try {
+      const response = await fetch(`/api/water/vessels/${encodeURIComponent(id)}`, { signal })
+      if (!response.ok) throw new Error(`Vessel details returned ${response.status}`)
+      const payload = await response.json()
+      if (signal?.aborted) return
+      const properties = payload.properties ?? payload
+      const feature = payload.geometry
+        ? payload
+        : { type: 'Feature', geometry: null, properties: { ...properties, mmsi: id } }
+      followedFeatureRef.current = feature
+      setFollowing({ mmsi: id, feature })
+      setDetailsState({ mmsi: id, data: properties, error: '' })
+      select(id)
+      if (feature.geometry?.type === 'Point' && Array.isArray(feature.geometry.coordinates)) {
+        flyTo(map, feature.geometry.coordinates, 6)
+      }
+    } catch {
+      if (signal?.aborted) return
+      const feature = { type: 'Feature', geometry: null, properties: { mmsi: id } }
+      followedFeatureRef.current = feature
+      setFollowing({ mmsi: id, feature })
+      setDetailsState({ mmsi: id, data: null, error: 'Reported voyage details are temporarily unavailable.' })
+      select(id)
+    }
+  }
+
+  useOpenRequest(loadVessel)
+
+  function showZone(zone) {
+    const corners = zone?.corners
+    if (!Array.isArray(corners) || !corners.length) return
+    const center = corners.reduce(
+      (sum, [longitude, latitude]) => [sum[0] + longitude, sum[1] + latitude],
+      [0, 0],
+    ).map((value) => value / corners.length)
+    flyTo(map, center, 7)
+  }
+
   useEffect(() => {
     if (!following?.mmsi) return undefined
     let active = true
@@ -360,7 +406,8 @@ export default function WaterLayer() {
     async function loadDetails() {
       controller = new AbortController()
       try {
-        const response = await fetch(`/api/water/vessels/${encodeURIComponent(mmsi)}`, { signal: controller.signal })
+        const record = isFollowing && canRecordHistory ? '?record=1' : ''
+        const response = await fetch(`/api/water/vessels/${encodeURIComponent(mmsi)}${record}`, { signal: controller.signal })
         if (!response.ok) throw new Error(`Vessel details returned ${response.status}`)
         const payload = await response.json()
         if (active) {
@@ -395,7 +442,7 @@ export default function WaterLayer() {
       clearTimeout(timer)
       controller?.abort()
     }
-  }, [mmsi, isFollowing, map])
+  }, [mmsi, isFollowing, map, canRecordHistory])
 
   useReportStatus({ state: feed.state, updatedAt: feed.updatedAt, message: feed.message })
 
@@ -522,6 +569,8 @@ export default function WaterLayer() {
         <span className="globe-label-key">{properties.name || 'Unknown vessel'}</span>
         <span className="globe-label-value">MMSI {properties.mmsi}</span>
       </MapLabel>}
+      <WaterZones onShowVessel={loadVessel} onShowZone={showZone} />
+      <WaterWatchlist selected={selected} onShowVessel={loadVessel} />
     </>
   )
 }

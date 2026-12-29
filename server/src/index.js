@@ -9,6 +9,8 @@ const { createServer } = await import('node:http')
 const { setDefaultAutoSelectFamilyAttemptTimeout } = await import('node:net')
 const { app } = await import('./app.js')
 const { startRecorder } = await import('./features/air/recorder.js')
+const { startPositionCleanup } = await import('./features/water/positions.js')
+const { startWaterZoneSampler } = await import('./features/water/sampler.js')
 const { startLive } = await import('./shared/live.js')
 const { startCleanUp } = await import('./shared/notifications.js')
 
@@ -27,4 +29,6 @@ server.listen(port, () => {
   console.log(`Earth Pulse server on http://localhost:${port}`)
   startCleanUp() // deletes notifications older than a week
   startRecorder() // Air: saves where watched aircraft are, once a minute
+  startPositionCleanup() // Water: deletes vessel positions older than a week
+  startWaterZoneSampler() // Water: samples saved zones and logs observed crossings
 })

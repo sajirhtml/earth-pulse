@@ -38,13 +38,23 @@ test('the list shows who has an account and how much they saved, but not what', 
   const ana = await addAccount('ana')
   await send('POST', '/api/air/watchlist', { icao24: 'FFE001', nickname: 'My secret' }, ana.cookie)
   await send('POST', '/api/air/watchlist', { icao24: 'FFE002' }, ana.cookie)
+  await send('POST', '/api/water/zones', {
+    name: 'Helsinki port',
+    corners: [[24, 60], [25, 60], [25, 61]],
+  }, ana.cookie)
+  await send('POST', '/api/water/watchlist', { mmsi: '123456789', name: 'Test vessel' }, ana.cookie)
 
   const [row] = (await list('?q=ana@test')).users
   const { createdAt, lastLoginAt, ...details } = row
   assert.ok(Date.parse(createdAt) && Date.parse(lastLoginAt))
   assert.deepEqual(details, {
     id: ana.id, name: 'ana', email: ana.email, role: 'USER', suspended: false, temporaryPassword: false, online: false,
-    saved: [{ what: 'Watched aircraft', count: 2 }, { what: 'Tracked areas', count: 0 }],
+    saved: [
+      { what: 'Watched aircraft', count: 2 },
+      { what: 'Tracked areas', count: 0 },
+      { what: 'Water zones', count: 1 },
+      { what: 'Watched vessels', count: 1 },
+    ],
   })
   assert.doesNotMatch(JSON.stringify(await list()), /secret|password"|\$2/)
 })
