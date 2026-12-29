@@ -104,6 +104,69 @@ test('zone scans count vessel types, log observed crossings, and notify only for
   assert.equal((await send('GET', `/zones/${zone.id}/events`, undefined, ben.cookie)).status, 404)
 })
 
+test('a ship missing from the first check does not enter, but an outside ship entering does', async () => {
+  const zone = await prisma.waterZone.create({
+    data: { userId: ana.id, name: 'Entry harbor', corners: JSON.stringify([[0, 0], [1, 0], [1, 1], [0, 1]]) },
+  })
+  const firstAt = Date.now() - 3 * SAMPLE_INTERVAL_MS
+  payload = collection([
+    ship('111111111', [1.05, 0.5], 70, firstAt, 'Outside One'),
+    ship('222222222', [1.05, 0.5], 30, firstAt, 'Outside Two'),
+  ])
+  await sampleWaterZones(firstAt)
+
+  const secondAt = firstAt + SAMPLE_INTERVAL_MS
+  payload = collection([
+    ship('111111111', [0.5, 0.5], 70, secondAt, 'Outside One'),
+    ship('222222222', [0.5, 0.5], 30, secondAt, 'Outside Two'),
+    ship('333333333', [0.5, 0.5], 80, secondAt, 'New Inside'),
+  ])
+  await sampleWaterZones(secondAt)
+
+  const events = await prisma.waterZoneEvent.findMany({ where: { zoneId: zone.id }, orderBy: { mmsi: 'asc' } })
+  assert.deepEqual(events.map(({ mmsi, event }) => `${mmsi}:${event}`), ['111111111:ENTER', '222222222:ENTER'])
+  assert.equal(events.some(({ mmsi }) => mmsi === '333333333'), false)
+})
+
+test('a redraw during a running check skips saving the old-shaped answer', async () => {
+  const zone = await prisma.waterZone.create({
+    data: { userId: ana.id, name: 'Changing harbor', corners: JSON.stringify([[0, 0], [1, 0], [1, 1], [0, 1]]) },
+  })
+  const firstAt = Date.now() - 3 * SAMPLE_INTERVAL_MS
+  payload = collection([ship('111111111', [1.05, 0.5], 70, firstAt, 'Outside One')])
+  await sampleWaterZones(firstAt)
+
+  let releaseFetch
+  const fetchBlocked = new Promise((resolve) => { releaseFetch = resolve })
+  globalThis.fetch = (url, options) => {
+    if (String(url).startsWith('http://127.0.0.1')) return realFetch(url, options)
+    return fetchBlocked.then(() => new Response(JSON.stringify(payload)))
+  }
+  const secondAt = firstAt + SAMPLE_INTERVAL_MS
+  payload = collection([ship('111111111', [0.5, 0.5], 70, secondAt, 'Outside One')])
+  const checking = sampleWaterZones(secondAt)
+  await new Promise((resolve) => setImmediate(resolve))
+  let redraw
+  try {
+    redraw = await send('PUT', `/zones/${zone.id}`, {
+      name: 'Changed harbor',
+      corners: [[1, 0], [2, 0], [2, 1], [1, 1]],
+    }, ana.cookie)
+  } finally {
+    releaseFetch()
+    await checking
+    globalThis.fetch = (url, options) => {
+      if (String(url).startsWith('http://127.0.0.1')) return realFetch(url, options)
+      return Promise.resolve(new Response(JSON.stringify(payload)))
+    }
+  }
+  assert.equal(redraw.status, 200)
+
+  assert.equal(await prisma.waterZoneEvent.count({ where: { zoneId: zone.id } }), 0)
+  assert.equal(await prisma.waterZoneTrafficSample.count({ where: { zoneId: zone.id } }), 0)
+  assert.equal(await prisma.waterZonePresence.count({ where: { zoneId: zone.id } }), 0)
+})
+
 test('redrawing a zone clears its old baseline so unchanged ships do not cause false crossings', async () => {
   const zone = await prisma.waterZone.create({
     data: { userId: ana.id, name: 'Old harbor', corners: JSON.stringify([[0, 0], [1, 0], [1, 1], [0, 1]]) },

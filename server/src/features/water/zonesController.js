@@ -84,7 +84,7 @@ export async function updateZone(req, res) {
   const { count } = await prisma.$transaction(async (tx) => {
     const existing = await tx.waterZone.findFirst({
       where: { id, userId: req.user.id },
-      select: { corners: true },
+      select: { corners: true, revision: true },
     })
     if (!existing) return { count: 0 }
 
@@ -92,7 +92,9 @@ export async function updateZone(req, res) {
     const changed = corners !== existing.corners
     const updated = await tx.waterZone.updateMany({
       where: { id, userId: req.user.id },
-      data: { name: input.name, corners },
+      data: changed
+        ? { name: input.name, corners, revision: { increment: 1 } }
+        : { name: input.name, corners },
     })
     if (!updated.count) return { count: 0 }
 
@@ -100,6 +102,7 @@ export async function updateZone(req, res) {
       await Promise.all([
         tx.waterZonePresence.deleteMany({ where: { zoneId: id } }),
         tx.waterZoneTrafficSample.deleteMany({ where: { zoneId: id } }),
+        tx.waterZoneEvent.deleteMany({ where: { zoneId: id } }),
       ])
     }
     return updated

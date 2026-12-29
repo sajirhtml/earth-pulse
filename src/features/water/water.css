@@ -87,6 +87,12 @@
 .water-count-fishing { fill: #34d399; }
 .water-count-other { fill: #fb7185; }
 .water-count-unknown { fill: #94a3b8; }
+.water-chart-legend i.water-count-cargo { background: #38bdf8; }
+.water-chart-legend i.water-count-tanker { background: #f59e0b; }
+.water-chart-legend i.water-count-passenger { background: #a78bfa; }
+.water-chart-legend i.water-count-fishing { background: #34d399; }
+.water-chart-legend i.water-count-other { background: #fb7185; }
+.water-chart-legend i.water-count-unknown { background: #94a3b8; }
 .water-chart-legend { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 6px 0 0; padding: 0; color: var(--muted); font: 10px var(--mono); list-style: none; }
 .water-chart-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .water-chart-legend i { width: 7px; height: 7px; border-radius: 50%; }

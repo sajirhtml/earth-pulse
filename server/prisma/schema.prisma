@@ -223,6 +223,7 @@ model WaterZone {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String   @db.VarChar(40)
   corners   String   @db.Text
+  revision  Int      @default(0)
   createdAt DateTime @default(now())
 
   events   WaterZoneEvent[]

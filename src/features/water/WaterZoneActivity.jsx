@@ -59,12 +59,12 @@ export default function WaterZoneActivity({ zoneId, onShowVessel }) {
       {latest
         ? <p className="card-note">Latest sample: {total} vessels at {eventTime(latest.at)}.</p>
         : <p className="card-note">No counts yet. The server samples zones every five minutes while it is running.</p>}
-      <div className="water-chart-ranges" role="group" aria-label="Traffic chart range">
+      <div className="segments water-chart-ranges" role="group" aria-label="Traffic chart range">
         {RANGES.map((range) => (
           <button
             key={range.hours}
             type="button"
-            className="ghost-button"
+            className="segment"
             aria-pressed={hours === range.hours}
             onClick={() => setHours(range.hours)}
           >

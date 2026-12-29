@@ -63,7 +63,7 @@ async function recordZoneAnswer(zone, features, now) {
   for (const position of positions) {
     const isInside = pointInPolygon([position.longitude, position.latitude], corners)
     const old = previousByMmsi.get(position.mmsi)
-    if (firstSample && isInside && (!old || !old.inside)) {
+    if (firstSample && isInside && old && !old.inside) {
       events.push({
         zoneId: zone.id,
         mmsi: position.mmsi,
@@ -87,7 +87,9 @@ async function recordZoneAnswer(zone, features, now) {
       })
     }
 
-    if (isInside || old) {
+    // Save every ship in the answer. A ship outside the zone is needed as the old
+    // baseline for a later entry; a missing ship must not become an entry by itself.
+    {
       presence.push({
         zoneId: zone.id,
         mmsi: position.mmsi,
@@ -103,29 +105,71 @@ async function recordZoneAnswer(zone, features, now) {
 
   // Replacing a chunk's rows is much faster than an upsert for every ship. The delete and
   // create stay in one transaction, so a failed chunk cannot leave a half-updated baseline.
+  let changedSinceStart = false
   for (let start = 0; start < presence.length; start += PRESENCE_CHUNK) {
     const chunk = presence.slice(start, start + PRESENCE_CHUNK)
-    await prisma.$transaction(async (tx) => {
+    const changed = await prisma.$transaction(async (tx) => {
+      const [current] = await tx.$queryRaw`
+        SELECT revision FROM WaterZone WHERE id = ${zone.id} FOR UPDATE
+      `
+      if (!current || current.revision !== zone.revision) return true
       await tx.waterZonePresence.deleteMany({
         where: { zoneId: zone.id, mmsi: { in: chunk.map(({ mmsi }) => mmsi) } },
       })
       await tx.waterZonePresence.createMany({ data: chunk })
+      return false
     })
-  }
-
-  let eventsSaved = true
-  for (let start = 0; start < events.length; start += EVENT_CHUNK) {
-    try {
-      await prisma.waterZoneEvent.createMany({ data: events.slice(start, start + EVENT_CHUNK) })
-    } catch (error) {
-      eventsSaved = false
-      console.warn(`Could not save some Water zone crossing events for ${zone.id}: ${error.message}`)
+    if (changed) {
+      changedSinceStart = true
       break
     }
   }
-  await prisma.waterZoneTrafficSample.create({ data: { zoneId: zone.id, at: new Date(now), ...counts } })
 
-  if (events.length && eventsSaved) {
+  let eventsSaved = true
+  if (!changedSinceStart) {
+    for (let start = 0; start < events.length; start += EVENT_CHUNK) {
+      try {
+        const saved = await prisma.$transaction(async (tx) => {
+          const [current] = await tx.$queryRaw`
+            SELECT revision FROM WaterZone WHERE id = ${zone.id} FOR UPDATE
+          `
+          if (!current || current.revision !== zone.revision) return false
+          await tx.waterZoneEvent.createMany({ data: events.slice(start, start + EVENT_CHUNK) })
+          return true
+        })
+        if (!saved) {
+          changedSinceStart = true
+          break
+        }
+      } catch (error) {
+        eventsSaved = false
+        console.warn(`Could not save some Water zone crossing events for ${zone.id}: ${error.message}`)
+        break
+      }
+    }
+  }
+  if (!changedSinceStart) {
+    try {
+      const saved = await prisma.$transaction(async (tx) => {
+        const [current] = await tx.$queryRaw`
+          SELECT revision FROM WaterZone WHERE id = ${zone.id} FOR UPDATE
+        `
+        if (!current || current.revision !== zone.revision) return false
+        await tx.waterZoneTrafficSample.create({ data: { zoneId: zone.id, at: new Date(now), ...counts } })
+        return true
+      })
+      if (!saved) changedSinceStart = true
+    } catch (error) {
+      console.warn(`Could not save Water zone traffic for ${zone.id}: ${error.message}`)
+    }
+  }
+
+  const [current] = await prisma.$queryRaw`
+    SELECT revision FROM WaterZone WHERE id = ${zone.id}
+  `
+  if (current?.revision !== zone.revision) changedSinceStart = true
+
+  if (events.length && eventsSaved && !changedSinceStart) {
     const watched = await prisma.waterWatchlist.findMany({
       where: { userId: zone.userId, mmsi: { in: events.map((event) => event.mmsi) } },
       select: { mmsi: true },

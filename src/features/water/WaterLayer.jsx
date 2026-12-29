@@ -343,6 +343,16 @@ export default function WaterLayer() {
 
   useOpenRequest(loadVessel)
 
+  function showZone(zone) {
+    const corners = zone?.corners
+    if (!Array.isArray(corners) || !corners.length) return
+    const center = corners.reduce(
+      (sum, [longitude, latitude]) => [sum[0] + longitude, sum[1] + latitude],
+      [0, 0],
+    ).map((value) => value / corners.length)
+    flyTo(map, center, 7)
+  }
+
   useEffect(() => {
     if (!following?.mmsi) return undefined
     let active = true
@@ -559,7 +569,7 @@ export default function WaterLayer() {
         <span className="globe-label-key">{properties.name || 'Unknown vessel'}</span>
         <span className="globe-label-value">MMSI {properties.mmsi}</span>
       </MapLabel>}
-      <WaterZones onShowVessel={loadVessel} />
+      <WaterZones onShowVessel={loadVessel} onShowZone={showZone} />
       <WaterWatchlist selected={selected} onShowVessel={loadVessel} />
     </>
   )

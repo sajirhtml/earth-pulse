@@ -83,7 +83,7 @@ function draftFeatures(corners) {
   }
 }
 
-export default function WaterZones({ onShowVessel }) {
+export default function WaterZones({ onShowVessel, onShowZone }) {
   const { ready, user, openLogin } = useAuth()
   const userId = user?.id ?? null
   return (
@@ -93,11 +93,12 @@ export default function WaterZones({ onShowVessel }) {
       userId={userId}
       openLogin={openLogin}
       onShowVessel={onShowVessel}
+      onShowZone={onShowZone}
     />
   )
 }
 
-function WaterZonesContent({ ready, userId, openLogin, onShowVessel }) {
+function WaterZonesContent({ ready, userId, openLogin, onShowVessel, onShowZone }) {
   const map = useMap()
   const [zoneState, setZoneState] = useState({
     userId: null,
@@ -326,6 +327,7 @@ function WaterZonesContent({ ready, userId, openLogin, onShowVessel }) {
                         <small>{zone.corners.length} corners</small>
                       </span>
                       <div className="water-zone-actions">
+                        <button type="button" className="ghost-button" onClick={() => onShowZone(zone)}>Show</button>
                         <button type="button" className="ghost-button" onClick={() => startRenaming(zone)}>Rename</button>
                         <button type="button" className="ghost-button" onClick={() => startDrawing(zone)}>Redraw</button>
                         <button type="button" className="ghost-button is-danger" onClick={() => deleteZone(zone)}>Delete</button>
