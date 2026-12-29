@@ -81,9 +81,28 @@ export async function updateZone(req, res) {
   const input = readZone(req.body)
   if (input.error) return res.status(400).json({ error: input.error })
 
-  const { count } = await prisma.waterZone.updateMany({
-    where: { id, userId: req.user.id },
-    data: { name: input.name, corners: JSON.stringify(input.corners) },
+  const { count } = await prisma.$transaction(async (tx) => {
+    const existing = await tx.waterZone.findFirst({
+      where: { id, userId: req.user.id },
+      select: { corners: true },
+    })
+    if (!existing) return { count: 0 }
+
+    const corners = JSON.stringify(input.corners)
+    const changed = corners !== existing.corners
+    const updated = await tx.waterZone.updateMany({
+      where: { id, userId: req.user.id },
+      data: { name: input.name, corners },
+    })
+    if (!updated.count) return { count: 0 }
+
+    if (changed) {
+      await Promise.all([
+        tx.waterZonePresence.deleteMany({ where: { zoneId: id } }),
+        tx.waterZoneTrafficSample.deleteMany({ where: { zoneId: id } }),
+      ])
+    }
+    return updated
   })
   if (!count) return res.status(404).json({ error: 'No such zone' })
 
