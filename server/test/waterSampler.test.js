@@ -103,3 +103,53 @@ test('zone scans count vessel types, log observed crossings, and notify only for
   assert.equal(await prisma.notification.count({ where: { userId: ana.id, module: 'water', target: '333333333' } }), 0)
   assert.equal((await send('GET', `/zones/${zone.id}/events`, undefined, ben.cookie)).status, 404)
 })
+
+test('redrawing a zone clears its old baseline so unchanged ships do not cause false crossings', async () => {
+  const zone = await prisma.waterZone.create({
+    data: { userId: ana.id, name: 'Old harbor', corners: JSON.stringify([[0, 0], [1, 0], [1, 1], [0, 1]]) },
+  })
+  await prisma.waterWatchlist.createMany({
+    data: [
+      { userId: ana.id, mmsi: '111111111', name: 'Cargo One' },
+      { userId: ana.id, mmsi: '222222222', name: 'Fishing One' },
+    ],
+  })
+  const firstAt = Date.now() - 3 * SAMPLE_INTERVAL_MS
+  payload = collection([
+    ship('111111111', [0.5, 0.5], 70, firstAt, 'Cargo One'),
+    ship('222222222', [1.05, 0.5], 30, firstAt, 'Fishing One'),
+  ])
+  await sampleWaterZones(firstAt)
+
+  const redraw = await send('PUT', `/zones/${zone.id}`, {
+    name: 'New harbor',
+    corners: [[1, 0], [2, 0], [2, 1], [1, 1]],
+  }, ana.cookie)
+  assert.equal(redraw.status, 200)
+  assert.equal(await prisma.waterZonePresence.count({ where: { zoneId: zone.id } }), 0)
+  assert.equal(await prisma.waterZoneTrafficSample.count({ where: { zoneId: zone.id } }), 0)
+
+  const secondAt = firstAt + SAMPLE_INTERVAL_MS
+  payload = collection([
+    ship('111111111', [0.5, 0.5], 70, secondAt, 'Cargo One'),
+    ship('222222222', [1.05, 0.5], 30, secondAt, 'Fishing One'),
+  ])
+  await sampleWaterZones(secondAt)
+  assert.equal(await prisma.waterZoneEvent.count({ where: { zoneId: zone.id } }), 0)
+  assert.equal(await prisma.notification.count({ where: { userId: ana.id, module: 'water' } }), 0)
+  assert.equal(await prisma.waterZoneTrafficSample.count({ where: { zoneId: zone.id } }), 1)
+})
+
+test('a 10,000-vessel zone saves its presence and traffic sample without a transaction timeout', async () => {
+  const zone = await prisma.waterZone.create({
+    data: { userId: ana.id, name: 'Busy harbor', corners: JSON.stringify([[0, 0], [1, 0], [1, 1], [0, 1]]) },
+  })
+  const at = Date.now() - 3 * SAMPLE_INTERVAL_MS
+  payload = collection(Array.from({ length: 10000 }, (_, index) =>
+    ship(String(100000000 + index), [0.5, 0.5], 70, at, `Cargo ${index}`)))
+
+  await sampleWaterZones(at)
+  assert.equal(await prisma.waterZonePresence.count({ where: { zoneId: zone.id } }), 10000)
+  assert.equal(await prisma.waterZoneTrafficSample.count({ where: { zoneId: zone.id } }), 1)
+  assert.equal(await prisma.waterZoneEvent.count({ where: { zoneId: zone.id } }), 0)
+})
