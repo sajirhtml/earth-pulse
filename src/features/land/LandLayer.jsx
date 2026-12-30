@@ -12,6 +12,7 @@ import {
   formatSpeed,
 } from './location'
 import {
+  INCIDENT_REPORT_RADIUS_METRES,
   buildIncidentGeoJson,
   buildTrafficGeoJson,
   countIncidentsByType,
@@ -33,7 +34,7 @@ import { PLACE_TYPES } from './places'
 import './land.css'
 
 const DHAKA_CENTER = [90.408, 23.782]
-const TRAFFIC_RADIUS_M = 50000
+const TRAFFIC_RADIUS_M = INCIDENT_REPORT_RADIUS_METRES
 
 function segmentNearMe(position, feature) {
   if (!position?.lngLat) return false
@@ -333,18 +334,20 @@ export default function LandLayer() {
   const selectedRoadCoord = selectedRoad ? roadCenter(selectedRoad) : null
 
   const feedState =
-    traffic.error && status === 'error'
+    traffic.error || status === 'error'
       ? 'error'
-      : status === 'live' || localSegments.length > 0 || !!position
+      : traffic.feedState === 'demo'
+        ? 'demo'
+        : status === 'live' || localSegments.length > 0 || !!position
         ? 'live'
         : status
 
   useReportStatus({
     state: feedState,
     updatedAt: traffic.updatedAt ?? position?.updatedAt ?? null,
-    message: traffic.error || error,
+    message: error || traffic.error || traffic.message,
     summary: useNearby
-      ? `${localSegments.length} roads · ${filteredIncidents.length} incidents within 50 km`
+      ? `${localSegments.length} roads · ${filteredIncidents.length} incidents within 5 km`
       : `${localSegments.length} roads · ${filteredIncidents.length} incidents`,
   })
 
@@ -516,7 +519,10 @@ export default function LandLayer() {
     || addressInfo.error
     || (position ? 'Looking up address…' : 'Address appears once your location is found.')
 
-  const defaultReportCoords = position?.lngLat ?? (viewport?.center ? [viewport.center.lng, viewport.center.lat] : DHAKA_CENTER)
+  const defaultReportCoords =
+    viewport?.center
+      ? [viewport.center.lng, viewport.center.lat]
+      : position?.lngLat ?? DHAKA_CENTER
 
   return (
     <>
@@ -660,6 +666,8 @@ export default function LandLayer() {
       <TrafficCard
         loading={traffic.loading}
         error={traffic.error}
+        feedState={traffic.feedState}
+        message={traffic.message}
         segments={localSegments}
         incidents={localIncidents}
         history={traffic.history}
@@ -676,6 +684,7 @@ export default function LandLayer() {
         onReportIncident={traffic.reportIncident}
         onRemoveIncident={traffic.removeIncident}
         defaultCoords={defaultReportCoords}
+        userCoords={position?.lngLat}
         nearbyOnly={useNearby}
         showFlow={showFlow}
         onToggleFlow={() => setShowFlow((v) => !v)}

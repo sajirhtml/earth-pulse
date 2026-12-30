@@ -3,6 +3,7 @@
 import { prisma } from '../../db.js'
 
 const REFRESH_MS = 10 * 60 * 1000 // refresh at most every 10 minutes (protect free quota)
+export const MAX_DAILY_TOMTOM_REQUESTS = 2000
 const REQUEST_TIMEOUT_MS = 10000
 let lastRefreshAt = 0
 let refreshInFlight = null
@@ -25,6 +26,23 @@ function statusFromRatio(ratio) {
 function round1(n) {
   return Math.round(n * 10) / 10
 }
+
+export function createDailyTomTomBudget(limit = MAX_DAILY_TOMTOM_REQUESTS) {
+  let day = ''
+  let requests = 0
+  return (now = new Date()) => {
+    const currentDay = now.toISOString().slice(0, 10)
+    if (day !== currentDay) {
+      day = currentDay
+      requests = 0
+    }
+    if (requests >= limit) return false
+    requests += 1
+    return true
+  }
+}
+
+const reserveTomTomRequest = createDailyTomTomBudget()
 
 async function fetchRouteTraffic(segment) {
   const coords = Array.isArray(segment.coordinates) ? segment.coordinates : []
@@ -72,6 +90,10 @@ async function refreshFromTomTom() {
 
   let updated = 0
   for (const segment of segments) {
+    if (!Array.isArray(segment.coordinates) || segment.coordinates.length < 2) continue
+    if (!reserveTomTomRequest()) {
+      return { updated, total: segments.length, quotaLimited: true }
+    }
     try {
       const next = await fetchRouteTraffic(segment)
       if (!next) continue
@@ -85,7 +107,7 @@ async function refreshFromTomTom() {
       console.warn(`TomTom traffic update failed for "${segment.name}": ${error.message}`)
     }
   }
-  return { updated, total: segments.length }
+  return { updated, total: segments.length, quotaLimited: false }
 }
 
 export async function maybeRefreshTrafficFromTomTom({ force = false } = {}) {
@@ -101,7 +123,9 @@ export async function maybeRefreshTrafficFromTomTom({ force = false } = {}) {
     try {
       const result = await refreshFromTomTom()
       lastRefreshAt = Date.now()
-      return { skipped: false, ...result }
+      return result.quotaLimited
+        ? { skipped: true, reason: 'daily-limit', ...result }
+        : { skipped: false, ...result }
     } finally {
       refreshInFlight = null
     }

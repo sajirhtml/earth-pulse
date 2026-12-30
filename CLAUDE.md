@@ -7,7 +7,7 @@ Live Air, Water and Land tracking platform (CSE471 group project). Three members
 | All | Shared: globe, accounts and roles, admin pages, notifications, live channel, home page | Built |
 | Member 1 | Air: live aircraft | Modules 1 to 3 built |
 | Member 2 | Water: live ships | Modules 1 to 3 built (live map with ships from Open Waters, search and follow, zones with charts and a crossing log, watchlist and notifications) |
-| Member 3 | Land: own location, road traffic | Modules 1 and 2 built (location, address, follow mode, road traffic and incidents). Module 3 open |
+| Member 3 | Land: own location, road traffic | Modules 1 to 3 built (location, address, follow mode, road traffic and incidents, saved places, trips and location sharing) |
 
 Requirements are in `Earth Pulse_ Live Air, Water and Land Tracking Platform cse471.docx.md`. The longer-term plan is in `docs/team-plan.md`, and `docs/live-edit-guide.md` explains the backend file by file. Each member is graded on their own commits, so keep work inside your own module's files where possible.
 
@@ -394,8 +394,7 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
-- Module 3 of Land isn't in `main` yet: places with routes and trips, and location sharing.
-- Land's roads are a fixed set around Dhaka from `seedTraffic.js`, with made-up speeds until the server has a `TOMTOM_KEY` or `GOOGLE_MAPS_API_KEY` and `DEMO_TRAFFIC` isn't `true`. The traffic card says "Live" either way.
+- Land's road flow uses stored segment data; it is marked not live with a clear message in demo mode or when no traffic-provider key is configured. TomTom refreshes at most every 10 minutes and the server caps requests at 2,000 per UTC day (the in-memory counter resets if the server restarts).
 - The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.

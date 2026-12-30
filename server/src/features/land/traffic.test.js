@@ -7,9 +7,14 @@ import {
   parseBbox,
   parseTypes,
   segmentInBbox,
+  trafficSourceStatus,
   toSegmentFeature,
   validateIncidentInput,
 } from './trafficController.js'
+import {
+  createDailyTomTomBudget,
+  MAX_DAILY_TOMTOM_REQUESTS,
+} from './tomtomTraffic.js'
 
 function mockRes() {
   const res = { statusCode: 200, body: null }
@@ -44,6 +49,31 @@ test('parseTypes keeps only allowed incident types', () => {
   assert.deepEqual(parseTypes('accident, roadworks,unknown,accident'), ['accident', 'roadworks'])
   assert.deepEqual(parseTypes('unknown'), [])
   assert.equal(parseTypes(''), null)
+})
+
+test('trafficSourceStatus does not label demo or unavailable traffic as live', () => {
+  assert.deepEqual(trafficSourceStatus({ demoMode: true, hasProviderKey: true }), {
+    state: 'demo',
+    message: 'Showing demo traffic data.',
+  })
+  assert.deepEqual(trafficSourceStatus({ demoMode: false, hasProviderKey: false }), {
+    state: 'demo',
+    message: "Live traffic isn't available right now.",
+  })
+  assert.deepEqual(trafficSourceStatus({ demoMode: false, hasProviderKey: true }), {
+    state: 'live',
+    message: '',
+  })
+})
+
+test('TomTom request reservations stop at the daily cap and reset on a new UTC day', async () => {
+  const reserve = createDailyTomTomBudget(2)
+  const dayOne = new Date('2026-12-30T12:00:00.000Z')
+  assert.equal(reserve(dayOne), true)
+  assert.equal(reserve(dayOne), true)
+  assert.equal(reserve(dayOne), false)
+  assert.equal(reserve(new Date('2026-12-31T00:00:00.000Z')), true)
+  assert.equal(MAX_DAILY_TOMTOM_REQUESTS, 2000)
 })
 
 test('segmentInBbox matches segments with at least one point inside bounds', () => {
@@ -96,11 +126,20 @@ test('listTraffic returns FeatureCollection filtered by bbox', async () => {
   }
   const { listTraffic } = createTrafficHandlers(db)
   const res = mockRes()
-  await listTraffic({ query: { bbox: '90.3,23.7,90.5,23.9' } }, res)
+  const previousDemoMode = process.env.DEMO_TRAFFIC
+  process.env.DEMO_TRAFFIC = 'true'
+  try {
+    await listTraffic({ query: { bbox: '90.3,23.7,90.5,23.9' } }, res)
+  } finally {
+    if (previousDemoMode === undefined) delete process.env.DEMO_TRAFFIC
+    else process.env.DEMO_TRAFFIC = previousDemoMode
+  }
   assert.equal(res.statusCode, 200)
   assert.equal(res.body.type, 'FeatureCollection')
   assert.equal(res.body.features.length, 1)
   assert.equal(res.body.features[0].properties.name, 'Inside')
+  assert.equal(res.body.state, 'demo')
+  assert.equal(res.body.message, 'Showing demo traffic data.')
 })
 
 test('createIncident stores req.user.id and deleteIncident enforces ownership', async () => {

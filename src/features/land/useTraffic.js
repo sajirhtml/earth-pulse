@@ -12,6 +12,8 @@ export default function useTraffic() {
     history: [],
     loading: true,
     error: '',
+    feedState: 'loading',
+    message: '',
     updatedAt: null,
   })
 
@@ -37,6 +39,8 @@ export default function useTraffic() {
       segments: trafficData.features ?? [],
       incidents: incidentsData.incidents ?? [],
       history: historyData.incidents ?? [],
+      feedState: trafficData.state ?? 'live',
+      message: trafficData.message ?? '',
       updatedAt: trafficData.updatedAt ? new Date(trafficData.updatedAt) : new Date(),
     }
   }, [])

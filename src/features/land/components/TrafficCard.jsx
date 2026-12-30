@@ -3,6 +3,7 @@ import { useAuth } from '../../../shared/auth/authContext'
 import {
   FLOW_STATUSES,
   INCIDENT_TYPES,
+  incidentReportDistanceError,
   incidentMeta,
   roadCenter,
   statusColor,
@@ -43,6 +44,9 @@ export default function TrafficCard({
   onReportIncident,
   onRemoveIncident,
   defaultCoords,
+  userCoords,
+  feedState = 'live',
+  message = '',
   nearbyOnly = false,
   showFlow = true,
   onToggleFlow,
@@ -67,8 +71,9 @@ export default function TrafficCard({
 
   const handleSubmit = async (event) => {
     event.preventDefault()
-    if (!defaultCoords) {
-      setFormError('Pan the map or allow location before reporting an incident.')
+    const distanceError = incidentReportDistanceError(defaultCoords, userCoords)
+    if (distanceError) {
+      setFormError(distanceError)
       return
     }
     setFormError('')
@@ -100,9 +105,9 @@ export default function TrafficCard({
     }
   }
 
-  let tagLabel = 'Live'
-  let tagColor = 'var(--accent)'
-  if (error) {
+  let tagLabel = feedState === 'demo' ? 'Not live' : 'Live'
+  let tagColor = feedState === 'demo' ? 'var(--warning)' : 'var(--accent)'
+  if (error || feedState === 'error') {
     tagLabel = 'Unavailable'
     tagColor = 'var(--critical)'
   } else if (loading) {
@@ -116,7 +121,7 @@ export default function TrafficCard({
         <div>
           <h2 className="details-title">Road traffic</h2>
           <p className="details-subtitle">
-            {nearbyOnly ? 'Within 50 km of you · ' : ''}
+            {nearbyOnly ? 'Within 5 km of you · ' : ''}
             {segments.length} road corridors · {filteredIncidents.length} of {incidents.length} incidents
           </p>
         </div>
@@ -125,7 +130,7 @@ export default function TrafficCard({
         </span>
       </header>
 
-      {error && <p className="card-note" role="status">{error}</p>}
+      {(error || message) && <p className="card-note" role="status">{error || message}</p>}
 
       <div className="land-flow-legend" aria-label="Road traffic flow colors">
         {FLOW_STATUSES.map((item) => (
@@ -361,7 +366,7 @@ export default function TrafficCard({
             </button>
           </div>
           <p className="land-history-note">
-            Cleared accidents stored in the XAMPP database ({history.length} records), newest first.
+            Cleared accident reports ({history.length}), including demo-seeded and user-reported records, newest first.
           </p>
           {history.length > 0 ? (
             <ul className="land-history-list">

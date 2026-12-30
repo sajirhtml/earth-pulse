@@ -1,4 +1,16 @@
 // Pure helpers for Land road traffic flow & incident display and filtering.
+import { distanceMetres } from './location.js'
+
+export const INCIDENT_REPORT_RADIUS_METRES = 5000
+
+export function incidentReportDistanceError(reportCoords, userCoords) {
+  if (!userCoords) return 'Your location is needed to verify the report distance.'
+  if (!reportCoords) return 'Pan the map or allow location before reporting an incident.'
+  if (distanceMetres(userCoords, reportCoords) > INCIDENT_REPORT_RADIUS_METRES) {
+    return 'Move the map to within 5 km of you before reporting.'
+  }
+  return ''
+}
 
 export const FLOW_STATUSES = [
   { id: 'free', label: 'Free flow', color: '#4cd964' },
