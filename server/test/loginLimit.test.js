@@ -17,7 +17,7 @@ async function addAccount(name) {
   return email
 }
 
-// `address` is where the request seems to come from: the server trusts one proxy in front of it.
+// `address` is where the request seems to come from: the server trusts the proxies in front of it.
 async function login(email, password, address) {
   const response = await fetch(`${server.url}/api/auth/login`, {
     method: 'POST',
@@ -108,6 +108,15 @@ test('guesses sent at the same moment are all counted', async () => {
   const email = await addAccount('jon')
   const results = await Promise.all(Array.from({ length: 10 }, () => login(email, 'wrong', '10.0.0.9')))
   assert.deepEqual(statuses(results).sort(), [401, 401, 401, 401, 401, 429, 429, 429, 429, 429])
+})
+
+// What Render sends: whatever the visitor put there, their real address, Cloudflare's, one of Render's own.
+test('behind Render the visitor\'s own address is counted, not a proxy\'s or a made-up one', async () => {
+  const email = await addAccount('kim')
+  const from = (visitor, i) => `203.0.113.${i}, ${visitor}, 172.70.0.${i}, 10.1.0.${i}`
+  const wrong = await times(6, (i) => login(email, 'wrong', from('198.51.100.1', i)))
+  assert.deepEqual(statuses(wrong), [401, 401, 401, 401, 401, 429])
+  assert.equal((await login(email, PASSWORD, from('198.51.100.2', 1))).status, 200)
 })
 
 test('an email longer than any account can have is refused before it is counted', async () => {

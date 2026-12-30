@@ -199,13 +199,14 @@ export function queryCovers(outer, inner) {
   return gap + inner.radiusNm <= outer.radiusNm
 }
 
-// The server sends the same answer again for up to 15 seconds (AREA_CACHE_MS in feeds.js), without
-// saying so. "Seen 2 seconds ago" would then count from the wrong moment, and planes would fly
-// backwards. So the last answers are kept, and one with the same text gives the same aircraft again.
+// The server sends the same answer again for up to 15 seconds (AREA_CACHE_MS in feeds.js). "Seen 2
+// seconds ago" counts from when the server got it, so that's the time to read it with: otherwise old
+// positions look new, and planes fly backwards. The time is only as exact as the connection is quick.
+// So the last answers are kept too, and one with the same text gives exactly the same aircraft again.
 const REPEATS_MS = 15000
 const recentAnswers = new Map() // the text -> what readAnswer made of it
 
-/** The aircraft in an answer from our server, and when we first got it. */
+/** The aircraft in an answer from our server. `now` is when the server got it from the feed, and so is receivedAt. */
 export function readAnswer(text, now = Date.now()) {
   for (const [oldText, { receivedAt }] of recentAnswers) {
     if (now - receivedAt >= REPEATS_MS) recentAnswers.delete(oldText)
@@ -232,7 +233,9 @@ export function readAnswer(text, now = Date.now()) {
 async function fetchFromServer(url, signal) {
   const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]) })
   if (!response.ok) throw new Error(`The server returned ${response.status}`)
-  return readAnswer(await response.text())
+  const age = Number(response.headers.get('X-Answer-Age')) || 0 // milliseconds; none on saved positions
+  const answeredAt = Date.now() - age // before the text is in, which can take a while
+  return readAnswer(await response.text(), answeredAt)
 }
 
 /** The top-bar notice when the map shows positions the server saved, because the feeds are down. */
@@ -283,9 +286,16 @@ const EMERGENCY_SQUAWKS = {
   7700: 'general emergency',
 }
 
+// Level planes report small climbs and descents too. In live traffic, a limit of 0.5 m/s called them
+// climbing or descending 17% of the time, 2.5 m/s only 4%.
+const LEVEL_RATE = 2.5
+
+// The words for the card's title and its hint, chosen together so they can't contradict each other.
 function describeClimb(rate) {
-  if (rate == null || Math.abs(rate) < 0.5) return 'holding level'
-  return `${rate > 0 ? 'climbing' : 'descending'} ${Math.abs(Math.round(rate * 60)).toLocaleString()} m/min`
+  if (rate == null) return { motion: 'flying at', climb: 'no vertical rate reported' }
+  if (Math.abs(rate) < LEVEL_RATE) return { motion: 'cruising at', climb: 'holding level' }
+  const direction = rate > 0 ? 'climbing' : 'descending'
+  return { motion: `${direction} through`, climb: `${direction} ${Math.abs(Math.round(rate * 60)).toLocaleString()} m/min` }
 }
 
 export function deriveAlert(aircraft, selected) {
@@ -330,11 +340,12 @@ export function deriveAlert(aircraft, selected) {
     }
   }
 
+  const { motion, climb } = describeClimb(selected.verticalRate)
   return {
     level: 'nominal',
     label: 'Nominal',
-    title: `${selected.callsign} is cruising at ${formatAltitude(selected.altitude)}`,
-    hint: `Heading ${Math.round(selected.heading)}° at ${formatSpeed(selected.speed)}, ${describeClimb(selected.verticalRate)}.`,
+    title: `${selected.callsign} is ${motion} ${formatAltitude(selected.altitude)}`,
+    hint: `Heading ${Math.round(selected.heading)}° at ${formatSpeed(selected.speed)}, ${climb}.`,
     target: selected,
   }
 }

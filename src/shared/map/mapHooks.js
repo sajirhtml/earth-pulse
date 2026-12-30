@@ -1,10 +1,25 @@
 // Helpers for drawing on the shared globe from inside a layer component.
 // Everything added with these hooks is removed again when the layer is turned off.
 import { useEffect, useRef } from 'react'
-import { outlineDistances } from './distances'
-import { useMap } from './mapContext'
+import { outlineDistances } from './distances.js'
+import { useMap } from './mapContext.js'
 
 export const EMPTY_COLLECTION = { type: 'FeatureCollection', features: [] }
+const featureClickSuppressions = new WeakMap()
+
+export function suppressMapFeatureClicks(map) {
+  featureClickSuppressions.set(map, (featureClickSuppressions.get(map) ?? 0) + 1)
+  let active = true
+  return () => {
+    if (!active) return
+    active = false
+    const count = featureClickSuppressions.get(map) ?? 0
+    if (count <= 1) featureClickSuppressions.delete(map)
+    else featureClickSuppressions.set(map, count - 1)
+  }
+}
+
+export const areMapFeatureClicksSuppressed = (map) => featureClickSuppressions.has(map)
 
 // The map may already be torn down when a layer unmounts (e.g. on page close).
 function quietly(fn) {
@@ -72,7 +87,7 @@ export function useMapClick(layerId, handler) {
   useEffect(() => {
     const onClick = (event) => {
       const feature = event.features?.[0]
-      if (feature) handlerRef.current(feature, event)
+      if (feature && !areMapFeatureClicksSuppressed(map)) handlerRef.current(feature, event)
     }
     const onEnter = () => { map.getCanvas().style.cursor = 'pointer' }
     const onLeave = () => { map.getCanvas().style.cursor = '' }
