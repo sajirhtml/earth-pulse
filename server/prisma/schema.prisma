@@ -31,6 +31,9 @@ model User {
   airRegions           AirRegion[]
   airRecentSearches    AirRecentSearch[]
   landTrafficIncidents LandTrafficIncident[]
+  landPlaces           LandPlace[]
+  landTrips            LandTrip[]
+  landShares           LandShare[]
 }
 
 enum Role {
@@ -212,4 +215,47 @@ model LandTrafficIncident {
 
   @@index([type, active])
   @@index([latitude, longitude])
+}
+
+// Land: a saved place, such as home or campus.
+model LandPlace {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(40)
+  latitude  Float
+  longitude Float
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Land: a recorded trip. Average speed is distance divided by duration.
+model LandTrip {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedAt DateTime
+  endedAt   DateTime
+  distance  Float // metres
+  path      String   @db.MediumText // JSON text: [[lng, lat], ...]
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Land: an expiring live location share link. Revoking it deletes the row.
+model LandShare {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String    @unique @db.VarChar(40)
+  expiresAt DateTime
+  latitude  Float?
+  longitude Float?
+  accuracy  Float?
+  updatedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }

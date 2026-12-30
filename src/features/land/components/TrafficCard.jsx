@@ -116,7 +116,7 @@ export default function TrafficCard({
         <div>
           <h2 className="details-title">Road traffic</h2>
           <p className="details-subtitle">
-            {nearbyOnly ? 'Within 5 km of you · ' : ''}
+            {nearbyOnly ? 'Within 50 km of you · ' : ''}
             {segments.length} road corridors · {filteredIncidents.length} of {incidents.length} incidents
           </p>
         </div>

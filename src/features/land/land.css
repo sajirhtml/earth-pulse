@@ -350,3 +350,142 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Road traffic legend, incident filters, details, and report form */
+.land-link-button {
+  flex: none;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+.land-link-button:hover {
+  background: var(--accent-soft);
+}
+.land-link-button.is-danger {
+  margin-top: 8px;
+  padding-left: 0;
+  color: var(--critical);
+}
+
+.land-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 16px;
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.land-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.land-legend i {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.land-filter-group {
+  margin-top: 16px;
+}
+.land-filter-chips {
+  margin-top: 8px;
+  gap: 6px;
+}
+/* Two classes to win over .chip in App.css */
+.chip.land-filter-chip {
+  cursor: pointer;
+  color: var(--muted);
+  opacity: 0.65;
+  transition: opacity .15s, color .15s, border-color .15s;
+}
+.chip.land-filter-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.chip.land-filter-chip.is-active {
+  color: var(--ink);
+  opacity: 1;
+  border-color: var(--line-strong);
+}
+
+.land-incident-detail {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid rgba(210, 240, 243, .08);
+  border-radius: var(--radius-tile);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .015));
+}
+.land-incident-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.land-incident-time {
+  color: var(--muted);
+  font: 11px var(--mono);
+}
+.land-incident-title {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.land-incident-meta {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: capitalize;
+}
+.land-incident-desc {
+  margin-top: 8px;
+  color: #b6c3c4;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.land-report-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.land-report-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.land-report-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.land-report-form input,
+.land-report-form select,
+.land-report-form textarea {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-tile);
+  background: rgba(0, 0, 0, .25);
+  color: var(--ink);
+  font: 13px var(--sans);
+}
+.land-report-form select option {
+  background: var(--panel-solid);
+}
+.land-report-form textarea {
+  resize: vertical;
+}
+.land-error-text {
+  color: var(--critical);
+  font-size: 12px;
+}

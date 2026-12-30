@@ -23,7 +23,11 @@ import './App.css'
 
 // The app always opens on the default layers; the choice isn't remembered between visits.
 function defaultLayers() {
-  return LAYERS.filter((layer) => layer.defaultOn).map((layer) => layer.id)
+  const on = LAYERS.filter((layer) => layer.defaultOn).map((layer) => layer.id)
+  if (new URLSearchParams(window.location.search).has('share') && !on.includes('land')) {
+    return [...on, 'land']
+  }
+  return on
 }
 
 function formatUtc(time) {

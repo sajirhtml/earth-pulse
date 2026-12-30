@@ -31,7 +31,7 @@ import TrafficCard from './components/TrafficCard'
 import './land.css'
 
 const DHAKA_CENTER = [90.408, 23.782]
-const TRAFFIC_RADIUS_M = 5000
+const TRAFFIC_RADIUS_M = 50000
 
 function segmentNearMe(position, feature) {
   if (!position?.lngLat) return false
@@ -177,8 +177,8 @@ export default function LandLayer() {
   const addressInfo = useAddress(position?.lngLat)
   const traffic = useTraffic()
   const [enabledTypes, setEnabledTypes] = useState(defaultIncidentFilter)
-
   const [showFlow, setShowFlow] = useState(true)
+  const [showAllTraffic, setShowAllTraffic] = useState(false)
 
   // Auto-select our marker once when a fix arrives and no other layer owns the selection.
   const isFreeRef = useRef(isFree)
@@ -202,13 +202,14 @@ export default function LandLayer() {
       ? selectedId.slice('road:'.length)
       : null
 
+  const useNearby = Boolean(position) && !showAllTraffic
   const localSegments = useMemo(
-    () => (position ? traffic.segments.filter((seg) => segmentNearMe(position, seg)) : []),
-    [traffic.segments, position],
+    () => (useNearby ? traffic.segments.filter((seg) => segmentNearMe(position, seg)) : traffic.segments),
+    [traffic.segments, position, useNearby],
   )
   const localIncidents = useMemo(
-    () => (position ? traffic.incidents.filter((item) => incidentNearMe(position, item)) : []),
-    [traffic.incidents, position],
+    () => (useNearby ? traffic.incidents.filter((item) => incidentNearMe(position, item)) : traffic.incidents),
+    [traffic.incidents, position, useNearby],
   )
   const filteredIncidents = useMemo(
     () => filterIncidents(localIncidents, enabledTypes),
@@ -245,9 +246,9 @@ export default function LandLayer() {
     state: feedState,
     updatedAt: traffic.updatedAt ?? position?.updatedAt ?? null,
     message: traffic.error || error,
-    summary: position
-      ? `${localSegments.length} roads · ${filteredIncidents.length} incidents within 5 km`
-      : 'Waiting for your location to show nearby traffic',
+    summary: useNearby
+      ? `${localSegments.length} roads · ${filteredIncidents.length} incidents within 50 km`
+      : `${localSegments.length} roads · ${filteredIncidents.length} incidents`,
   })
 
   const trafficGeoJson = useMemo(
@@ -296,6 +297,7 @@ export default function LandLayer() {
   const handleFocusTraffic = () => {
     const first = traffic.segments[0]
     const target = roadCenter(first) ?? position?.lngLat ?? DHAKA_CENTER
+    if (!position || localSegments.length === 0) setShowAllTraffic(true)
     flyTo(map, target, 12)
   }
 
@@ -468,7 +470,7 @@ export default function LandLayer() {
         onReportIncident={traffic.reportIncident}
         onRemoveIncident={traffic.removeIncident}
         defaultCoords={defaultReportCoords}
-        nearbyOnly
+        nearbyOnly={useNearby}
         showFlow={showFlow}
         onToggleFlow={() => setShowFlow((v) => !v)}
       />
