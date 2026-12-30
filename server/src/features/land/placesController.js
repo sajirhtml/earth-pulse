@@ -3,19 +3,29 @@ import { prisma } from '../../db.js'
 import { parseNumericId, validCoords } from './geo.js'
 
 const MAX_PLACES_PER_USER = 50
+const PLACE_CATEGORIES = new Set(['home', 'school', 'restaurant', 'work', 'other'])
 
 export function validatePlaceInput(body) {
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
+  const category =
+    body?.category == null
+      ? 'other'
+      : typeof body.category === 'string'
+        ? body.category.trim().toLowerCase()
+        : ''
   const latitude = Number(body?.latitude)
   const longitude = Number(body?.longitude)
 
   if (!name || name.length > 40) {
     return { error: 'Give the place a name of up to 40 characters' }
   }
+  if (!PLACE_CATEGORIES.has(category)) {
+    return { error: 'Choose home, school, restaurant, work, or other for the place type' }
+  }
   if (!validCoords(latitude, longitude)) {
     return { error: 'Give valid latitude and longitude coordinates' }
   }
-  return { data: { name, latitude, longitude } }
+  return { data: { name, category, latitude, longitude } }
 }
 
 export function createPlacesHandlers(db = prisma) {
@@ -23,7 +33,7 @@ export function createPlacesHandlers(db = prisma) {
     const places = await db.landPlace.findMany({
       where: { userId: req.user.id },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, name: true, latitude: true, longitude: true, createdAt: true },
+      select: { id: true, name: true, category: true, latitude: true, longitude: true, createdAt: true },
     })
     res.json({ places })
   }
@@ -39,7 +49,7 @@ export function createPlacesHandlers(db = prisma) {
 
     const place = await db.landPlace.create({
       data: { ...data, userId: req.user.id },
-      select: { id: true, name: true, latitude: true, longitude: true, createdAt: true },
+      select: { id: true, name: true, category: true, latitude: true, longitude: true, createdAt: true },
     })
     res.status(201).json({ place })
   }

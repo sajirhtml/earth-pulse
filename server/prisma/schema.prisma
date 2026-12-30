@@ -223,6 +223,7 @@ model LandPlace {
   userId    Int
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String   @db.VarChar(40)
+  category  String   @default("other") @db.VarChar(20)
   latitude  Float
   longitude Float
   createdAt DateTime @default(now())
