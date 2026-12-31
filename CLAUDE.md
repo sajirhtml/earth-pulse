@@ -394,7 +394,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
-- Land's road flow uses stored segment data; it is marked not live with a clear message in demo mode or when no traffic-provider key is configured. TomTom refreshes at most every 10 minutes and the server caps requests, planned routes included, at 2,000 per UTC day (the in-memory counter resets if the server restarts). After that, and without a key, a route is an estimate and says so.
+- Land's live roads and incidents come from TomTom and need a `TOMTOM_KEY` (`liveTraffic.js`). TomTom has no traffic for Bangladesh, and only a few of its roads: there Land shows "Not live" and planned routes are estimates. For a demo in Dhaka, set `DEMO_TRAFFIC="true"` and run `npm run land:seed-traffic` in `server/`, never on the online database.
+- The daily limits on TomTom requests (`DAILY_LIMITS`, under the free monthly allowance) are kept in memory and start again when the server restarts. After that, and without a key, a route is an estimate and says so.
 - A Land trip is only recorded, and a shared location only updated, while the page is open with Land on.
 - The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.

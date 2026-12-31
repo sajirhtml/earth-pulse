@@ -7,12 +7,21 @@ import {
   buildTrafficGeoJson,
   countIncidentsByType,
   defaultIncidentFilter,
+  feedStateOf,
   filterIncidents,
   incidentReportDistanceError,
   roadCenter,
   statusColor,
   statusLabel,
 } from './traffic.js'
+
+test('only roads with live speeds are called live', () => {
+  assert.equal(feedStateOf('live'), 'live')
+  assert.equal(feedStateOf('unavailable'), 'demo')
+  assert.equal(feedStateOf('demo'), 'demo')
+  assert.equal(feedStateOf('error'), 'error')
+  assert.equal(feedStateOf(undefined), 'demo')
+})
 
 const SAMPLE_SEGMENTS = [
   {

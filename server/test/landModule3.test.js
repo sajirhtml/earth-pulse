@@ -94,6 +94,7 @@ test('planned routes count towards the daily TomTom limit, and fall back when it
   const planRoute = createRouteHandler({
     getTomTomKey: () => 'key',
     reserveRequest: () => left-- > 0,
+    hasLiveTraffic: async () => false, // TomTom knows the roads here, but has no traffic for them
     fetchImpl: async () => {
       asked += 1
       return Response.json({
@@ -107,6 +108,7 @@ test('planned routes count towards the daily TomTom limit, and fall back when it
   const plan = async () => {
     let answer
     await planRoute({ query: { from: from.id, to: to.id }, user: ana }, { json: (body) => { answer = body } })
+    assert.equal(answer.route.liveTraffic, false)
     return answer.route.provider
   }
   assert.equal(await plan(), 'tomtom')

@@ -11,6 +11,7 @@ import {
 } from '../traffic'
 
 const SEVERITIES = ['low', 'moderate', 'high']
+const MAX_LISTED = 10 // a big city can have hundreds; the map shows them all
 
 function formatHistoryDate(value) {
   if (!value) return 'unknown date'
@@ -45,7 +46,8 @@ export default function TrafficCard({
   onRemoveIncident,
   defaultCoords,
   userCoords,
-  feedState = 'live',
+  feedState = 'idle',
+  isDemo = false,
   message = '',
   nearbyOnly = false,
   showFlow = true,
@@ -66,6 +68,7 @@ export default function TrafficCard({
 
   const canDeleteSelected =
     selectedIncident &&
+    selectedIncident.source !== 'tomtom' &&
     user &&
     (user.role === 'ADMIN' || selectedIncident.userId === user.id)
 
@@ -105,8 +108,8 @@ export default function TrafficCard({
     }
   }
 
-  let tagLabel = feedState === 'demo' ? 'Not live' : 'Live'
-  let tagColor = feedState === 'demo' ? 'var(--warning)' : 'var(--accent)'
+  let tagLabel = feedState === 'live' ? 'Live' : feedState === 'idle' ? 'Waiting' : 'Not live'
+  let tagColor = feedState === 'live' ? 'var(--accent)' : 'var(--warning)'
   if (error || feedState === 'error') {
     tagLabel = 'Unavailable'
     tagColor = 'var(--critical)'
@@ -122,7 +125,7 @@ export default function TrafficCard({
           <h2 className="details-title">Road traffic</h2>
           <p className="details-subtitle">
             {nearbyOnly ? 'Within 5 km of you · ' : ''}
-            {segments.length} road corridors · {filteredIncidents.length} of {incidents.length} incidents
+            {segments.length} {segments.length === 1 ? 'road' : 'roads'} · {filteredIncidents.length} of {incidents.length} incidents
           </p>
         </div>
         <span className="dot-tag" style={{ '--dot-color': tagColor }}>
@@ -131,6 +134,7 @@ export default function TrafficCard({
       </header>
 
       {(error || message) && <p className="card-note" role="status">{error || message}</p>}
+      {feedState === 'live' && <p className="card-note">Traffic data © TomTom</p>}
 
       <div className="land-flow-legend" aria-label="Road traffic flow colors">
         {FLOW_STATUSES.map((item) => (
@@ -313,7 +317,7 @@ export default function TrafficCard({
       {!selectedIncident && !selectedRoad && (
         filteredIncidents.length > 0 ? (
           <ul className="land-incident-list">
-            {filteredIncidents.map((item) => {
+            {filteredIncidents.slice(0, MAX_LISTED).map((item) => {
               const meta = incidentMeta(item.type)
               return (
                 <li key={item.id}>
@@ -341,6 +345,10 @@ export default function TrafficCard({
         )
       )}
 
+      {!selectedIncident && !selectedRoad && filteredIncidents.length > MAX_LISTED && (
+        <p className="card-note">And {filteredIncidents.length - MAX_LISTED} more on the map.</p>
+      )}
+
       {!selectedIncident && !selectedRoad && segments.length > 0 && (
         <div className="land-corridor-bar">
           {segments.slice(0, 3).map((seg) => (
@@ -366,7 +374,7 @@ export default function TrafficCard({
             </button>
           </div>
           <p className="land-history-note">
-            Cleared accident reports ({history.length}), including demo-seeded and user-reported records, newest first.
+            Cleared accident reports ({history.length}), newest first.{isDemo && ' They include made-up demo ones.'}
           </p>
           {history.length > 0 ? (
             <ul className="land-history-list">
@@ -387,15 +395,14 @@ export default function TrafficCard({
                     </span>
                     {item.description && <span className="land-history-desc">{item.description}</span>}
                     <span className="land-history-meta">
-                      Reported by {item.reporterName || 'Anonymous'}
-                      {item.resolvedAt ? ` · Cleared ${formatHistoryDate(item.resolvedAt)}` : ''}
+                      {item.resolvedAt ? `Cleared ${formatHistoryDate(item.resolvedAt)}` : 'Cleared'}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="card-note">No past accidents in the database yet.</p>
+            <p className="card-note">No past accidents yet.</p>
           )}
         </section>
       )}

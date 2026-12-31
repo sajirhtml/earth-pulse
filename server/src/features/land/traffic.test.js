@@ -4,17 +4,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createTrafficHandlers,
-  parseBbox,
   parseTypes,
-  segmentInBbox,
-  trafficSourceStatus,
   toSegmentFeature,
   validateIncidentInput,
 } from './trafficController.js'
-import {
-  createDailyTomTomBudget,
-  MAX_DAILY_TOMTOM_REQUESTS,
-} from './tomtomTraffic.js'
+
+// Whatever .env says, these tests run with live traffic, except where they ask for the demo.
+process.env.DEMO_TRAFFIC = 'false'
 
 function mockRes() {
   const res = { statusCode: 200, body: null }
@@ -33,53 +29,10 @@ function mockRes() {
   return res
 }
 
-test('parseBbox validates ordering and coordinate ranges', () => {
-  assert.deepEqual(parseBbox('90.3,23.7,90.5,23.9'), {
-    west: 90.3,
-    south: 23.7,
-    east: 90.5,
-    north: 23.9,
-  })
-  assert.equal(parseBbox('90.5,23.7,90.3,23.9'), null)
-  assert.equal(parseBbox('bad'), null)
-  assert.equal(parseBbox('-190,0,10,10'), null)
-})
-
 test('parseTypes keeps only allowed incident types', () => {
   assert.deepEqual(parseTypes('accident, roadworks,unknown,accident'), ['accident', 'roadworks'])
   assert.deepEqual(parseTypes('unknown'), [])
   assert.equal(parseTypes(''), null)
-})
-
-test('trafficSourceStatus does not label demo or unavailable traffic as live', () => {
-  assert.deepEqual(trafficSourceStatus({ demoMode: true, hasProviderKey: true }), {
-    state: 'demo',
-    message: 'Showing demo traffic data.',
-  })
-  assert.deepEqual(trafficSourceStatus({ demoMode: false, hasProviderKey: false }), {
-    state: 'demo',
-    message: "Live traffic isn't available right now.",
-  })
-  assert.deepEqual(trafficSourceStatus({ demoMode: false, hasProviderKey: true }), {
-    state: 'live',
-    message: '',
-  })
-})
-
-test('TomTom request reservations stop at the daily cap and reset on a new UTC day', async () => {
-  const reserve = createDailyTomTomBudget(2)
-  const dayOne = new Date('2026-12-30T12:00:00.000Z')
-  assert.equal(reserve(dayOne), true)
-  assert.equal(reserve(dayOne), true)
-  assert.equal(reserve(dayOne), false)
-  assert.equal(reserve(new Date('2026-12-31T00:00:00.000Z')), true)
-  assert.equal(MAX_DAILY_TOMTOM_REQUESTS, 2000)
-})
-
-test('segmentInBbox matches segments with at least one point inside bounds', () => {
-  const bbox = { west: 90.3, south: 23.7, east: 90.42, north: 23.82 }
-  assert.equal(segmentInBbox([[90.35, 23.75], [90.5, 23.9]], bbox), true)
-  assert.equal(segmentInBbox([[90.1, 23.1], [90.2, 23.2]], bbox), false)
 })
 
 test('toSegmentFeature formats GeoJSON with clamped speed ratio', () => {
@@ -115,31 +68,37 @@ test('validateIncidentInput accepts valid data and rejects bad input', () => {
   assert.ok(validateIncidentInput({ type: 'accident', title: 'X', latitude: 95, longitude: 90 }).error)
 })
 
-test('listTraffic returns FeatureCollection filtered by bbox', async () => {
-  const db = {
-    landRoadSegment: {
-      findMany: async () => [
-        { id: 1, name: 'Inside', status: 'free', speedKmh: 50, freeFlowKmh: 55, coordinates: [[90.4, 23.8]], updatedAt: new Date() },
-        { id: 2, name: 'Outside', status: 'heavy', speedKmh: 10, freeFlowKmh: 40, coordinates: [[92.0, 22.0]], updatedAt: new Date() },
-      ],
+test('listTraffic requests live roads around the supplied location', async () => {
+  let requestedLocation
+  const provider = {
+    getNearbyTraffic: async (latitude, longitude) => {
+      requestedLocation = [latitude, longitude]
+      return {
+        state: 'live',
+        features: [{ type: 'Feature', properties: { name: 'Nearby road' } }],
+        updatedAt: '2026-12-24T12:00:00.000Z',
+      }
     },
   }
-  const { listTraffic } = createTrafficHandlers(db)
+  const { listTraffic } = createTrafficHandlers({}, provider)
   const res = mockRes()
-  const previousDemoMode = process.env.DEMO_TRAFFIC
-  process.env.DEMO_TRAFFIC = 'true'
-  try {
-    await listTraffic({ query: { bbox: '90.3,23.7,90.5,23.9' } }, res)
-  } finally {
-    if (previousDemoMode === undefined) delete process.env.DEMO_TRAFFIC
-    else process.env.DEMO_TRAFFIC = previousDemoMode
-  }
+  await listTraffic({ query: { lat: '23.8', lon: '90.4' } }, res)
   assert.equal(res.statusCode, 200)
   assert.equal(res.body.type, 'FeatureCollection')
   assert.equal(res.body.features.length, 1)
-  assert.equal(res.body.features[0].properties.name, 'Inside')
-  assert.equal(res.body.state, 'demo')
-  assert.equal(res.body.message, 'Showing demo traffic data.')
+  assert.equal(res.body.features[0].properties.name, 'Nearby road')
+  assert.deepEqual(requestedLocation, [23.8, 90.4])
+  assert.equal(res.body.state, 'live')
+})
+
+test('listTraffic does not return stored sample roads without a location', async () => {
+  const { listTraffic } = createTrafficHandlers({}, {
+    getNearbyTraffic: async () => assert.fail('provider should not run without coordinates'),
+  })
+  const res = mockRes()
+  await listTraffic({ query: {} }, res)
+  assert.equal(res.body.state, 'idle')
+  assert.deepEqual(res.body.features, [])
 })
 
 test('createIncident stores req.user.id and deleteIncident enforces ownership', async () => {
@@ -183,14 +142,17 @@ test('createIncident stores req.user.id and deleteIncident enforces ownership', 
   assert.ok(rows.get(42).resolvedAt instanceof Date)
 })
 
-test('listIncidentHistory returns cleared accidents newest first with reporter name', async () => {
+test('listIncidentHistory returns cleared accidents without reporter names', async () => {
   const db = {
     landTrafficIncident: {
-      findMany: async ({ where, orderBy, take }) => {
+      findMany: async ({ where, orderBy, take, select }) => {
         assert.equal(where.active, false)
+        assert.deepEqual(where.userId, { not: null })
         assert.equal(where.type, 'accident')
         assert.equal(orderBy.reportedAt, 'desc')
         assert.equal(take, 50)
+        assert.equal('user' in select, false)
+        assert.equal('userId' in select, false)
         return [
           {
             id: 3,
@@ -221,10 +183,49 @@ test('listIncidentHistory returns cleared accidents newest first with reporter n
   assert.equal(res.body.count, 2)
   assert.equal(res.body.incidents[0].title, 'Recent crash')
   assert.equal(res.body.incidents[0].status, 'cleared')
-  assert.equal(res.body.incidents[0].reporterName, 'Alex')
-  assert.equal(res.body.incidents[1].reporterName, 'Anonymous')
+  assert.equal('reporterName' in res.body.incidents[0], false)
+  assert.equal('reporterName' in res.body.incidents[1], false)
+  assert.equal('user' in res.body.incidents[0], false)
+  assert.equal('userId' in res.body.incidents[0], false)
 
   const badRes = mockRes()
   await listIncidentHistory({ query: { type: 'invalid' } }, badRes)
   assert.equal(badRes.statusCode, 400)
+})
+
+test('demo mode sends every stored road, says so, and never asks TomTom', async () => {
+  process.env.DEMO_TRAFFIC = 'true'
+  try {
+    const db = {
+      landRoadSegment: {
+        findMany: async () => [
+          { id: 1, name: 'Airport Road', status: 'free', speedKmh: 50, freeFlowKmh: 55, coordinates: [[90.4, 23.8], [90.41, 23.8]], updatedAt: new Date() },
+        ],
+      },
+    }
+    const { listTraffic } = createTrafficHandlers(db, { getNearbyTraffic: async () => assert.fail('asked TomTom') })
+    for (const query of [{}, { lat: '51.5', lon: '-0.1' }]) {
+      const res = mockRes()
+      await listTraffic({ query }, res)
+      assert.equal(res.body.state, 'demo')
+      assert.equal(res.body.features.length, 1)
+      assert.match(res.body.message, /demo/i)
+    }
+  } finally {
+    process.env.DEMO_TRAFFIC = 'false'
+  }
+})
+
+test('when TomTom fails, reported incidents still show and its error stays on the server', async () => {
+  const db = { landTrafficIncident: { findMany: async () => [{ id: 5, userId: 2, type: 'jam', title: 'Jam' }] } }
+  const fail = async () => { throw new Error('TomTom traffic: Developer Inactive') }
+  const { listTraffic, listIncidents } = createTrafficHandlers(db, { getNearbyTraffic: fail, getNearbyIncidents: fail })
+  const roads = mockRes()
+  await listTraffic({ query: { lat: '23.8', lon: '90.4' } }, roads)
+  assert.equal(roads.body.state, 'error')
+  assert.doesNotMatch(roads.body.message, /Developer/)
+  const incidents = mockRes()
+  await listIncidents({ query: { lat: '23.8', lon: '90.4' } }, incidents)
+  assert.deepEqual(incidents.body.incidents.map((item) => [item.id, item.source]), [[5, 'community']])
+  assert.doesNotMatch(incidents.body.message, /Developer/)
 })

@@ -12,6 +12,14 @@ export function incidentReportDistanceError(reportCoords, userCoords) {
   return ''
 }
 
+/**
+ * What the server says about the roads -> what Land shows. Only roads with live speeds are 'live':
+ * without a key, or where TomTom has no traffic, it's 'demo', which reads as "Not live".
+ */
+export function feedStateOf(state) {
+  return ['live', 'error', 'idle'].includes(state) ? state : 'demo'
+}
+
 export const FLOW_STATUSES = [
   { id: 'free', label: 'Free flow', color: '#4cd964' },
   { id: 'moderate', label: 'Moderate', color: '#f5b942' },
