@@ -8,6 +8,7 @@ import {
   countIncidentsByType,
   defaultIncidentFilter,
   filterIncidents,
+  incidentReportDistanceError,
   roadCenter,
   statusColor,
   statusLabel,
@@ -60,4 +61,14 @@ test('filterIncidents, countIncidentsByType, and buildIncidentGeoJson respect ac
 test('roadCenter returns midpoint of LineString segment', () => {
   assert.deepEqual(roadCenter(SAMPLE_SEGMENTS[0]), [90.41, 23.81])
   assert.equal(roadCenter(null), null)
+})
+
+test('incident reports must be within 5 km of the user', () => {
+  const userCoords = [90.4, 23.8]
+  assert.equal(incidentReportDistanceError([90.41, 23.8], userCoords), '')
+  assert.equal(
+    incidentReportDistanceError([90.46, 23.8], userCoords),
+    'Move the map to within 5 km of you before reporting.',
+  )
+  assert.match(incidentReportDistanceError([90.4, 23.8], null), /location is needed/)
 })

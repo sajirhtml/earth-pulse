@@ -22,7 +22,8 @@ export default function useLocation() {
         setState({
           position: {
             lngLat: [coords.longitude, coords.latitude],
-            accuracy: clampAccuracy(coords.accuracy),
+            accuracy: clampAccuracy(coords.accuracy), // for the circle on the map: never under 1 km
+            measuredAccuracy: coords.accuracy, // what the device really reported
             speed: coords.speed,
             heading: coords.heading,
             updatedAt: new Date(),

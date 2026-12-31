@@ -2,13 +2,19 @@
 // Real-time traffic is refreshed from a free API key provider (TomTom preferred) and stored in MySQL/XAMPP.
 // If no key is configured, the stored DB values are served.
 import { prisma } from '../../db.js'
-import { maybeRefreshTrafficFromGoogle } from './googleTraffic.js'
-import { maybeRefreshTrafficFromTomTom } from './tomtomTraffic.js'
+import { hasGoogleTrafficKey, maybeRefreshTrafficFromGoogle } from './googleTraffic.js'
+import { hasTomTomKey, maybeRefreshTrafficFromTomTom } from './tomtomTraffic.js'
 
 export const INCIDENT_TYPES = ['accident', 'road_closed', 'roadworks', 'jam', 'flooding']
 export const INCIDENT_SEVERITIES = ['low', 'moderate', 'high']
 const TYPE_SET = new Set(INCIDENT_TYPES)
 const SEVERITY_SET = new Set(INCIDENT_SEVERITIES)
+
+export function trafficSourceStatus({ demoMode, hasProviderKey }) {
+  if (demoMode) return { state: 'demo', message: 'Showing demo traffic data.' }
+  if (!hasProviderKey) return { state: 'demo', message: "Live traffic isn't available right now." }
+  return { state: 'live', message: '' }
+}
 
 /** Parse "minLon,minLat,maxLon,maxLat" into { west, south, east, north }, or null if invalid. */
 export function parseBbox(raw) {
@@ -120,10 +126,16 @@ export function createTrafficHandlers(db = prisma) {
     const features = segments
       .filter((segment) => segmentInBbox(segment.coordinates, bbox))
       .map(toSegmentFeature)
+    const { state, message } = trafficSourceStatus({
+      demoMode: process.env.DEMO_TRAFFIC === 'true',
+      hasProviderKey: hasTomTomKey() || hasGoogleTrafficKey(),
+    })
 
     res.json({
       type: 'FeatureCollection',
       features,
+      state,
+      message,
       updatedAt: new Date().toISOString(),
     })
   }

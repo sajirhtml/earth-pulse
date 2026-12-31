@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
-import { useGeoJsonSource, useMapClick, useMapLayer } from '../../shared/map/mapHooks'
+import { sdfIcon, suppressMapFeatureClicks, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
 import Hud from '../../shared/layers/Hud'
+import { useAuth } from '../../shared/auth/authContext'
 import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
 import {
   buildLocationGeoJson,
@@ -12,6 +13,7 @@ import {
   formatSpeed,
 } from './location'
 import {
+  INCIDENT_REPORT_RADIUS_METRES,
   buildIncidentGeoJson,
   buildTrafficGeoJson,
   countIncidentsByType,
@@ -28,10 +30,12 @@ import useTraffic from './useTraffic'
 import LocationHud from './components/LocationHud'
 import FollowBanner from './components/FollowBanner'
 import TrafficCard from './components/TrafficCard'
+import Module3Card from './components/Module3Card'
+import { PLACE_TYPES } from './places'
 import './land.css'
 
 const DHAKA_CENTER = [90.408, 23.782]
-const TRAFFIC_RADIUS_M = 5000
+const TRAFFIC_RADIUS_M = INCIDENT_REPORT_RADIUS_METRES
 
 function segmentNearMe(position, feature) {
   if (!position?.lngLat) return false
@@ -158,6 +162,77 @@ const INCIDENT_POINT_LAYER = {
   },
 }
 
+const PLACE_POINT_LAYER = {
+  id: 'land-place-points',
+  type: 'symbol',
+  source: 'land-module3',
+  filter: ['==', ['get', 'kind'], 'place'],
+  layout: {
+    'icon-image': ['get', 'icon'],
+    'icon-size': 0.62,
+    'icon-allow-overlap': true,
+    'icon-ignore-placement': true,
+  },
+  paint: {
+    'icon-color': ['get', 'color'],
+    'icon-halo-color': '#0b1112',
+    'icon-halo-width': 1.5,
+  },
+}
+
+const PLACE_DRAFT_LAYER = {
+  id: 'land-place-draft',
+  type: 'circle',
+  source: 'land-module3',
+  filter: ['==', ['get', 'kind'], 'place-draft'],
+  paint: {
+    'circle-radius': 10,
+    'circle-color': '#d9a35f',
+    'circle-stroke-color': '#0b1112',
+    'circle-stroke-width': 2,
+  },
+}
+
+const ROUTE_CASING_LAYER = {
+  id: 'land-route-casing',
+  type: 'line',
+  source: 'land-module3',
+  filter: ['==', ['get', 'kind'], 'route'],
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
+  paint: { 'line-color': '#0b1112', 'line-width': 9, 'line-opacity': 0.82 },
+}
+
+const ROUTE_LINE_LAYER = {
+  id: 'land-route-line',
+  type: 'line',
+  source: 'land-module3',
+  filter: ['==', ['get', 'kind'], 'route'],
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
+  paint: { 'line-color': '#6fc2c9', 'line-width': 5, 'line-opacity': 0.95 },
+}
+
+const TRIP_LINE_LAYER = {
+  id: 'land-trip-line',
+  type: 'line',
+  source: 'land-module3',
+  filter: ['==', ['get', 'kind'], 'trip'],
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
+  paint: { 'line-color': '#d9a35f', 'line-width': 4, 'line-opacity': 0.9 },
+}
+
+const SHARED_LOCATION_LAYER = {
+  id: 'land-shared-location',
+  type: 'circle',
+  source: 'land-module3',
+  filter: ['==', ['get', 'kind'], 'viewer'],
+  paint: {
+    'circle-radius': 9,
+    'circle-color': '#6fc2c9',
+    'circle-stroke-color': '#ffffff',
+    'circle-stroke-width': 3,
+  },
+}
+
 function formatTime(date) {
   return date ? date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—'
 }
@@ -177,8 +252,45 @@ export default function LandLayer() {
   const addressInfo = useAddress(position?.lngLat)
   const traffic = useTraffic()
   const [enabledTypes, setEnabledTypes] = useState(defaultIncidentFilter)
-
   const [showFlow, setShowFlow] = useState(true)
+  const [showAllTraffic, setShowAllTraffic] = useState(false)
+  const [moduleData, setModuleData] = useState({ places: [], route: null, trips: [], viewer: null, recordingPath: [] })
+  const [selectedTrip, setSelectedTrip] = useState(null)
+  const [placePickMode, setPlacePickMode] = useState(false)
+  const [pickedPlaceCoords, setPickedPlaceCoords] = useState(null)
+  // What someone saved is private: when they log out, take it off the map.
+  const { user } = useAuth()
+  const accountId = user?.id ?? null
+  const [shownFor, setShownFor] = useState(accountId)
+  if (shownFor !== accountId) {
+    setShownFor(accountId)
+    setSelectedTrip(null)
+    setPlacePickMode(false)
+    setPickedPlaceCoords(null)
+  }
+  const handleModuleData = useCallback((data) => setModuleData(data), [])
+  const beginPlacePick = useCallback(() => {
+    setPickedPlaceCoords(null)
+    setPlacePickMode(true)
+  }, [])
+  const clearPickedPlace = useCallback(() => setPickedPlaceCoords(null), [])
+  const handleMapPlacePick = useCallback((event) => {
+    if (!placePickMode) return
+    setPickedPlaceCoords([event.lngLat.lng, event.lngLat.lat])
+    setPlacePickMode(false)
+  }, [placePickMode])
+
+  useEffect(() => {
+    map.on('click', handleMapPlacePick)
+    if (placePickMode) map.getCanvas().style.cursor = 'crosshair'
+    return () => {
+      map.off('click', handleMapPlacePick)
+      if (map.getCanvas().style.cursor === 'crosshair') map.getCanvas().style.cursor = ''
+    }
+  }, [map, handleMapPlacePick, placePickMode])
+
+  // While choosing a spot, a click shouldn't also select a plane or a ship.
+  useEffect(() => (placePickMode ? suppressMapFeatureClicks(map) : undefined), [map, placePickMode])
 
   // Auto-select our marker once when a fix arrives and no other layer owns the selection.
   const isFreeRef = useRef(isFree)
@@ -202,13 +314,14 @@ export default function LandLayer() {
       ? selectedId.slice('road:'.length)
       : null
 
+  const useNearby = Boolean(position) && !showAllTraffic
   const localSegments = useMemo(
-    () => (position ? traffic.segments.filter((seg) => segmentNearMe(position, seg)) : []),
-    [traffic.segments, position],
+    () => (useNearby ? traffic.segments.filter((seg) => segmentNearMe(position, seg)) : traffic.segments),
+    [traffic.segments, position, useNearby],
   )
   const localIncidents = useMemo(
-    () => (position ? traffic.incidents.filter((item) => incidentNearMe(position, item)) : []),
-    [traffic.incidents, position],
+    () => (useNearby ? traffic.incidents.filter((item) => incidentNearMe(position, item)) : traffic.incidents),
+    [traffic.incidents, position, useNearby],
   )
   const filteredIncidents = useMemo(
     () => filterIncidents(localIncidents, enabledTypes),
@@ -235,19 +348,21 @@ export default function LandLayer() {
   const selectedRoadCoord = selectedRoad ? roadCenter(selectedRoad) : null
 
   const feedState =
-    traffic.error && status === 'error'
+    traffic.error || status === 'error'
       ? 'error'
-      : status === 'live' || localSegments.length > 0 || !!position
+      : traffic.feedState === 'demo'
+        ? 'demo'
+        : status === 'live' || localSegments.length > 0 || !!position
         ? 'live'
         : status
 
   useReportStatus({
     state: feedState,
     updatedAt: traffic.updatedAt ?? position?.updatedAt ?? null,
-    message: traffic.error || error,
-    summary: position
+    message: error || traffic.error || traffic.message,
+    summary: useNearby
       ? `${localSegments.length} roads · ${filteredIncidents.length} incidents within 5 km`
-      : 'Waiting for your location to show nearby traffic',
+      : `${localSegments.length} roads · ${filteredIncidents.length} incidents`,
   })
 
   const trafficGeoJson = useMemo(
@@ -259,6 +374,63 @@ export default function LandLayer() {
     () => buildIncidentGeoJson(localIncidents, enabledTypes, selectedIncidentId),
     [localIncidents, enabledTypes, selectedIncidentId],
   )
+  const moduleGeoJson = useMemo(() => {
+    const features = []
+    for (const place of moduleData.places) {
+      const category = Object.hasOwn(PLACE_TYPES, place.category) ? place.category : 'other'
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: place.lngLat },
+        properties: {
+          kind: 'place',
+          name: place.name,
+          id: place.id,
+          icon: `land-place-${category}`,
+          color: PLACE_TYPES[category].color,
+        },
+      })
+    }
+    if (moduleData.route?.coordinates?.length >= 2) {
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: moduleData.route.coordinates },
+        properties: { kind: 'route' },
+      })
+    }
+    const tripPath = selectedTrip?.path?.length >= 2
+      ? selectedTrip.path
+      : moduleData.recordingPath?.length >= 2
+        ? moduleData.recordingPath
+        : null
+    if (tripPath) {
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'LineString', coordinates: tripPath },
+        properties: { kind: 'trip' },
+      })
+    }
+    if (moduleData.viewer?.lngLat) {
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: moduleData.viewer.lngLat },
+        properties: { kind: 'viewer' },
+      })
+    }
+    if (moduleData.placeDraft) {
+      features.push({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: moduleData.placeDraft },
+        properties: { kind: 'place-draft' },
+      })
+    }
+    return { type: 'FeatureCollection', features }
+  }, [moduleData, selectedTrip])
+
+  useMapImage('land-place-home', () => sdfIcon(PLACE_TYPES.home.iconPath))
+  useMapImage('land-place-school', () => sdfIcon(PLACE_TYPES.school.iconPath))
+  useMapImage('land-place-restaurant', () => sdfIcon(PLACE_TYPES.restaurant.iconPath))
+  useMapImage('land-place-work', () => sdfIcon(PLACE_TYPES.work.iconPath))
+  useMapImage('land-place-other', () => sdfIcon(PLACE_TYPES.other.iconPath))
 
   // Always in order: source -> layers (bottom to top) -> click handler.
   useGeoJsonSource('land-traffic', trafficGeoJson)
@@ -282,6 +454,14 @@ export default function LandLayer() {
     if (feature.properties?.id != null) select(`incident:${feature.properties.id}`)
   })
 
+  useGeoJsonSource('land-module3', moduleGeoJson)
+  useMapLayer(PLACE_DRAFT_LAYER)
+  useMapLayer(PLACE_POINT_LAYER)
+  useMapLayer(ROUTE_CASING_LAYER)
+  useMapLayer(ROUTE_LINE_LAYER)
+  useMapLayer(TRIP_LINE_LAYER)
+  useMapLayer(SHARED_LOCATION_LAYER)
+
   const handleFollowToggle = () => {
     if (!following) select('me')
     toggleFollow()
@@ -296,6 +476,7 @@ export default function LandLayer() {
   const handleFocusTraffic = () => {
     const first = traffic.segments[0]
     const target = roadCenter(first) ?? position?.lngLat ?? DHAKA_CENTER
+    if (!position || localSegments.length === 0) setShowAllTraffic(true)
     flyTo(map, target, 12)
   }
 
@@ -326,6 +507,22 @@ export default function LandLayer() {
     if (center) flyTo(map, center, 13)
   }
 
+  const handleTripDeleted = (id) => setSelectedTrip((trip) => (trip?.id === id ? null : trip))
+
+  const handleViewModuleItem = (trip, place) => {
+    if (trip) {
+      setSelectedTrip(trip)
+      const path = Array.isArray(trip.path) ? trip.path : []
+      if (path.length) {
+        const first = path[0]
+        flyTo(map, first, 13)
+      }
+    } else if (place) {
+      setSelectedTrip(null)
+      flyTo(map, [place.longitude, place.latitude], 14)
+    }
+  }
+
   const tagLabel = following ? 'Following' : status === 'live' ? 'Live' : status === 'error' ? 'Unavailable' : 'Locating'
   const tagColor = status === 'error' ? 'var(--critical)' : status === 'live' ? 'var(--accent)' : 'var(--warning)'
   const subtitle = addressInfo.locality
@@ -338,7 +535,10 @@ export default function LandLayer() {
     || addressInfo.error
     || (position ? 'Looking up address…' : 'Address appears once your location is found.')
 
-  const defaultReportCoords = position?.lngLat ?? (viewport?.center ? [viewport.center.lng, viewport.center.lat] : DHAKA_CENTER)
+  const defaultReportCoords =
+    viewport?.center
+      ? [viewport.center.lng, viewport.center.lat]
+      : position?.lngLat ?? DHAKA_CENTER
 
   return (
     <>
@@ -371,6 +571,27 @@ export default function LandLayer() {
             {selectedRoad.properties.name} · {Math.round(selectedRoad.properties.speedKmh)} km/h
           </span>
         </MapLabel>
+      )}
+
+      {moduleData.viewer?.lngLat && (
+        <MapLabel lngLat={moduleData.viewer.lngLat}>
+          <span className="globe-label-key">Shared location</span>
+          <span className="globe-label-value">Live</span>
+        </MapLabel>
+      )}
+
+      {moduleData.placeDraft && (
+        <MapLabel lngLat={moduleData.placeDraft}>
+          <span className="globe-label-key">New saved place</span>
+          <span className="globe-label-value">Selected spot</span>
+        </MapLabel>
+      )}
+
+      {placePickMode && (
+        <div className="glass land-pick-banner" role="status">
+          Click the map to choose where to save this place
+          <button type="button" className="ghost-button" onClick={() => setPlacePickMode(false)}>Cancel</button>
+        </div>
       )}
 
       {following && position && (
@@ -449,9 +670,22 @@ export default function LandLayer() {
         )}
       </article>
 
+        <Module3Card
+          key={accountId ?? 'visitor'}
+          position={position}
+          onViewTrip={handleViewModuleItem}
+          onTripDeleted={handleTripDeleted}
+          onMapData={handleModuleData}
+          onBeginPlacePick={beginPlacePick}
+          pickedPlaceCoords={pickedPlaceCoords}
+          onClearPickedPlace={clearPickedPlace}
+        />
+
       <TrafficCard
         loading={traffic.loading}
         error={traffic.error}
+        feedState={traffic.feedState}
+        message={traffic.message}
         segments={localSegments}
         incidents={localIncidents}
         history={traffic.history}
@@ -468,7 +702,8 @@ export default function LandLayer() {
         onReportIncident={traffic.reportIncident}
         onRemoveIncident={traffic.removeIncident}
         defaultCoords={defaultReportCoords}
-        nearbyOnly
+        userCoords={position?.lngLat}
+        nearbyOnly={useNearby}
         showFlow={showFlow}
         onToggleFlow={() => setShowFlow((v) => !v)}
       />
