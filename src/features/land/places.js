@@ -1,3 +1,4 @@
+// The icons are drawn filled in, so each path has to be a closed shape.
 export const PLACE_TYPES = {
   home: {
     label: 'Home',
@@ -12,12 +13,12 @@ export const PLACE_TYPES = {
   restaurant: {
     label: 'Restaurant',
     color: '#d9a35f',
-    iconPath: 'M5 2v7m-3-7v5a3 3 0 0 0 6 0V2M5 10v12M16 2c-2 2-3 5-3 9h3v11m0-20v9h3V2',
+    iconPath: 'M11 9H9V2H7v7H5V2H3v7c0 2.12 1.66 3.84 3.75 3.97V22h2.5v-9.03C11.34 12.84 13 11.12 13 9V2h-2v7zm5-3v8h2.5v8H21V2c-2.76 0-5 2.24-5 4z',
   },
   work: {
     label: 'Work',
     color: '#ffffff',
-    iconPath: 'M3 7h18v14H3zM8 7V4h8v3M3 12h18M10 12v2h4v-2',
+    iconPath: 'M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-2 .89-2 2v11c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z',
   },
   other: {
     label: 'Other',

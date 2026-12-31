@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flyTo, useMap, useViewport } from '../../shared/map/mapContext'
-import { sdfIcon, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
+import { sdfIcon, suppressMapFeatureClicks, useGeoJsonSource, useMapClick, useMapImage, useMapLayer } from '../../shared/map/mapHooks'
 import MapLabel from '../../shared/map/MapLabel'
 import Hud from '../../shared/layers/Hud'
+import { useAuth } from '../../shared/auth/authContext'
 import { useReportStatus, useSelection } from '../../shared/layers/layerContext'
 import {
   buildLocationGeoJson,
@@ -257,6 +258,16 @@ export default function LandLayer() {
   const [selectedTrip, setSelectedTrip] = useState(null)
   const [placePickMode, setPlacePickMode] = useState(false)
   const [pickedPlaceCoords, setPickedPlaceCoords] = useState(null)
+  // What someone saved is private: when they log out, take it off the map.
+  const { user } = useAuth()
+  const accountId = user?.id ?? null
+  const [shownFor, setShownFor] = useState(accountId)
+  if (shownFor !== accountId) {
+    setShownFor(accountId)
+    setSelectedTrip(null)
+    setPlacePickMode(false)
+    setPickedPlaceCoords(null)
+  }
   const handleModuleData = useCallback((data) => setModuleData(data), [])
   const beginPlacePick = useCallback(() => {
     setPickedPlaceCoords(null)
@@ -277,6 +288,9 @@ export default function LandLayer() {
       if (map.getCanvas().style.cursor === 'crosshair') map.getCanvas().style.cursor = ''
     }
   }, [map, handleMapPlacePick, placePickMode])
+
+  // While choosing a spot, a click shouldn't also select a plane or a ship.
+  useEffect(() => (placePickMode ? suppressMapFeatureClicks(map) : undefined), [map, placePickMode])
 
   // Auto-select our marker once when a fix arrives and no other layer owns the selection.
   const isFreeRef = useRef(isFree)
@@ -493,6 +507,8 @@ export default function LandLayer() {
     if (center) flyTo(map, center, 13)
   }
 
+  const handleTripDeleted = (id) => setSelectedTrip((trip) => (trip?.id === id ? null : trip))
+
   const handleViewModuleItem = (trip, place) => {
     if (trip) {
       setSelectedTrip(trip)
@@ -655,8 +671,10 @@ export default function LandLayer() {
       </article>
 
         <Module3Card
+          key={accountId ?? 'visitor'}
           position={position}
           onViewTrip={handleViewModuleItem}
+          onTripDeleted={handleTripDeleted}
           onMapData={handleModuleData}
           onBeginPlacePick={beginPlacePick}
           pickedPlaceCoords={pickedPlaceCoords}

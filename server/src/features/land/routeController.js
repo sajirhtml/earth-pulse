@@ -3,6 +3,7 @@
 // otherwise routes over the MySQL LandRoadSegment traffic graph using Dijkstra by live travel time.
 import { prisma } from '../../db.js'
 import { haversineMetres, parseNumericId, pathDistanceMetres } from './geo.js'
+import { reserveTomTomRequest } from './tomtomTraffic.js'
 
 const REQUEST_TIMEOUT_MS = 10000
 const SNAP_NODE_M = 80
@@ -67,7 +68,9 @@ export function routeOnRoadNetwork(fromPlace, toPlace, segments) {
       startSnap.idx >= 0 &&
       endSnap.idx >= 0 &&
       startSnap.distM <= MAX_CONNECT_TO_NETWORK_M &&
-      endSnap.distM <= MAX_CONNECT_TO_NETWORK_M
+      endSnap.distM <= MAX_CONNECT_TO_NETWORK_M &&
+      // Otherwise getting to the stored roads and back is longer than the trip itself.
+      startSnap.distM + endSnap.distM < haversineMetres(fromPt, toPt)
     ) {
       const dist = Array(nodes.length).fill(Infinity)
       const prev = Array(nodes.length).fill(null)
@@ -187,6 +190,7 @@ export function createRouteHandler({
   db = prisma,
   fetchImpl = globalThis.fetch,
   getTomTomKey = () => (process.env.DEMO_TRAFFIC === 'true' ? '' : process.env.TOMTOM_KEY),
+  reserveRequest = reserveTomTomRequest,
 } = {}) {
   return async function planRoute(req, res) {
     const fromId = parseNumericId(req.query.from)
@@ -211,7 +215,7 @@ export function createRouteHandler({
 
     let computed = null
     const tomtomKey = getTomTomKey()
-    if (tomtomKey) {
+    if (tomtomKey && reserveRequest()) {
       try {
         computed = await fetchTomTomRoute(fromPlace, toPlace, tomtomKey, fetchImpl)
       } catch (error) {

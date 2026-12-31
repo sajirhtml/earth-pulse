@@ -42,7 +42,8 @@ export function createDailyTomTomBudget(limit = MAX_DAILY_TOMTOM_REQUESTS) {
   }
 }
 
-const reserveTomTomRequest = createDailyTomTomBudget()
+// One daily limit for everything that asks TomTom: the road speeds here and the routes in routeController.js.
+export const reserveTomTomRequest = createDailyTomTomBudget()
 
 async function fetchRouteTraffic(segment) {
   const coords = Array.isArray(segment.coordinates) ? segment.coordinates : []

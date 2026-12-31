@@ -3,6 +3,7 @@ import { call } from '../../../shared/api'
 import { useAuth } from '../../../shared/auth/authContext'
 import { distanceMetres } from '../location'
 import { PLACE_TYPES } from '../places'
+import { addTripPoint, isPrecise, MAX_TRIPS } from '../trip'
 
 const HOURS = [1, 4, 24]
 
@@ -22,6 +23,7 @@ function formatDistance(metres) {
 export default function Module3Card({
   position,
   onViewTrip,
+  onTripDeleted,
   onMapData,
   onBeginPlacePick,
   pickedPlaceCoords,
@@ -125,12 +127,10 @@ export default function Module3Card({
 
   useEffect(() => {
     if (!recording) return undefined
-    const currentAccuracy = position?.accuracy
-    if (!position?.lngLat || (currentAccuracy != null && currentAccuracy > 50)) return undefined
+    if (!isPrecise(position)) return undefined
     const pt = position.lngLat
     setRecordPath((current) => {
-      if (current.length && distanceMetres(current[current.length - 1], pt) < 10) return current
-      const next = [...current, pt].slice(-2000)
+      const next = addTripPoint(current, pt)
       recordRef.current.path = next
       return next
     })
@@ -148,7 +148,7 @@ export default function Module3Card({
         await call('PUT', '/api/land/shares/location', {
           latitude: current.lngLat[1],
           longitude: current.lngLat[0],
-          accuracy: current.accuracy,
+          accuracy: current.measuredAccuracy,
         })
       } catch (err) {
         if (!cancelled) setError(err.message)
@@ -273,8 +273,9 @@ export default function Module3Card({
 
   const startTrip = () => {
     if (!position?.lngLat) return setError('Wait for a live position before starting a trip')
+    if (trips.length >= MAX_TRIPS) return setError(`You can save up to ${MAX_TRIPS} trips. Delete one first.`)
     const startedAt = new Date()
-    const path = position.accuracy <= 50 ? [position.lngLat] : []
+    const path = isPrecise(position) ? [position.lngLat] : []
     recordRef.current = { startedAt, path }
     setRecordStartedAt(startedAt)
     setRecordPath(path)
@@ -317,6 +318,7 @@ export default function Module3Card({
     try {
       await call('DELETE', `/api/land/trips/${encodeURIComponent(id)}`)
       setTrips((current) => current.filter((trip) => trip.id !== id))
+      onTripDeleted(id)
     } catch (err) {
       setError(err.message)
     }
@@ -331,7 +333,7 @@ export default function Module3Card({
         hours: shareHours,
         latitude: position.lngLat[1],
         longitude: position.lngLat[0],
-        accuracy: position.accuracy,
+        accuracy: position.measuredAccuracy,
       })
       setShares((current) => [data.share, ...current])
     } catch (err) {
@@ -443,6 +445,7 @@ export default function Module3Card({
             <div><dt>Traffic delay</dt><dd>{formatDuration(route.trafficDelaySeconds)}</dd></div>
           </dl>
         )}
+        {route && route.provider !== 'tomtom' && <p className="card-note">An estimate, not a live route.</p>}
       </section>
 
       <section className="land-module3-section">
@@ -456,6 +459,7 @@ export default function Module3Card({
           {recording ? 'Stop and save trip' : 'Start trip'}
         </button>
         {recording && <p className="card-note">Recording {recordPath.length} points since {recordStartedAt?.toLocaleTimeString()}.</p>}
+        {recording && !isPrecise(position) && <p className="card-note">Waiting for a position that's accurate to 50 m.</p>}
         {trips.length === 0 && <p className="card-note">No recorded trips yet.</p>}
         {trips.length > 0 && (
           <div className="land-mini-list">

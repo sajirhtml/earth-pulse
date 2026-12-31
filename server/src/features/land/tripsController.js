@@ -92,6 +92,11 @@ export function createTripsHandlers(db = prisma) {
     const { data, error } = validateTripInput(req.body)
     if (error) return res.status(400).json({ error })
 
+    const count = await db.landTrip.count({ where: { userId: req.user.id } })
+    if (count >= MAX_TRIPS_PER_USER) {
+      return res.status(400).json({ error: `You can save up to ${MAX_TRIPS_PER_USER} trips` })
+    }
+
     const trip = await db.landTrip.create({
       data: { ...data, userId: req.user.id },
     })

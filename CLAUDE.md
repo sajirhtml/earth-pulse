@@ -113,7 +113,7 @@ src/
     │   ├── air.css
     │   └── components/             # AlertCard, GaugeCard, AircraftDetails, TelemetryHud, FlightSearch, FollowCard, FollowBanner, WatchlistCard, WatchedButton, WatchDialog, FlightReplay, TrafficCard, TrafficChart
     ├── water/                      # Member 2: live ships, search and follow (WaterLayer.jsx), zones and their charts (WaterZones.jsx, WaterZoneActivity.jsx), the watchlist (WaterWatchlist.jsx), the home page cards (WaterDashboard.jsx)
-    └── land/                       # Member 3: your location, its address and follow mode, road traffic and incidents (LandLayer.jsx and its hooks)
+    └── land/                       # Member 3: your location, its address and follow mode, road traffic and incidents (LandLayer.jsx and its hooks), saved places, routes, trips and share links (components/Module3Card.jsx)
 ```
 
 ### How the shell works
@@ -394,7 +394,8 @@ If your layer throws, only your section shows an error card ("The Water layer st
 
 - The login limit and the live channel live in the server's memory: the limit resets when the server restarts, and both assume there is one server.
 - There is no email service, so emails aren't verified and a forgotten password needs an admin. Sign up says when an email already has an account.
-- Land's road flow uses stored segment data; it is marked not live with a clear message in demo mode or when no traffic-provider key is configured. TomTom refreshes at most every 10 minutes and the server caps requests at 2,000 per UTC day (the in-memory counter resets if the server restarts).
+- Land's road flow uses stored segment data; it is marked not live with a clear message in demo mode or when no traffic-provider key is configured. TomTom refreshes at most every 10 minutes and the server caps requests, planned routes included, at 2,000 per UTC day (the in-memory counter resets if the server restarts). After that, and without a key, a route is an estimate and says so.
+- A Land trip is only recorded, and a shared location only updated, while the page is open with Land on.
 - The production bundle is ~1.4 MB, mostly MapLibre. Vite warns about chunk size; that's harmless.
 - Planes on the WebGL map can't be selected by keyboard.
 - The feeds answer at most a 250 nm circle, so a zoomed-out globe only shows traffic near its centre.
