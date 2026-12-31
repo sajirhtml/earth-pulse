@@ -7,6 +7,7 @@ import useRegions from '../useRegions'
 import TrafficChart from './TrafficChart'
 
 const REFRESH_MS = 60000
+const FIRST_COUNT_MS = 10000 // a new area: look often, so its first count shows soon after it's made
 const RANGES = [
   { hours: 24, label: '24 hours' },
   { hours: 168, label: '7 days' },
@@ -27,14 +28,16 @@ function Traffic({ regionId, hours, onHours }) {
   useEffect(() => {
     let active = true
     let timer = null
+    let counted = false
     async function load() {
       try {
         const samples = await fetchTraffic(regionId)
+        counted = samples.length > 0
         if (active) setData({ samples, at: Date.now(), error: '' })
       } catch (error) {
         if (active) setData((previous) => ({ ...previous, error: error.message }))
       }
-      if (active) timer = setTimeout(load, REFRESH_MS)
+      if (active) timer = setTimeout(load, counted ? REFRESH_MS : FIRST_COUNT_MS)
     }
     load()
     return () => {
@@ -51,7 +54,7 @@ function Traffic({ regionId, hours, onHours }) {
       <>
         {problem}
         <p className="card-note">
-          No counts yet. The first one appears within a minute, then one every 5 minutes while the server
+          No counts yet. The first one appears after about a minute, then one every 5 minutes while the server
           is running.
         </p>
       </>

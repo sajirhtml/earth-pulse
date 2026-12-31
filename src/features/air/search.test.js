@@ -112,3 +112,14 @@ test('recent searches keep the newest three, without repeats', () => {
   assert.deepEqual(callsigns(recent), ['XBBC1', 'QTR8G', 'UAE9825'])
   assert.deepEqual(Object.keys(recent[0]).sort(), ['callsign', 'icao24', 'registration'])
 })
+
+test('a plane without a callsign is not found by the words shown instead of one', () => {
+  const nameless = toAircraft({ hex: '702003', lat: 24, lon: 91 })
+  assert.deepEqual(matchAircraft([nameless], 'CAL'), [])
+  assert.deepEqual(matchAircraft([nameless], '7020'), [nameless])
+})
+
+test('a heading the plane does not send stays unknown', () => {
+  assert.equal(toAircraft({ hex: '702004', lat: 24, lon: 90, alt_baro: 'ground', gs: 0 }).heading, null)
+  assert.equal(toAircraft({ hex: '702004', lat: 24, lon: 90, track: 0 }).heading, 0)
+})

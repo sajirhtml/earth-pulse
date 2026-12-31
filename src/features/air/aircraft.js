@@ -1,3 +1,5 @@
+import { unwrap } from './trail.js'
+
 export const DEMO_AIRCRAFT = [
   {
     icao24: 'A1B2C3',
@@ -141,7 +143,7 @@ export function toAircraft(raw, now = Date.now()) {
     latitude,
     altitude: altitudeFeet == null ? null : altitudeFeet * FEET,
     speed: speedKnots == null ? null : speedKnots * KNOTS,
-    heading: finite(raw.track) ?? finite(raw.true_heading) ?? 0,
+    heading: finite(raw.track) ?? finite(raw.true_heading), // often missing on the ground
     verticalRate: climbFeetPerMinute == null ? null : climbFeetPerMinute * FEET_PER_MINUTE,
     squawk: raw.squawk || '—',
     onGround,
@@ -245,6 +247,13 @@ export function savedPositionsMessage(fetchedAt, now = Date.now()) {
   return `Live air feed unavailable, showing positions from ${age} ago`
 }
 
+/**
+ * The notice when the server has nothing for the area either, so the planes from before stay on the
+ * map. `updatedAt` is when they were live, or null if it's still the demo traffic.
+ */
+export const outageMessage = (updatedAt, now) =>
+  updatedAt ? savedPositionsMessage(updatedAt, now) : 'Live air feed unavailable, showing demo traffic'
+
 /** Every aircraft in a circle. */
 export function fetchAircraft({ lat, lon, radiusNm }, signal) {
   return fetchFromServer(`/api/air/aircraft?lat=${lat}&lon=${lon}&radius=${radiusNm}`, signal)
@@ -298,6 +307,13 @@ function describeClimb(rate) {
   return { motion: `${direction} through`, climb: `${direction} ${Math.abs(Math.round(rate * 60)).toLocaleString()} m/min` }
 }
 
+// Only what the plane sends: "Heading 90° at 889 km/h", "At 889 km/h" or "Heading 90°".
+function describeCourse({ heading, speed }) {
+  const course = heading == null ? '' : `Heading ${Math.round(heading)}°`
+  if (speed == null) return course || 'No heading or speed reported'
+  return course ? `${course} at ${formatSpeed(speed)}` : `At ${formatSpeed(speed)}`
+}
+
 export function deriveAlert(aircraft, selected) {
   const emergency = aircraft.find((item) => EMERGENCY_SQUAWKS[item.squawk])
   if (emergency) {
@@ -335,7 +351,7 @@ export function deriveAlert(aircraft, selected) {
       level: 'info',
       label: 'On ground',
       title: `${selected.callsign} is on the ground`,
-      hint: `Last reported moving at ${formatSpeed(selected.speed)}.`,
+      hint: selected.speed == null ? 'It isn’t reporting a speed.' : `Last reported moving at ${formatSpeed(selected.speed)}.`,
       target: selected,
     }
   }
@@ -345,7 +361,7 @@ export function deriveAlert(aircraft, selected) {
     level: 'nominal',
     label: 'Nominal',
     title: `${selected.callsign} is ${motion} ${formatAltitude(selected.altitude)}`,
-    hint: `Heading ${Math.round(selected.heading)}° at ${formatSpeed(selected.speed)}, ${climb}.`,
+    hint: `${describeCourse(selected)}, ${climb}.`,
     target: selected,
   }
 }
@@ -364,12 +380,18 @@ export function destinationPoint([lng, lat], bearing, distance) {
 const TRACK_SECONDS = 10 * 60
 const TRACK_STEPS = 12 // enough points for the line to follow the Earth's curve
 
-/** Where an aircraft will be over the next 10 minutes if it keeps its heading and speed. */
+/**
+ * Where an aircraft will be over the next 10 minutes if it keeps its heading and speed. Past the date
+ * line, longitudes count on beyond 180°, so the line doesn't go the long way round the Earth.
+ */
 export function projectedTrack({ longitude, latitude, heading, speed }) {
   const total = speed * TRACK_SECONDS
-  return Array.from({ length: TRACK_STEPS + 1 }, (_, i) =>
-    destinationPoint([longitude, latitude], heading, (total * i) / TRACK_STEPS),
-  )
+  let before = longitude
+  return Array.from({ length: TRACK_STEPS + 1 }, (_, i) => {
+    const [lng, lat] = destinationPoint([longitude, latitude], heading, (total * i) / TRACK_STEPS)
+    before = unwrap(lng, before)
+    return [before, lat]
+  })
 }
 
 export const PLANE_PATH =
