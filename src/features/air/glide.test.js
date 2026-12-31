@@ -113,3 +113,17 @@ test('nothing is redrawn when nothing moves', () => {
   const silent = nextGlide(undefined, plane(), after(0))
   assert.equal(msToNextStep([silent], after(61), 800), Infinity)
 })
+
+test('a plane that sends no heading stays where it was reported', () => {
+  const lost = plane({ heading: null })
+  samePlace(placeAt(lost, after(10)), [90.4, 23.8])
+  assert.equal(drawnAt(nextGlide(undefined, lost, START), after(1)).heading, null)
+})
+
+test('a plane can stop sending its heading and start again', () => {
+  const flying = nextGlide(undefined, plane(), START)
+  const lost = nextGlide(flying, plane({ heading: null, lastContact: new Date(after(5)) }), after(5))
+  assert.equal(drawnAt(lost, after(5)).heading, null)
+  const back = nextGlide(lost, plane({ lastContact: new Date(after(10)) }), after(10))
+  assert.equal(drawnAt(back, after(10)).heading, 90)
+})

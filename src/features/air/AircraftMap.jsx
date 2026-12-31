@@ -131,7 +131,7 @@ export default function AircraftMap({ aircraft, selected, trail, watchedIds, onS
 
   const track = useMemo(
     () =>
-      !trail && selected && !selected.onGround && selected.speed
+      !trail && selected && !selected.onGround && selected.speed && selected.heading != null
         ? {
             type: 'Feature',
             geometry: { type: 'LineString', coordinates: projectedTrack({ ...selected, longitude, latitude }) },

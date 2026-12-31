@@ -2,7 +2,7 @@
 //   node --test "src/features/air/*.test.js"
 import { test, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
-import { fetchAircraft, savedPositionsMessage } from './aircraft.js'
+import { fetchAircraft, outageMessage, savedPositionsMessage } from './aircraft.js'
 
 const realFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = realFetch })
@@ -39,4 +39,10 @@ test('the notice says how old the saved positions are', () => {
   assert.equal(ago(MINUTE), 'Live air feed unavailable, showing positions from 1 min ago')
   assert.equal(ago(59 * MINUTE), 'Live air feed unavailable, showing positions from 59 min ago')
   assert.equal(ago(150 * MINUTE), 'Live air feed unavailable, showing positions from 2 h ago')
+})
+
+test('real planes that stay on the map during an outage are not called demo traffic', () => {
+  const now = Date.UTC(2026, 11, 31, 12, 0, 0)
+  assert.equal(outageMessage(new Date(now - 3 * MINUTE), now), 'Live air feed unavailable, showing positions from 3 min ago')
+  assert.equal(outageMessage(null, now), 'Live air feed unavailable, showing demo traffic')
 })

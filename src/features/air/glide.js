@@ -10,7 +10,8 @@ const LIMIT_MS = 60 * 1000 // no further ahead than this, since by then it may h
 const CLOSING_MS = 1500
 const BIG_JUMP = 20000 // metres; closing a gap this wide would look like a rocket
 
-const fliesOn = ({ live, onGround, speed, lastContact }) => live && !onGround && speed > 0 && lastContact != null
+const fliesOn = ({ live, onGround, speed, heading, lastContact }) =>
+  live && !onGround && speed > 0 && heading != null && lastContact != null
 
 /** Where an aircraft should be at `now`, as [lng, lat]. */
 export function placeAt(aircraft, now) {
@@ -41,7 +42,7 @@ export function nextGlide(glide, report, now) {
     gap: {
       longitude: wrap180(drawn.longitude - longitude),
       latitude: drawn.latitude - latitude,
-      heading: wrap180(drawn.heading - report.heading),
+      heading: drawn.heading == null || report.heading == null ? 0 : wrap180(drawn.heading - report.heading),
     },
   }
 }
@@ -55,7 +56,7 @@ export function drawnAt({ report, since, gap }, now) {
     ...report,
     longitude: wrap180(longitude + gap.longitude * left),
     latitude: latitude + gap.latitude * left,
-    heading: report.heading + gap.heading * left,
+    heading: report.heading == null ? null : report.heading + gap.heading * left,
   }
 }
 

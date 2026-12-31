@@ -1,5 +1,7 @@
 // Matching what was typed against aircraft we already have, and remembering recent picks.
 
+import { knownCallsign } from './aircraft.js'
+
 export const MIN_LENGTH = 2
 const RECENT_COUNT = 3
 
@@ -13,7 +15,7 @@ export function matchAircraft(aircraft, text) {
 
   // 0 = exact, 1 = starts with it, 2 = contains it, 3 = no match
   const rank = (item) => {
-    const values = [item.callsign, item.icao24, item.registration].map((value) => normalise(value ?? ''))
+    const values = [knownCallsign(item), item.icao24, item.registration].map((value) => normalise(value ?? ''))
     if (values.includes(wanted)) return 0
     if (values.some((value) => value.startsWith(wanted))) return 1
     if (values.some((value) => value.includes(wanted))) return 2

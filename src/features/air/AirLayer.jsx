@@ -25,6 +25,7 @@ import {
   fetchOneAircraft,
   knownCallsign,
   nearestAircraft,
+  outageMessage,
   queryCovers,
   savedPositionsMessage,
   viewQuery,
@@ -125,7 +126,7 @@ export default function AirLayer() {
             ...previous,
             viewport,
             state: 'demo',
-            message: 'Live air feed unavailable, showing demo traffic',
+            message: outageMessage(previous.updatedAt),
           }))
           reconcileSelection(latest.current.aircraft, viewport.center)
           schedule(REFRESH_MS)
