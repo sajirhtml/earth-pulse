@@ -442,10 +442,13 @@ export default function Module3Card({
           <dl className="data-grid">
             <div><dt>Distance</dt><dd>{formatDistance(route.distanceMeters)}</dd></div>
             <div><dt>Travel time</dt><dd>{formatDuration(route.travelTimeSeconds)}</dd></div>
-            <div><dt>Traffic delay</dt><dd>{formatDuration(route.trafficDelaySeconds)}</dd></div>
+            <div><dt>Traffic delay</dt><dd>{route.provider === 'tomtom' && !route.liveTraffic ? '—' : formatDuration(route.trafficDelaySeconds)}</dd></div>
           </dl>
         )}
         {route && route.provider !== 'tomtom' && <p className="card-note">An estimate, not a live route.</p>}
+        {route?.provider === 'tomtom' && !route.liveTraffic && (
+          <p className="card-note">There's no live traffic data here, so the travel time doesn't include it.</p>
+        )}
       </section>
 
       <section className="land-module3-section">

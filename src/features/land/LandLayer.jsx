@@ -250,7 +250,7 @@ export default function LandLayer() {
   const { position, status, error, retry } = useLocation()
   const { following, stopFollowing, toggleFollow } = useFollowLocation(map, position?.lngLat)
   const addressInfo = useAddress(position?.lngLat)
-  const traffic = useTraffic()
+  const traffic = useTraffic(position?.lngLat)
   const [enabledTypes, setEnabledTypes] = useState(defaultIncidentFilter)
   const [showFlow, setShowFlow] = useState(true)
   const [showAllTraffic, setShowAllTraffic] = useState(false)
@@ -350,11 +350,9 @@ export default function LandLayer() {
   const feedState =
     traffic.error || status === 'error'
       ? 'error'
-      : traffic.feedState === 'demo'
-        ? 'demo'
-        : status === 'live' || localSegments.length > 0 || !!position
-        ? 'live'
-        : status
+      : traffic.feedState === 'idle' // waiting for a location, or for the first answer
+        ? 'loading'
+        : traffic.feedState
 
   useReportStatus({
     state: feedState,
@@ -474,8 +472,7 @@ export default function LandLayer() {
   }
 
   const handleFocusTraffic = () => {
-    const first = traffic.segments[0]
-    const target = roadCenter(first) ?? position?.lngLat ?? DHAKA_CENTER
+    const target = roadCenter(localSegments[0] ?? traffic.segments[0]) ?? position?.lngLat ?? DHAKA_CENTER
     if (!position || localSegments.length === 0) setShowAllTraffic(true)
     flyTo(map, target, 12)
   }
@@ -685,6 +682,7 @@ export default function LandLayer() {
         loading={traffic.loading}
         error={traffic.error}
         feedState={traffic.feedState}
+        isDemo={traffic.isDemo}
         message={traffic.message}
         segments={localSegments}
         incidents={localIncidents}

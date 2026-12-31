@@ -1,30 +1,36 @@
-// Fetches road traffic segments, active incidents, and cleared accident history from the
-// internal Land API (backed by XAMPP/MySQL), refreshing every 30 seconds while Land is active.
+// Roads, incidents and the accident history around a place, from our own server. Asks again every
+// 30 seconds while Land is on; the server keeps TomTom's answers for longer.
 import { useCallback, useEffect, useState } from 'react'
 import { call } from './api'
+import { feedStateOf } from './traffic'
 
 const REFRESH_MS = 30000
 
-export default function useTraffic() {
+export default function useTraffic(location) {
+  // Rounded to about 1 km, as on the server, so a position that shifts a little doesn't load it all again.
+  const latitude = Array.isArray(location) ? Number(location[1].toFixed(2)) : null
+  const longitude = Array.isArray(location) ? Number(location[0].toFixed(2)) : null
   const [state, setState] = useState({
     segments: [],
     incidents: [],
     history: [],
     loading: true,
     error: '',
-    feedState: 'loading',
     message: '',
+    feedState: 'idle',
+    isDemo: false,
     updatedAt: null,
   })
 
-  const refresh = useCallback(async (signal) => {
+  const refresh = useCallback(async (signal, lat, lon) => {
+    const query = lat == null || lon == null ? '' : `?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`
     const [trafficData, incidentsData, historyData] = await Promise.all([
-      fetch('/api/land/traffic', { signal }).then(async (res) => {
+      fetch(`/api/land/traffic${query}`, { signal }).then(async (res) => {
         const data = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(data.error || 'Could not load road traffic')
         return data
       }),
-      fetch('/api/land/incidents', { signal }).then(async (res) => {
+      fetch(`/api/land/incidents${query}`, { signal }).then(async (res) => {
         const data = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(data.error || 'Could not load traffic incidents')
         return data
@@ -39,9 +45,10 @@ export default function useTraffic() {
       segments: trafficData.features ?? [],
       incidents: incidentsData.incidents ?? [],
       history: historyData.incidents ?? [],
-      feedState: trafficData.state ?? 'live',
-      message: trafficData.message ?? '',
-      updatedAt: trafficData.updatedAt ? new Date(trafficData.updatedAt) : new Date(),
+      feedState: feedStateOf(trafficData.state),
+      isDemo: trafficData.state === 'demo',
+      message: trafficData.message || incidentsData.message || '',
+      updatedAt: trafficData.updatedAt ? new Date(trafficData.updatedAt) : null,
     }
   }, [])
 
@@ -56,7 +63,7 @@ export default function useTraffic() {
         return
       }
       controller = new AbortController()
-      refresh(controller.signal)
+      refresh(controller.signal, latitude, longitude)
         .then((next) => {
           if (!active) return
           setState({ ...next, loading: false, error: '' })
@@ -89,12 +96,12 @@ export default function useTraffic() {
       controller?.abort()
       document.removeEventListener('visibilitychange', onVisibility)
     }
-  }, [refresh])
+  }, [refresh, latitude, longitude])
 
   const reloadNow = useCallback(async () => {
-    const next = await refresh()
+    const next = await refresh(undefined, latitude, longitude)
     setState({ ...next, loading: false, error: '' })
-  }, [refresh])
+  }, [refresh, latitude, longitude])
 
   const reportIncident = useCallback(
     async (payload) => {

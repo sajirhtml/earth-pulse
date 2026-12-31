@@ -1,9 +1,10 @@
 // Traffic-aware routing between two saved places for Land Module 3 (/api/land/route).
-// Uses TomTom Routing API when TOMTOM_KEY is set (and DEMO_TRAFFIC !== 'true'),
+// Uses TomTom Routing API when TOMTOM_KEY is set (and DEMO_TRAFFIC !== 'true'). It knows the roads of
+// more countries than it has live traffic for, so the answer says if traffic is in it (`liveTraffic`).
 // otherwise routes over the MySQL LandRoadSegment traffic graph using Dijkstra by live travel time.
 import { prisma } from '../../db.js'
 import { haversineMetres, parseNumericId, pathDistanceMetres } from './geo.js'
-import { reserveTomTomRequest } from './tomtomTraffic.js'
+import { reserveRoute, tomTomTrafficProvider } from './liveTraffic.js'
 
 const REQUEST_TIMEOUT_MS = 10000
 const SNAP_NODE_M = 80
@@ -11,6 +12,7 @@ const MAX_CONNECT_TO_NETWORK_M = 15000
 const ACCESS_SPEED_KMH = 25
 const FALLBACK_ROAD_FACTOR = 1.3
 const FALLBACK_SPEED_KMH = 28
+const MAX_ROUTE_GAP_M = 500
 
 /** Build a graph over LandRoadSegment endpoints and find the fastest traffic-aware path. */
 export function routeOnRoadNetwork(fromPlace, toPlace, segments) {
@@ -176,6 +178,12 @@ async function fetchTomTomRoute(fromPlace, toPlace, key, fetchImpl) {
     .filter((p) => Number.isFinite(p?.longitude) && Number.isFinite(p?.latitude))
     .map((p) => [p.longitude, p.latitude])
   if (coordinates.length < 2) throw new Error('TomTom routing missing coordinates')
+  // Where TomTom knows few roads, as in Dhaka, its route can begin and end kilometres from the places.
+  const gap = Math.max(
+    haversineMetres([fromPlace.longitude, fromPlace.latitude], coordinates[0]),
+    haversineMetres([toPlace.longitude, toPlace.latitude], coordinates[coordinates.length - 1]),
+  )
+  if (gap > MAX_ROUTE_GAP_M) throw new Error(`TomTom has no road near one of the places (${Math.round(gap)} m away)`)
 
   return {
     distanceMeters: Math.round(Number(summary.lengthInMeters) || 0),
@@ -186,11 +194,20 @@ async function fetchTomTomRoute(fromPlace, toPlace, key, fetchImpl) {
   }
 }
 
+async function startsInLiveTraffic(place) {
+  try {
+    return (await tomTomTrafficProvider.getNearbyTraffic(place.latitude, place.longitude)).state === 'live'
+  } catch {
+    return false
+  }
+}
+
 export function createRouteHandler({
   db = prisma,
   fetchImpl = globalThis.fetch,
   getTomTomKey = () => (process.env.DEMO_TRAFFIC === 'true' ? '' : process.env.TOMTOM_KEY),
-  reserveRequest = reserveTomTomRequest,
+  reserveRequest = reserveRoute,
+  hasLiveTraffic = startsInLiveTraffic,
 } = {}) {
   return async function planRoute(req, res) {
     const fromId = parseNumericId(req.query.from)
@@ -218,6 +235,7 @@ export function createRouteHandler({
     if (tomtomKey && reserveRequest()) {
       try {
         computed = await fetchTomTomRoute(fromPlace, toPlace, tomtomKey, fetchImpl)
+        computed.liveTraffic = await hasLiveTraffic(fromPlace)
       } catch (error) {
         console.warn(`TomTom route failed, falling back to local road network: ${error.message}`)
       }
@@ -232,6 +250,7 @@ export function createRouteHandler({
       route: {
         from: { id: fromPlace.id, name: fromPlace.name },
         to: { id: toPlace.id, name: toPlace.name },
+        liveTraffic: false,
         ...computed,
       },
     })

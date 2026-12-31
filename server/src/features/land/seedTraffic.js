@@ -159,7 +159,7 @@ const ROAD_SEGMENTS = [
   },
 ]
 
-// Past accidents kept in the XAMPP database for the accident history view.
+// Synthetic past accidents for the demo history view; these are not verified real incidents.
 // active: false + resolvedAt marks them as cleared; they are never shown as live incidents.
 const ACCIDENT_HISTORY = [
   {
@@ -258,6 +258,126 @@ const ACCIDENT_HISTORY = [
     resolvedAt: new Date('2026-10-29T17:35:00+06:00'),
     active: false,
   },
+  {
+    type: 'accident',
+    title: 'Two-car collision near Gulshan 1 circle',
+    description: 'Vehicles were moved to the shoulder after a short lane closure.',
+    severity: 'moderate',
+    roadName: 'Gulshan Avenue',
+    latitude: 23.7808,
+    longitude: 90.4162,
+    reportedAt: new Date('2026-10-18T18:10:00+06:00'),
+    resolvedAt: new Date('2026-10-18T18:55:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'CNG collision on Badda Link Road',
+    description: 'One lane was blocked while the vehicles were cleared from the junction.',
+    severity: 'low',
+    roadName: 'Gulshan 2 - Badda Link',
+    latitude: 23.7758,
+    longitude: 90.4234,
+    reportedAt: new Date('2026-10-06T12:25:00+06:00'),
+    resolvedAt: new Date('2026-10-06T12:50:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'Motorcycle collision near Dhanmondi 27',
+    description: 'Emergency response attended; traffic resumed after the lane was cleared.',
+    severity: 'moderate',
+    roadName: 'Mirpur Road',
+    latitude: 23.7525,
+    longitude: 90.3768,
+    reportedAt: new Date('2026-09-22T20:05:00+06:00'),
+    resolvedAt: new Date('2026-09-22T20:50:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'Bus and car collision at Kuril junction',
+    description: 'Northbound traffic was diverted around the scene until the vehicles were removed.',
+    severity: 'high',
+    roadName: 'Airport Road (Uttara - Kuril)',
+    latitude: 23.8220,
+    longitude: 90.4150,
+    reportedAt: new Date('2026-09-11T08:30:00+06:00'),
+    resolvedAt: new Date('2026-09-11T09:35:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'Delivery van struck divider near Farmgate',
+    description: 'A lane was temporarily closed during recovery and divider cleanup.',
+    severity: 'moderate',
+    roadName: 'Kazi Nazrul Islam Ave',
+    latitude: 23.7568,
+    longitude: 90.3905,
+    reportedAt: new Date('2026-08-29T06:55:00+06:00'),
+    resolvedAt: new Date('2026-08-29T07:40:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'Rickshaw and motorcycle collision near Shahbagh',
+    description: 'Traffic police briefly held vehicles while the junction was cleared.',
+    severity: 'low',
+    roadName: 'Shahbagh - Motijheel Connector',
+    latitude: 23.7385,
+    longitude: 90.3958,
+    reportedAt: new Date('2026-08-17T15:15:00+06:00'),
+    resolvedAt: new Date('2026-08-17T15:45:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'Rear-end collision near Hatirjheel eastern link',
+    description: 'Two vehicles were removed from the road; congestion eased shortly afterward.',
+    severity: 'moderate',
+    roadName: 'Hatirjheel - Badda Link',
+    latitude: 23.7695,
+    longitude: 90.4240,
+    reportedAt: new Date('2026-08-03T19:30:00+06:00'),
+    resolvedAt: new Date('2026-08-03T20:10:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'Car collision on Satmasjid Road',
+    description: 'A brief shoulder obstruction was cleared after both vehicles were moved.',
+    severity: 'low',
+    roadName: 'Satmasjid Road (Dhanmondi)',
+    latitude: 23.7380,
+    longitude: 90.3748,
+    reportedAt: new Date('2026-07-21T10:40:00+06:00'),
+    resolvedAt: new Date('2026-07-21T11:05:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'Truck collision near Motijheel commercial area',
+    description: 'The junction was managed by traffic police while the truck was moved aside.',
+    severity: 'high',
+    roadName: 'Motijheel Commercial Avenue',
+    latitude: 23.7315,
+    longitude: 90.4125,
+    reportedAt: new Date('2026-07-02T09:00:00+06:00'),
+    resolvedAt: new Date('2026-07-02T10:00:00+06:00'),
+    active: false,
+  },
+  {
+    type: 'accident',
+    title: 'Minor collision near Mohakhali flyover',
+    description: 'Vehicles were moved off the flyover approach after a short delay.',
+    severity: 'low',
+    roadName: 'Mohakhali Flyover Corridor',
+    latitude: 23.7815,
+    longitude: 90.4000,
+    reportedAt: new Date('2026-06-15T13:20:00+06:00'),
+    resolvedAt: new Date('2026-06-15T13:50:00+06:00'),
+    active: false,
+  },
 ]
 
 const INCIDENTS = [
@@ -329,11 +449,17 @@ if ((await prisma.landTrafficIncident.count({ where: { active: true } })) === 0)
   console.log('Active LandTrafficIncident rows already exist; skipped (pass --reset to replace).')
 }
 
-if ((await prisma.landTrafficIncident.count({ where: { active: false, type: 'accident' } })) === 0) {
-  await prisma.landTrafficIncident.createMany({ data: ACCIDENT_HISTORY })
-  console.log(`Seeded ${ACCIDENT_HISTORY.length} past accidents into history.`)
+const existingHistory = await prisma.landTrafficIncident.findMany({
+  where: { active: false, type: 'accident' },
+  select: { title: true },
+})
+const existingHistoryTitles = new Set(existingHistory.map((incident) => incident.title))
+const missingHistory = ACCIDENT_HISTORY.filter((incident) => !existingHistoryTitles.has(incident.title))
+if (missingHistory.length) {
+  await prisma.landTrafficIncident.createMany({ data: missingHistory })
+  console.log(`Seeded ${missingHistory.length} additional synthetic past accidents into history.`)
 } else {
-  console.log('Accident history already has rows; skipped (pass --reset to replace).')
+  console.log('Synthetic accident history is already populated.')
 }
 
 await prisma.$disconnect()
